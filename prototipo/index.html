@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi agenda</title>
+<style>
+  :root{--bg:#f6f7fb;--card:#fff;--txt:#1f2330;--mut:#6b7280;--pri:#4f46e5;--ok:#16a34a;--bad:#dc2626;--warn:#d97706;--bd:#e5e7eb}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt)}
+  header{background:var(--card);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5}
+  .wrap{max-width:900px;margin:0 auto;padding:12px 16px}
+  header .wrap{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  header h1{font-size:18px;margin:0;flex:1}
+  nav button{background:none;border:none;padding:8px 12px;border-radius:8px;cursor:pointer;font-size:15px;color:var(--mut)}
+  nav button.on{background:var(--pri);color:#fff}
+  .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin:12px 0}
+  h2{font-size:16px;margin:0 0 12px}
+  h3{font-size:14px;margin:16px 0 8px;display:flex;align-items:center;gap:8px}
+  input,select,textarea,button{font:inherit}
+  input,select,textarea{padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:#fff;min-width:0}
+  .btn{background:var(--pri);color:#fff;border:none;padding:8px 14px;border-radius:8px;cursor:pointer}
+  .btn.sec{background:#eef0f6;color:var(--txt)}
+  .btn.sm{padding:4px 8px;font-size:13px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .row>*{flex:1 1 120px}
+  .row>.fit{flex:0 0 auto}
+  .mut{color:var(--mut);font-size:13px}
+  .hidden{display:none!important}
+  .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+  ul.list{list-style:none;padding:0;margin:0}
+  ul.list li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--bd)}
+  ul.list li:last-child{border-bottom:none}
+  .grow{flex:1;min-width:0}
+  li.done .t{text-decoration:line-through;color:var(--mut)}
+  .tag{font-size:11px;padding:2px 6px;border-radius:6px;background:#eef0f6;color:var(--mut);margin-left:4px;white-space:nowrap}
+  .tag.bad{background:#fee2e2;color:var(--bad)} .tag.warn{background:#fef3c7;color:var(--warn)} .tag.ok{background:#dcfce7;color:var(--ok)}
+  .x{background:none;border:none;color:var(--mut);cursor:pointer;font-size:16px}
+  .x:hover{color:var(--bad)}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .stat{background:#f3f4f8;border-radius:10px;padding:10px}
+  .stat b{display:block;font-size:18px}
+  .bar{height:8px;background:#eef0f6;border-radius:4px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--pri)}
+  .ing{color:var(--ok)} .gas{color:var(--bad)}
+  #login{max-width:360px;margin:12vh auto}
+  #login input{width:100%;margin-bottom:8px}
+  input[type=checkbox]{width:18px;height:18px;cursor:pointer}
+  @media (max-width:560px){.stats{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<div id="login" class="card hidden">
+  <h2>Mi agenda personal</h2>
+  <input id="email" type="email" placeholder="Correo">
+  <input id="pass" type="password" placeholder="Contraseña">
+  <div class="row">
+    <button class="btn" id="btnEntrar">Entrar</button>
+    <button class="btn sec" id="btnRegistro">Crear cuenta</button>
+  </div>
+  <p class="mut" id="loginMsg"></p>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app" class="hidden">
+  <header><div class="wrap">
+    <h1>📒 Mi agenda</h1>
+    <nav>
+      <button data-tab="agenda" class="on">Agenda</button>
+      <button data-tab="finanzas">Finanzas</button>
+      <button data-tab="gym">Gym</button>
+    </nav>
+    <button class="btn sec sm" id="btnSalir">Salir</button>
+  </div></header>
+
+  <main class="wrap">
+
+    <!-- ---------- AGENDA ---------- -->
+    <section id="tab-agenda">
+      <div class="card">
+        <div class="row">
+          <button class="btn sec fit" id="diaAnt">◀</button>
+          <input type="date" id="dia">
+          <button class="btn sec fit" id="diaHoy">Hoy</button>
+          <button class="btn sec fit" id="diaSig">▶</button>
+        </div>
+        <p class="mut" id="resumenDia"></p>
+      </div>
+
+      <div class="card">
+        <h2>Nueva tarea</h2>
+        <div class="row">
+          <input id="tTitulo" placeholder="¿Qué tienes que hacer?" style="flex:3 1 220px">
+          <select id="tArea"></select>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <label class="mut">Hacer el<br><input type="date" id="tFecha"></label>
+          <label class="mut">Fecha límite (opcional)<br><input type="date" id="tLimite"></label>
+          <label class="mut">Prioridad<br>
+            <select id="tPrio"><option value="3">Alta</option><option value="2" selected>Media</option><option value="1">Baja</option></select>
+          </label>
+          <button class="btn fit" id="tAgregar" style="align-self:end">Agregar</button>
+        </div>
+        <details style="margin-top:10px"><summary class="mut">Gestionar áreas</summary>
+          <div class="row" style="margin-top:8px">
+            <input id="aNombre" placeholder="Nueva área (ej. Hogar, Salud...)">
+            <input id="aColor" type="color" value="#0ea5e9" class="fit" style="padding:2px;width:44px">
+            <button class="btn sec fit" id="aAgregar">Añadir área</button>
+          </div>
+          <ul class="list" id="listaAreas"></ul>
+        </details>
+      </div>
+
+      <div id="tareasPorArea"></div>
+
+      <div class="card">
+        <h2>📅 Próximas fechas límite</h2>
+        <ul class="list" id="proximas"></ul>
+      </div>
+    </section>
+
+    <!-- ---------- FINANZAS ---------- -->
+    <section id="tab-finanzas" class="hidden">
+      <div class="card">
+        <div class="row"><label class="mut fit">Mes</label><input type="month" id="mes"></div>
+        <div class="stats" style="margin-top:12px">
+          <div class="stat"><span class="mut">Ingresos</span><b class="ing" id="fIng">0</b></div>
+          <div class="stat"><span class="mut">Gastos</span><b class="gas" id="fGas">0</b></div>
+          <div class="stat"><span class="mut">Balance</span><b id="fBal">0</b></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Nuevo movimiento</h2>
+        <div class="row">
+          <select id="mTipo" class="fit"><option value="gasto">Gasto</option><option value="ingreso">Ingreso</option></select>
+          <input id="mMonto" type="number" step="0.01" min="0" placeholder="Monto">
+          <input id="mCat" list="cats" placeholder="Categoría">
+          <datalist id="cats"></datalist>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <input id="mDesc" placeholder="Descripción (opcional)" style="flex:3 1 200px">
+          <input id="mFecha" type="date">
+          <button class="btn fit" id="mAgregar">Guardar</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Gastos por categoría y presupuesto</h2>
+        <div id="porCategoria"></div>
+        <details style="margin-top:10px"><summary class="mut">Definir presupuesto mensual</summary>
+          <div class="row" style="margin-top:8px">
+            <input id="pCat" list="cats" placeholder="Categoría">
+            <input id="pMonto" type="number" step="0.01" min="0" placeholder="Monto mensual">
+            <button class="btn sec fit" id="pGuardar">Guardar</button>
+          </div>
+        </details>
+      </div>
+
+      <div class="card">
+        <h2>Movimientos del mes</h2>
+        <ul class="list" id="listaMov"></ul>
+      </div>
+    </section>
+
+    <!-- ---------- GYM ---------- -->
+    <section id="tab-gym" class="hidden">
+      <div class="card">
+        <div class="stats">
+          <div class="stat"><span class="mut">Entrenos este mes</span><b id="gMes">0</b></div>
+          <div class="stat"><span class="mut">Racha (semanas seguidas)</span><b id="gRacha">0</b></div>
+          <div class="stat"><span class="mut">Peso actual</span><b id="gPeso">—</b></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Registrar entrenamiento</h2>
+        <div class="row">
+          <input id="eFecha" type="date">
+          <input id="eTipo" list="tiposGym" placeholder="Tipo (Pecho, Pierna...)">
+          <datalist id="tiposGym"><option>Pecho</option><option>Espalda</option><option>Pierna</option><option>Hombro</option><option>Brazo</option><option>Full body</option><option>Cardio</option></datalist>
+          <input id="eDur" type="number" min="0" placeholder="Minutos">
+        </div>
+        <h3>Ejercicios</h3>
+        <datalist id="ejercicios"></datalist>
+        <div id="filasEj"></div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn sec fit" id="eMas">+ ejercicio</button>
+          <input id="eNotas" placeholder="Notas (cómo te sentiste...)">
+          <button class="btn fit" id="eGuardar">Guardar entreno</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>🏆 Récords personales (peso máximo)</h2>
+        <ul class="list" id="prs"></ul>
+      </div>
+
+      <div class="card">
+        <h2>Peso corporal</h2>
+        <div class="row">
+          <input id="pcFecha" type="date">
+          <input id="pcPeso" type="number" step="0.1" placeholder="Peso (kg)">
+          <button class="btn sec fit" id="pcGuardar">Guardar</button>
+        </div>
+        <ul class="list" id="listaPeso" style="margin-top:8px"></ul>
+      </div>
+
+      <div class="card">
+        <h2>Historial</h2>
+        <ul class="list" id="historial"></ul>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+/* ================== CONFIGURA AQUÍ ================== */
+const SUPABASE_URL      = 'https://TU-PROYECTO.supabase.co';
+const SUPABASE_ANON_KEY = 'TU_ANON_KEY';
+const MONEDA = 'COP';            // cambia a USD, MXN, EUR...
+const LOCALE = 'es-CO';
+/* ==================================================== */
+
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const hoy = () => iso(new Date());
+const addDias = (f, n) => { const d = new Date(f + 'T00:00:00'); d.setDate(d.getDate() + n); return iso(d); };
+const difDias = (a, b) => Math.round((new Date(b+'T00:00:00') - new Date(a+'T00:00:00')) / 864e5);
+const fmtFecha = f => new Date(f + 'T00:00:00').toLocaleDateString(LOCALE, { weekday:'short', day:'numeric', month:'short' });
+const dinero = n => Number(n).toLocaleString(LOCALE, { style:'currency', currency:MONEDA, maximumFractionDigits:2 });
+const falla = error => { if (error) { alert('Error: ' + error.message); return true; } return false; };
+
+const S = { dia: hoy(), areas: [], mes: hoy().slice(0, 7) };
+
+/* ================== AUTENTICACIÓN ================== */
+$('btnEntrar').onclick = async () => {
+  const { error } = await sb.auth.signInWithPassword({ email: $('email').value, password: $('pass').value });
+  $('loginMsg').textContent = error ? error.message : '';
+};
+$('btnRegistro').onclick = async () => {
+  const { error } = await sb.auth.signUp({ email: $('email').value, password: $('pass').value });
+  $('loginMsg').textContent = error ? error.message : 'Cuenta creada. Si pide confirmación, revisa tu correo.';
+};
+$('btnSalir').onclick = () => sb.auth.signOut();
+
+let iniciado = false;
+sb.auth.onAuthStateChange((_e, session) => {
+  $('login').classList.toggle('hidden', !!session);
+  $('app').classList.toggle('hidden', !session);
+  if (session && !iniciado) { iniciado = true; setTimeout(iniciar, 0); }
+  if (!session) iniciado = false;
+});
+
+async function iniciar() {
+  await cargarAreas();
+  if (!S.areas.length) {
+    await sb.from('areas').insert([
+      { nombre: 'Trabajo',  color: '#4f46e5' },
+      { nombre: 'Estudios', color: '#0891b2' },
+      { nombre: 'Personal', color: '#db2777' },
+    ]);
+    await cargarAreas();
+  }
+  // Lo que no se marcó en días anteriores pasa a hoy
+  await sb.rpc('pasar_pendientes', { hoy: hoy() });
+  ['tFecha','mFecha','eFecha','pcFecha'].forEach(id => $(id).value = hoy());
+  $('mes').value = S.mes;
+  if (!$('filasEj').children.length) filaEjercicio();
+  cargarAgenda();
+}
+
+/* ================== PESTAÑAS ================== */
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  ['agenda','finanzas','gym'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
+  ({ agenda: cargarAgenda, finanzas: cargarFinanzas, gym: cargarGym })[b.dataset.tab]();
+});
+
+/* ================== AGENDA ================== */
+async function cargarAreas() {
+  const { data } = await sb.from('areas').select('*').order('created_at');
+  S.areas = data || [];
+  $('tArea').innerHTML = S.areas.map(a => `<option value="${a.id}">${esc(a.nombre)}</option>`).join('');
+  $('listaAreas').innerHTML = S.areas.map(a => `
+    <li><span class="dot" style="background:${esc(a.color)}"></span><span class="grow">${esc(a.nombre)}</span>
+    <button class="x" data-borrar-area="${a.id}" title="Eliminar área">✕</button></li>`).join('');
+}
+
+$('aAgregar').onclick = async () => {
+  const nombre = $('aNombre').value.trim(); if (!nombre) return;
+  if (falla((await sb.from('areas').insert({ nombre, color: $('aColor').value })).error)) return;
+  $('aNombre').value = ''; await cargarAreas(); cargarAgenda();
+};
+$('listaAreas').onclick = async e => {
+  const id = e.target.dataset.borrarArea; if (!id) return;
+  if (!confirm('¿Eliminar el área? Sus tareas quedarán "Sin área".')) return;
+  await sb.from('areas').delete().eq('id', id); await cargarAreas(); cargarAgenda();
+};
+
+$('dia').onchange = () => { S.dia = $('dia').value || hoy(); cargarAgenda(); };
+$('diaAnt').onclick = () => { S.dia = addDias(S.dia, -1); cargarAgenda(); };
+$('diaSig').onclick = () => { S.dia = addDias(S.dia, 1); cargarAgenda(); };
+$('diaHoy').onclick = () => { S.dia = hoy(); cargarAgenda(); };
+
+$('tAgregar').onclick = agregarTarea;
+$('tTitulo').onkeydown = e => { if (e.key === 'Enter') agregarTarea(); };
+async function agregarTarea() {
+  const titulo = $('tTitulo').value.trim(); if (!titulo) return;
+  const { error } = await sb.from('tareas').insert({
+    titulo, area_id: $('tArea').value || null,
+    fecha: $('tFecha').value || S.dia,
+    fecha_limite: $('tLimite').value || null,
+    prioridad: +$('tPrio').value,
+  });
+  if (falla(error)) return;
+  $('tTitulo').value = ''; $('tLimite').value = '';
+  cargarAgenda();
+}
+
+function etiquetas(t) {
+  let h = '';
+  if (t.prioridad === 3) h += '<span class="tag bad">Alta</span>';
+  if (t.fecha_limite && !t.hecha) {
+    const d = difDias(hoy(), t.fecha_limite);
+    if (d < 0)       h += `<span class="tag bad">Vencida hace ${-d} d</span>`;
+    else if (d === 0) h += '<span class="tag bad">Vence hoy</span>';
+    else             h += `<span class="tag ${d <= 2 ? 'warn' : ''}">Quedan ${d} d</span>`;
+  }
+  if (t.dias_arrastrada > 0 && !t.hecha) h += `<span class="tag warn" title="Días que se ha pasado sin hacer">↻ ${t.dias_arrastrada} d</span>`;
+  return h;
+}
+
+async function cargarAgenda() {
+  $('dia').value = S.dia;
+  $('tFecha').value = S.dia;
+  const { data: tareas, error } = await sb.from('tareas').select('*')
+    .eq('fecha', S.dia).order('hecha').order('prioridad', { ascending: false }).order('created_at');
+  if (falla(error)) return;
+
+  const hechas = tareas.filter(t => t.hecha).length;
+  const etiquetaDia = S.dia === hoy() ? 'Hoy' : fmtFecha(S.dia);
+  $('resumenDia').textContent = tareas.length
+    ? `${etiquetaDia}: ${hechas} de ${tareas.length} tareas hechas`
+    : `${etiquetaDia}: no hay tareas 🎉`;
+
+  const grupos = [...S.areas, { id: null, nombre: 'Sin área', color: '#9ca3af' }];
+  $('tareasPorArea').innerHTML = grupos.map(a => {
+    const ts = tareas.filter(t => (t.area_id || null) === a.id);
+    if (!ts.length && a.id === null) return '';
+    return `<div class="card">
+      <h3 style="margin-top:0"><span class="dot" style="background:${esc(a.color)}"></span>${esc(a.nombre)}
+        <span class="mut">${ts.filter(t => t.hecha).length}/${ts.length}</span></h3>
+      <ul class="list">${ts.map(t => `
+        <li class="${t.hecha ? 'done' : ''}">
+          <input type="checkbox" data-check="${t.id}" ${t.hecha ? 'checked' : ''}>
+          <span class="grow"><span class="t">${esc(t.titulo)}</span>${etiquetas(t)}</span>
+          ${t.hecha ? '' : `<button class="btn sec sm" data-posponer="${t.id}" title="Mover a mañana">→ mañana</button>`}
+          <button class="x" data-borrar="${t.id}" title="Eliminar">✕</button>
+        </li>`).join('') || '<li class="mut">Nada por aquí</li>'}
+      </ul></div>`;
+  }).join('');
+
+  // Fechas límite próximas (14 días), sin importar el día programado
+  const { data: prox } = await sb.from('tareas').select('*').eq('hecha', false)
+    .not('fecha_limite', 'is', null).lte('fecha_limite', addDias(hoy(), 14)).order('fecha_limite');
+  $('proximas').innerHTML = (prox || []).map(t => `
+    <li><span class="grow">${esc(t.titulo)} <span class="mut">· programada ${fmtFecha(t.fecha)}</span></span>${etiquetas(t)}</li>`).join('')
+    || '<li class="mut">Nada vence en las próximas 2 semanas</li>';
+}
+
+$('tareasPorArea').onclick = async e => {
+  const d = e.target.dataset;
+  if (d.check) {
+    const hecha = e.target.checked;
+    await sb.from('tareas').update({ hecha, hecha_en: hecha ? new Date().toISOString() : null }).eq('id', d.check);
+  } else if (d.posponer) {
+    await sb.from('tareas').update({ fecha: addDias(S.dia, 1) }).eq('id', d.posponer);
+  } else if (d.borrar) {
+    if (!confirm('¿Eliminar esta tarea?')) return;
+    await sb.from('tareas').delete().eq('id', d.borrar);
+  } else return;
+  cargarAgenda();
+};
+
+/* ================== FINANZAS ================== */
+const CATS = ['Comida','Transporte','Vivienda','Servicios','Salud','Educación','Ocio','Ropa','Suscripciones','Gym','Ahorro','Salario','Otros'];
+$('mes').onchange = () => { S.mes = $('mes').value || hoy().slice(0, 7); cargarFinanzas(); };
+
+$('mAgregar').onclick = async () => {
+  const monto = parseFloat($('mMonto').value);
+  if (!(monto > 0)) return alert('Escribe un monto válido');
+  const { error } = await sb.from('movimientos').insert({
+    tipo: $('mTipo').value, monto,
+    categoria: $('mCat').value.trim() || 'Otros',
+    descripcion: $('mDesc').value.trim() || null,
+    fecha: $('mFecha').value || hoy(),
+  });
+  if (falla(error)) return;
+  $('mMonto').value = ''; $('mDesc').value = '';
+  cargarFinanzas();
+};
+
+$('pGuardar').onclick = async () => {
+  const categoria = $('pCat').value.trim(), monto_mensual = parseFloat($('pMonto').value);
+  if (!categoria || !(monto_mensual > 0)) return;
+  if (falla((await sb.from('presupuestos').upsert({ categoria, monto_mensual }, { onConflict: 'user_id,categoria' })).error)) return;
+  $('pCat').value = ''; $('pMonto').value = '';
+  cargarFinanzas();
+};
+
+async function cargarFinanzas() {
+  const [y, m] = S.mes.split('-').map(Number);
+  const inicio = `${S.mes}-01`, fin = `${S.mes}-${pad(new Date(y, m, 0).getDate())}`;
+  const [{ data: movs, error }, { data: pres }, { data: todasCats }] = await Promise.all([
+    sb.from('movimientos').select('*').gte('fecha', inicio).lte('fecha', fin).order('fecha', { ascending: false }).order('created_at', { ascending: false }),
+    sb.from('presupuestos').select('*'),
+    sb.from('movimientos').select('categoria').limit(1000),
+  ]);
+  if (falla(error)) return;
+
+  const cats = new Set([...CATS, ...(todasCats || []).map(x => x.categoria)]);
+  $('cats').innerHTML = [...cats].map(c => `<option>${esc(c)}</option>`).join('');
+
+  const ing = movs.filter(x => x.tipo === 'ingreso').reduce((s, x) => s + +x.monto, 0);
+  const gas = movs.filter(x => x.tipo === 'gasto').reduce((s, x) => s + +x.monto, 0);
+  $('fIng').textContent = dinero(ing);
+  $('fGas').textContent = dinero(gas);
+  $('fBal').textContent = dinero(ing - gas);
+  $('fBal').className = ing - gas >= 0 ? 'ing' : 'gas';
+
+  const porCat = {};
+  movs.filter(x => x.tipo === 'gasto').forEach(x => porCat[x.categoria] = (porCat[x.categoria] || 0) + +x.monto);
+  const presMap = Object.fromEntries((pres || []).map(p => [p.categoria, +p.monto_mensual]));
+  const nombres = [...new Set([...Object.keys(porCat), ...Object.keys(presMap)])].sort((a, b) => (porCat[b] || 0) - (porCat[a] || 0));
+  $('porCategoria').innerHTML = nombres.map(c => {
+    const g = porCat[c] || 0, p = presMap[c];
+    const pct = p ? Math.min(100, g / p * 100) : (gas ? g / gas * 100 : 0);
+    const color = p && g > p ? 'var(--bad)' : p && g > p * .8 ? 'var(--warn)' : 'var(--pri)';
+    return `<div style="margin:10px 0">
+      <div class="row" style="justify-content:space-between"><span class="fit">${esc(c)}</span>
+      <span class="mut fit">${dinero(g)}${p ? ' de ' + dinero(p) : ''}</span></div>
+      <div class="bar"><i style="width:${pct}%;background:${color}"></i></div></div>`;
+  }).join('') || '<p class="mut">Sin gastos este mes</p>';
+
+  $('listaMov').innerHTML = movs.map(x => `
+    <li><span class="mut fit" style="width:90px">${fmtFecha(x.fecha)}</span>
+      <span class="grow">${esc(x.categoria)}${x.descripcion ? ' <span class="mut">· ' + esc(x.descripcion) + '</span>' : ''}</span>
+      <b class="${x.tipo === 'ingreso' ? 'ing' : 'gas'}">${x.tipo === 'ingreso' ? '+' : '−'}${dinero(x.monto)}</b>
+      <button class="x" data-borrar-mov="${x.id}">✕</button></li>`).join('') || '<li class="mut">Sin movimientos</li>';
+}
+
+$('listaMov').onclick = async e => {
+  const id = e.target.dataset.borrarMov; if (!id || !confirm('¿Eliminar movimiento?')) return;
+  await sb.from('movimientos').delete().eq('id', id); cargarFinanzas();
+};
+
+/* ================== GYM ================== */
+function filaEjercicio() {
+  const div = document.createElement('div');
+  div.className = 'row'; div.style.marginTop = '6px';
+  div.innerHTML = `
+    <input list="ejercicios" placeholder="Ejercicio" class="ej" style="flex:3 1 160px">
+    <input type="number" min="0" placeholder="Series" class="se">
+    <input type="number" min="0" placeholder="Reps" class="re">
+    <input type="number" min="0" step="0.5" placeholder="Peso kg" class="pe">
+    <button class="x fit" title="Quitar">✕</button>`;
+  div.querySelector('.x').onclick = () => div.remove();
+  $('filasEj').appendChild(div);
+}
+$('eMas').onclick = filaEjercicio;
+
+$('eGuardar').onclick = async () => {
+  const filas = [...$('filasEj').children].map(f => ({
+    ejercicio: f.querySelector('.ej').value.trim(),
+    series: parseInt(f.querySelector('.se').value) || null,
+    repeticiones: parseInt(f.querySelector('.re').value) || null,
+    peso: parseFloat(f.querySelector('.pe').value) || null,
+  })).filter(f => f.ejercicio);
+  const { data: ent, error } = await sb.from('entrenamientos').insert({
+    fecha: $('eFecha').value || hoy(),
+    tipo: $('eTipo').value.trim() || null,
+    duracion_min: parseInt($('eDur').value) || null,
+    notas: $('eNotas').value.trim() || null,
+  }).select().single();
+  if (falla(error)) return;
+  if (filas.length && falla((await sb.from('series').insert(filas.map(f => ({ ...f, entrenamiento_id: ent.id })))).error)) return;
+  $('filasEj').innerHTML = ''; filaEjercicio();
+  $('eTipo').value = ''; $('eDur').value = ''; $('eNotas').value = '';
+  cargarGym();
+};
+
+$('pcGuardar').onclick = async () => {
+  const peso = parseFloat($('pcPeso').value); if (!(peso > 0)) return;
+  if (falla((await sb.from('peso_corporal').upsert({ fecha: $('pcFecha').value || hoy(), peso }, { onConflict: 'user_id,fecha' })).error)) return;
+  $('pcPeso').value = ''; cargarGym();
+};
+
+function rachaSemanas(fechas) {
+  // semanas consecutivas (terminando en la actual o la anterior) con al menos un entreno
+  const lunes = f => { const d = new Date(f + 'T00:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return iso(d); };
+  const semanas = new Set(fechas.map(lunes));
+  let s = lunes(hoy()), n = 0;
+  if (!semanas.has(s)) s = addDias(s, -7);
+  while (semanas.has(s)) { n++; s = addDias(s, -7); }
+  return n;
+}
+
+async function cargarGym() {
+  const [{ data: ents, error }, { data: ser }, { data: pesos }] = await Promise.all([
+    sb.from('entrenamientos').select('*, series(*)').order('fecha', { ascending: false }).limit(200),
+    sb.from('series').select('ejercicio, peso, repeticiones, entrenamientos(fecha)'),
+    sb.from('peso_corporal').select('*').order('fecha', { ascending: false }).limit(30),
+  ]);
+  if (falla(error)) return;
+
+  const mes = hoy().slice(0, 7);
+  $('gMes').textContent = ents.filter(e => e.fecha.startsWith(mes)).length;
+  $('gRacha').textContent = rachaSemanas(ents.map(e => e.fecha));
+  $('gPeso').textContent = pesos?.length ? pesos[0].peso + ' kg' : '—';
+
+  // Récords
+  const pr = {};
+  (ser || []).forEach(s => {
+    if (s.peso == null) return;
+    const k = s.ejercicio.trim();
+    if (!pr[k] || +s.peso > +pr[k].peso) pr[k] = s;
+  });
+  $('ejercicios').innerHTML = [...new Set((ser || []).map(s => s.ejercicio.trim()))].map(e => `<option>${esc(e)}</option>`).join('');
+  $('prs').innerHTML = Object.entries(pr).sort((a, b) => a[0].localeCompare(b[0])).map(([k, s]) => `
+    <li><span class="grow">${esc(k)}</span><b>${s.peso} kg</b>
+    <span class="mut">${s.repeticiones ? '× ' + s.repeticiones : ''} ${s.entrenamientos ? '· ' + fmtFecha(s.entrenamientos.fecha) : ''}</span></li>`).join('')
+    || '<li class="mut">Aún no hay registros con peso</li>';
+
+  // Peso corporal
+  $('listaPeso').innerHTML = (pesos || []).slice(0, 10).map((p, i, arr) => {
+    const prev = arr[i + 1]; const d = prev ? (p.peso - prev.peso).toFixed(1) : null;
+    return `<li><span class="grow">${fmtFecha(p.fecha)}</span><b>${p.peso} kg</b>
+      ${d !== null ? `<span class="tag ${d > 0 ? 'warn' : 'ok'}">${d > 0 ? '+' : ''}${d}</span>` : ''}
+      <button class="x" data-borrar-peso="${p.id}">✕</button></li>`;
+  }).join('') || '<li class="mut">Sin registros</li>';
+
+  // Historial
+  $('historial').innerHTML = ents.slice(0, 30).map(e => `
+    <li style="align-items:flex-start"><div class="grow">
+      <b>${fmtFecha(e.fecha)}</b> ${e.tipo ? '· ' + esc(e.tipo) : ''} ${e.duracion_min ? '<span class="mut">· ' + e.duracion_min + ' min</span>' : ''}
+      <div class="mut">${e.series.map(s => `${esc(s.ejercicio)} ${s.series || '?'}×${s.repeticiones || '?'}${s.peso ? ' @ ' + s.peso + 'kg' : ''}`).join(' · ')}</div>
+      ${e.notas ? `<div class="mut"><i>${esc(e.notas)}</i></div>` : ''}
+    </div><button class="x" data-borrar-ent="${e.id}">✕</button></li>`).join('') || '<li class="mut">Aún no hay entrenamientos</li>';
+}
+
+$('listaPeso').onclick = async e => {
+  const id = e.target.dataset.borrarPeso; if (!id) return;
+  await sb.from('peso_corporal').delete().eq('id', id); cargarGym();
+};
+$('historial').onclick = async e => {
+  const id = e.target.dataset.borrarEnt; if (!id || !confirm('¿Eliminar entrenamiento?')) return;
+  await sb.from('entrenamientos').delete().eq('id', id); cargarGym();
+};
+</script>
+</body>
+</html>

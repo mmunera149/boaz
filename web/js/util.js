@@ -1,0 +1,121 @@
+import { LOCALE } from './config.js';
+
+// ---------- fechas (siempre en hora local) ----------
+export function iso(d = new Date()) {
+  const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, '0'), day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+export const hoy = () => iso();
+export function parseISO(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
+export function addDays(s, n) { const d = parseISO(s); d.setDate(d.getDate() + n); return iso(d); }
+export function diffDays(a, b) { return Math.round((parseISO(a) - parseISO(b)) / 86400000); }
+export function weekStart(s) { const d = parseISO(s); const wd = (d.getDay() + 6) % 7; d.setDate(d.getDate() - wd); return iso(d); }
+export function weekday(s) { return (parseISO(s).getDay() + 6) % 7; } // 0 = lunes
+export const DIAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+export const DIAS_LARGOS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+export function fechaLarga(s) {
+  const t = parseISO(s).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
+  return t.charAt(0).toUpperCase() + t.slice(1).replace(',', '');
+}
+export function fechaCorta(s) {
+  const d = parseISO(s);
+  return `${DIAS_LARGOS[weekday(s)].slice(0, 3)} ${d.getDate()} ${d.toLocaleDateString(LOCALE, { month: 'short' }).replace('.', '')}`;
+}
+export function cuando(s) {
+  const n = diffDays(s, hoy());
+  if (n === 0) return 'Hoy';
+  if (n === 1) return 'Mañana';
+  if (n === -1) return 'Ayer';
+  return fechaCorta(s);
+}
+export function hora(t) { return t ? t.slice(0, 5) : ''; }
+export function duracion(min) {
+  if (!min) return '';
+  const h = Math.floor(min / 60), m = min % 60;
+  return h ? (m ? `${h} h ${m}` : `${h} h`) : `${m} min`;
+}
+export function saludo() {
+  const h = new Date().getHours();
+  return h < 12 ? 'Buenos días.' : h < 19 ? 'Buenas tardes.' : 'Buenas noches.';
+}
+
+// ---------- texto seguro ----------
+export function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// ---------- íconos de línea (1,7) ----------
+const P = {
+  inicio: '<path d="M3 10.5L12 3l9 7.5V21H3z"/><path d="M9 21v-6h6v6"/>',
+  agenda: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>',
+  finanzas: '<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/>',
+  gym: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',
+  mas: '<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+  cal: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  back: '<path d="M15 6l-6 6 6 6"/>',
+  next: '<path d="M9 6l6 6-6 6"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  repeat: '<path d="M20 12a8 8 0 11-2.3-5.6M20 4v5h-5"/>',
+  flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  clock: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+  list: '<path d="M4 6h16M8 12h12M8 18h12M4 12h.01M4 18h.01"/>',
+  box: '<path d="M4 8h16v11a1 1 0 01-1 1H5a1 1 0 01-1-1V8zM3 4h18v4H3zM10 12h4"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.5-7 10-7 10z"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+  bolt: '<path d="M13 3L5 13h6l-1 8 8-10h-6z"/>',
+  note: '<path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>',
+  logout: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  habito: '<path d="M20 12a8 8 0 11-2.3-5.6M20 4v5h-5"/>',
+  journal: '<path d="M6 3h11a2 2 0 012 2v16H8a2 2 0 01-2-2zM6 17a2 2 0 012-2h11"/>',
+  meta: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/>',
+  viaje: '<path d="M3 13l18-7-7 18-2.5-8.5z"/>',
+};
+export function icon(name, size = 18, sw = 1.7) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
+}
+export const LOGO = (s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true"><rect x="22" y="16" width="34" height="68" rx="17" fill="#6E7B4F" opacity="0.9"/><rect x="44" y="16" width="34" height="68" rx="17" fill="#C9A24A" opacity="0.7" style="mix-blend-mode: screen"/></svg>`;
+
+// ---------- avisos y ventanas ----------
+export function toast(msg, ms = 2600) {
+  document.querySelector('.toast')?.remove();
+  const el = document.createElement('div');
+  el.className = 'toast'; el.setAttribute('role', 'status'); el.textContent = msg;
+  document.body.append(el);
+  setTimeout(() => el.remove(), ms);
+}
+
+// Abre una hoja desde abajo (o una ventana centrada con center=true). Devuelve { el, close }.
+export function openOverlay(html, { center = false, onClose } = {}) {
+  closeOverlay();
+  const ov = document.createElement('div');
+  ov.className = 'overlay' + (center ? ' center' : '');
+  ov.innerHTML = center ? `<div class="modal" role="dialog" aria-modal="true">${html}</div>`
+                        : `<div class="sheet" role="dialog" aria-modal="true"><span class="handle" aria-hidden="true"></span>${html}</div>`;
+  const close = () => { ov.remove(); document.removeEventListener('keydown', onKey); onClose?.(); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  ov.addEventListener('click', e => { if (e.target === ov) close(); });
+  document.addEventListener('keydown', onKey);
+  ov._close = close;
+  document.body.append(ov);
+  const first = ov.querySelector('[autofocus]');
+  if (first) first.focus({ preventScroll: true });
+  return { el: ov, close };
+}
+export function closeOverlay() { document.querySelector('.overlay')?._close?.(); }
+
+export function confirmar(texto, si = 'Sí') {
+  return new Promise(res => {
+    const { el, close } = openOverlay(`
+      <p style="margin:0;font-size:17px;line-height:1.4">${esc(texto)}</p>
+      <div class="row mt16"><button class="btn glass grow" data-no>Cancelar</button><button class="btn primary grow" data-si>${esc(si)}</button></div>`,
+      { center: true, onClose: () => res(false) });
+    el.querySelector('[data-no]').onclick = () => close();
+    el.querySelector('[data-si]').onclick = () => { res(true); close(); };
+  });
+}

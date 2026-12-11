@@ -1,0 +1,143 @@
+// Acceso a datos. Con Supabase configurado usa la base real; si no, un "modo de prueba"
+// que guarda todo en este navegador (localStorage) con datos de ejemplo.
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+import { seedDemo } from './demo.js';
+
+const params = new URLSearchParams(location.search);
+export const DEMO = !SUPABASE_URL || !SUPABASE_ANON_KEY || params.has('demo');
+
+// Llegó desde el correo de "olvidé mi contraseña": hay que pedir una nueva.
+export const estado = { recuperando: !DEMO && location.hash.includes('type=recovery') };
+
+let sb = null;
+if (!DEMO) {
+  const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2.45.4');
+  sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+  sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') estado.recuperando = true; });
+}
+
+// ---------- modo de prueba ----------
+const KEY = 'boaz-demo-v1';
+function load() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(KEY)); } catch {}
+  if (!s) { s = seedDemo(); save(s); }
+  return s;
+}
+function save(s) { localStorage.setItem(KEY, JSON.stringify(s)); }
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+export function resetDemo() { localStorage.removeItem(KEY); }
+
+function match(row, [col, op, val]) {
+  const v = row[col] ?? null;
+  switch (op) {
+    case 'eq': return v === val;
+    case 'neq': return v !== val;
+    case 'lt': return v !== null && v < val;
+    case 'lte': return v !== null && v <= val;
+    case 'gt': return v !== null && v > val;
+    case 'gte': return v !== null && v >= val;
+    case 'is': return v === val;           // null / true / false
+    case 'not.is': return v !== val;
+    case 'in': return val.includes(v);
+    default: throw new Error('op ' + op);
+  }
+}
+
+// ---------- API común ----------
+// where: [[columna, op, valor], ...]   order: [columna, 'asc'|'desc']
+export async function select(table, { where = [], order, limit } = {}) {
+  if (DEMO) {
+    const s = load();
+    let rows = (s[table] || []).filter(r => where.every(w => match(r, w)));
+    if (order) {
+      const [c, dir] = order; const k = dir === 'desc' ? -1 : 1;
+      rows.sort((a, b) => ((a[c] ?? '') > (b[c] ?? '') ? 1 : (a[c] ?? '') < (b[c] ?? '') ? -1 : 0) * k);
+    }
+    return structuredClone(limit ? rows.slice(0, limit) : rows);
+  }
+  let q = sb.from(table).select('*');
+  for (const [c, op, v] of where) {
+    if (op === 'not.is') q = q.not(c, 'is', v);
+    else q = q[op](c, v);
+  }
+  if (order) q = q.order(order[0], { ascending: order[1] !== 'desc', nullsFirst: false });
+  if (limit) q = q.limit(limit);
+  const { data, error } = await q;
+  if (error) throw error;
+  return data;
+}
+
+export async function insert(table, row) {
+  if (DEMO) {
+    const s = load();
+    const r = { id: uid(), creado_en: new Date().toISOString(), ...row };
+    (s[table] ||= []).push(r); save(s);
+    return structuredClone(r);
+  }
+  const { data, error } = await sb.from(table).insert(row).select().single();
+  if (error) throw error;
+  return data;
+}
+
+export async function update(table, id, patch) {
+  if (DEMO) {
+    const s = load();
+    const r = (s[table] || []).find(x => x.id === id);
+    if (r) Object.assign(r, patch);
+    save(s);
+    return structuredClone(r);
+  }
+  const { data, error } = await sb.from(table).update(patch).eq('id', id).select().single();
+  if (error) throw error;
+  return data;
+}
+
+export async function remove(table, id) {
+  if (DEMO) {
+    const s = load();
+    s[table] = (s[table] || []).filter(x => x.id !== id);
+    if (table === 'tareas') s.subtareas = (s.subtareas || []).filter(x => x.tarea_id !== id);
+    save(s); return;
+  }
+  const { error } = await sb.from(table).delete().eq('id', id);
+  if (error) throw error;
+}
+
+// Pasa al día de hoy lo que no se marcó (misma lógica que la función de la base de datos).
+export async function pasarPendientes(hoy) {
+  if (DEMO) {
+    const s = load(); let n = 0;
+    for (const t of s.tareas || []) {
+      if (!t.hecha && !t.eliminada_en && t.fecha && t.fecha < hoy) {
+        const dias = Math.round((Date.parse(hoy) - Date.parse(t.fecha)) / 86400000);
+        t.dias_arrastrada = (t.dias_arrastrada || 0) + dias; t.fecha = hoy; n++;
+      }
+    }
+    save(s); return n;
+  }
+  const { data, error } = await sb.rpc('pasar_pendientes', { hoy });
+  if (error) throw error;
+  return data;
+}
+
+// ---------- sesión ----------
+export async function currentUser() {
+  if (DEMO) return { id: 'demo', email: 'modo de prueba' };
+  const { data } = await sb.auth.getSession();
+  return data.session?.user ?? null;
+}
+export async function signIn(email, password) {
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) throw error;
+}
+export async function cambiarClave(password) {
+  const { error } = await sb.auth.updateUser({ password });
+  if (error) throw error;
+  estado.recuperando = false;
+}
+export async function signOut() { if (!DEMO) await sb.auth.signOut(); }
+export async function resetPassword(email) {
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  if (error) throw error;
+}
