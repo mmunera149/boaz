@@ -11,7 +11,7 @@ export const estado = { recuperando: !DEMO && location.hash.includes('type=recov
 
 let sb = null;
 if (!DEMO) {
-  const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2.45.4');
+  const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2.120.0');
   sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
   sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') estado.recuperando = true; });
 }
