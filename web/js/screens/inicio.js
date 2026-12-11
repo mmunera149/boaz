@@ -1,155 +1,282 @@
-// Inicio: tablero del día, según el diseño aprobado (iPhone en una columna, Mac en tres).
+// Inicio: copia fiel de los diseños aprobados del lienzo (Grano4 para iPhone, InicioMac para Mac),
+// con los datos reales. Las partes que aún no existen muestran su tarjeta en cero.
 import * as T from '../tareas.js';
-import { esc, icon, hoy, addDays, fechaLarga, saludo, hora, toast, duracion } from '../util.js';
+import { esc, icon, hoy, addDays, fechaLarga, saludo, hora, toast, duracion, weekday, parseISO } from '../util.js';
+import { LOCALE } from '../config.js';
 import { fraseDelDia } from '../frases.js';
 import { abrirRapido } from './rapido.js';
 import { abrirTarea, abrirEstancada } from './tarea.js';
 
-const PREGUNTAS = [
-  '¿Por qué estás agradecido hoy?', '¿Qué te dio paz hoy?', '¿Dónde viste a Dios hoy?',
-  '¿Qué aprendiste hoy?', '¿Qué harías distinto mañana?', '¿A quién quieres agradecerle algo?', '¿Qué te dio fuerza hoy?',
-];
+const ACC = '#8C9A55';
+const CARD = 'border-radius: 30px; background: linear-gradient(160deg, rgba(255,255,255,0.09), rgba(255,255,255,0.025)); border: 1px solid rgba(255,255,255,0.1); box-shadow: inset 0 1px 0 rgba(255,255,255,0.1)';
+const MUTE = 'color: rgba(255,255,255,0.6)';
+const MONO = "font-family: 'Geist Mono', monospace";
+const svg = (d, s = 16, sw = 1.8) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  agua: '<path d="M12 3s6 7 6 11a6 6 0 01-12 0c0-4 6-11 6-11z"/>',
+  orar: '<path d="M12 3v18M7 8h10"/>',
+  leer: '<path d="M4 5h6a2 2 0 012 2v12a2 2 0 00-2-2H4zM20 5h-6a2 2 0 00-2 2v12a2 2 0 012-2h6z"/>',
+  dormir: '<path d="M20 14A8 8 0 1110 4a6 6 0 0010 10z"/>',
+  caminar: '<circle cx="13" cy="4.5" r="1.5"/><path d="M9 21l2-6 3 2v4M8 11l3-3 3 2 3 1"/>',
+  escribir: '<path d="M5 19l1-4L16 5l3 3L9 18z"/>',
+  gym: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',
+  idioma: '<path d="M4 6h10M9 4v2M6 6c1 4 4 7 7 8M12 6c-1 4-4 7-7 8M14 20l4-9 4 9M15.5 17h5"/>',
+  avion: '<path d="M3 13l7-2 4-7 2 1-2 6 5-1 2 2-6 3-3 6-2-1 1-5-6 1z"/>',
+  flecha: '<path d="M7 17L17 7M9 7h8v8"/>',
+  play: '<path d="M8 5l11 7-11 7z"/>',
+  buscar: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>',
+};
+// Hábitos sugeridos (se mostrarán pendientes hasta que exista el módulo de hábitos)
+const HABITOS = [['agua', 'Agua'], ['orar', 'Orar'], ['leer', 'Leer'], ['dormir', 'Dormir'], ['caminar', 'Caminar'], ['escribir', 'Journal'], ['gym', 'Gym'], ['idioma', 'Inglés']];
+const PREGUNTAS = ['¿Por qué estás agradecido hoy?', '¿Qué te dio paz hoy?', '¿Dónde viste a Dios hoy?', '¿Qué aprendiste hoy?', '¿Qué harías distinto mañana?', '¿A quién quieres agradecerle algo?', '¿Qué te dio fuerza hoy?'];
 
-const head = (ic, titulo, derecha = '', href = '') => `<div class="dhead"><span class="ic">${icon(ic, 17)}</span>${href ? `<a class="tt" href="${href}">${titulo}</a>` : `<span class="tt">${titulo}</span>`}${derecha}</div>`;
-const pronto = '<span class="tag">Pronto</span>';
 const ahoraHHMM = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
-
-// Puntaje simple mientras no existan hábitos: porcentaje de tareas del día hechas.
 const puntaje = ts => ts.length ? Math.round(ts.filter(t => t.hecha).length / ts.length * 100) : null;
+
+function medidor(pct, n, r1, r2, cy) {
+  const on = Math.round(n * pct); let a1 = '', a2 = '';
+  for (let i = 0; i < n; i++) {
+    const a = Math.PI - (Math.PI * i) / (n - 1);
+    const s = `M${(75 + r1 * Math.cos(a)).toFixed(1)} ${(cy - r1 * Math.sin(a)).toFixed(1)}L${(75 + r2 * Math.cos(a)).toFixed(1)} ${(cy - r2 * Math.sin(a)).toFixed(1)}`;
+    if (i < on) a1 += s; else a2 += s;
+  }
+  return `<path d="${a2 || 'M0 0'}" stroke="rgba(255,255,255,0.22)" stroke-width="2" stroke-linecap="round"/><path d="${a1 || 'M0 0'}" stroke="${ACC}" stroke-width="2" stroke-linecap="round"/>`;
+}
+function onda(pct) {
+  const on = Math.round(54 * pct); let a1 = '', a2 = '';
+  for (let i = 0; i < 54; i++) {
+    const x = 3 + i * 5.9;
+    const h = 6 + Math.abs(Math.sin(i * 0.55) * 18 + Math.sin(i * 1.7) * 9) * (1 - Math.abs(i - 27) / 40);
+    const s = `M${x.toFixed(1)} ${(27 - h / 2).toFixed(1)}V${(27 + h / 2).toFixed(1)}`;
+    if (i < on) a1 += s; else a2 += s;
+  }
+  return `<path d="${a2 || 'M0 0'}" stroke="rgba(255,255,255,0.28)" stroke-width="2" stroke-linecap="round"/><path d="${a1 || 'M0 0'}" stroke="${ACC}" stroke-width="2" stroke-linecap="round"/>`;
+}
 
 export async function renderInicio(el, refrescar) {
   const h = hoy();
   const desde = addDays(h, -13);
   const [areas, delDia, ultimos, estancadas] = await Promise.all([T.areas(), T.delDia(h), T.entre(desde, h), T.estancadas()]);
   const frase = fraseDelDia(h);
-  const esVerso = frase.cita.includes('NVI');
+  const cita = frase.cita.includes('NVI') ? frase.cita.toUpperCase() : 'FRASE DEL DÍA';
   const hechas = delDia.filter(t => t.hecha).length;
   const enfoque = delDia.filter(t => t.hecha).reduce((s, t) => s + (t.duracion_min || 0), 0);
+  const mes = parseISO(h).toLocaleDateString(LOCALE, { month: 'long' }).replace(/^./, c => c.toUpperCase());
+  const anio = new Date().getFullYear();
 
-  // Puntaje y barras de los últimos 14 días
+  // Puntaje
   const dias = Array.from({ length: 14 }, (_, i) => addDays(desde, i));
   const pts = dias.map(d => puntaje(d === h ? delDia : ultimos.filter(t => t.fecha === d)));
   const hoyPts = pts[13];
-  const previos = pts.slice(6, 13).filter(p => p !== null);
-  const prom = previos.length ? Math.round(previos.reduce((a, b) => a + b, 0) / previos.length) : null;
+  const prev = pts.slice(6, 13).filter(p => p !== null);
+  const prom = prev.length ? Math.round(prev.reduce((a, b) => a + b, 0) / prev.length) : null;
   const dif = hoyPts !== null && prom !== null ? hoyPts - prom : null;
-  const etiqueta = hoyPts === null ? 'Sin tareas para hoy' : hoyPts >= 80 ? 'Gran día' : hoyPts >= 50 ? 'Buen día · constante' : hoyPts > 0 ? 'En camino' : 'Apenas empieza';
+  const etiqueta = hoyPts === null ? 'Sin tareas para hoy' : hoyPts >= 80 ? 'Gran día · constante' : hoyPts >= 50 ? 'Buen día · constante' : hoyPts > 0 ? 'En camino' : 'Apenas empieza';
+  const badge = dif !== null ? `<span style="font-size: 12px; font-weight: 500; padding: 6px 10px; border-radius: 14px; background: ${ACC}; color: #0A0A08; white-space: nowrap">${dif >= 0 ? '↑' : '↓'} ${Math.abs(dif)} vs semana</span>` : '';
+  const stats = `
+    <div style="border-radius: 16px; background: rgba(255,255,255,0.05); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11px; ${MUTE}">Tareas</span><span style="font-size: 17px; font-weight: 500">${hechas}<span style="color: rgba(255,255,255,0.45)">/${delDia.length}</span></span></div>
+    <div style="border-radius: 16px; background: rgba(255,255,255,0.05); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11px; ${MUTE}">Hábitos</span><span style="font-size: 17px; font-weight: 500">0<span style="color: rgba(255,255,255,0.45)">/${HABITOS.length}</span></span></div>
+    <div style="border-radius: 16px; background: rgba(255,255,255,0.05); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11px; ${MUTE}">Enfoque</span><span style="font-size: 17px; font-weight: 500">${enfoque ? duracion(enfoque).replace(' h ', 'h ').replace(' min', 'm') : '0m'}</span></div>`;
 
-  // Agenda de hoy en línea de tiempo: primero las que tienen hora, luego las demás.
+  // Agenda: tareas con hora en orden, luego las que no tienen hora.
   const conHora = delDia.filter(t => t.hora).sort((a, b) => a.hora.localeCompare(b.hora));
   const sinHora = T.ordenar(delDia.filter(t => !t.hora));
+  const todas = [...conHora, ...sinHora];
   const ahora = ahoraHHMM();
-  const siguiente = [...conHora, ...sinHora].find(t => !t.hecha && (!t.hora || t.hora.slice(0, 5) >= ahora)) || [...conHora, ...sinHora].find(t => !t.hecha);
-  let filas = '', lineaPuesta = false;
-  const linea = () => `<div class="now" aria-hidden="true"><b>${ahora}</b><i></i></div>`;
-  for (const t of conHora) {
-    if (!lineaPuesta && t.hora.slice(0, 5) > ahora) { filas += linea(); lineaPuesta = true; }
-    filas += fila(t, hora(t.hora));
+  const actual = todas.find(t => !t.hecha && (!t.hora || t.hora.slice(0, 5) >= ahora)) || todas.find(t => !t.hecha);
+  const colorDe = t => T.areaDe(areas, t.area_id).color;
+  const texto = t => `${t.prioridad === 3 && !t.hecha ? '<span style="color:#D3B36A">!</span> ' : ''}${esc(t.titulo)}${!t.hecha && t.dias_arrastrada > 0 ? ` ↻${t.dias_arrastrada}d` : ''}`;
+  const estilo = t => t.hecha ? 'background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.5); text-decoration: line-through'
+    : t === actual ? `background: rgba(140,154,85,0.22); border: 1px solid ${ACC}; color: #F2F2EE; font-weight: 500`
+    : 'background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.14)';
+  const punto = (t, s = 26) => `<button data-marcar aria-label="${t.hecha ? 'Desmarcar' : 'Marcar como hecha'}: ${esc(t.titulo)}" style="width: ${s}px; height: ${s}px; flex: none; border-radius: 50%; background: ${colorDe(t)}; opacity: ${t.hecha ? 0.5 : 1}; display: grid; place-items: center; color: #0A0A08">${t.hecha ? icon('check', 13, 2.4) : ''}</button>`;
+  // Pone la raya de "ahora" en su lugar entre las tareas con hora.
+  function conLinea(fila, linea) {
+    let out = '', puesta = false;
+    for (const t of conHora) { if (!puesta && t.hora.slice(0, 5) > ahora) { out += linea; puesta = true; } out += fila(t); }
+    if (!puesta && conHora.length) out += linea;
+    for (const t of sinHora) out += fila(t);
+    return out;
   }
-  if (!lineaPuesta && conHora.length) filas += linea();
-  for (const t of sinHora) filas += fila(t, '—');
-  function fila(t, hh) {
-    const a = T.areaDe(areas, t.area_id);
-    const cls = t.hecha ? 'done' : t === siguiente ? 'cur' : '';
-    const arr = !t.hecha && t.dias_arrastrada > 0 ? ` <span class="gold" style="font-weight:400">↻${t.dias_arrastrada}d</span>` : '';
-    return `<div class="r" data-tarea="${t.id}"><span class="h">${hh}</span>
-      <div class="p ${cls}"><button class="n" data-abrir style="text-align:left">${t.prioridad === 3 && !t.hecha ? '<span class="gold">! </span>' : ''}${esc(t.titulo)}${arr}</button>
-      <button class="dotbtn" data-marcar aria-label="${t.hecha ? 'Desmarcar' : 'Marcar como hecha'}: ${esc(t.titulo)}" style="background:${a.color};opacity:${t.hecha ? .5 : 1}">${t.hecha ? icon('check', 13, 2.4) : ''}</button></div></div>`;
-  }
+  const SALTOS = [0, 24, 12, 48];
+  let k = 0;
+  const filaMovil = t => `<span style="${MONO}; font-size: 11px; color: rgba(255,255,255,0.55)">${t.hora ? hora(t.hora) : '—'}</span>
+    <div data-tarea="${t.id}" style="justify-self: start; max-width: calc(100% - ${SALTOS[k % 4]}px); margin-left: ${SALTOS[k++ % 4]}px; min-height: 38px; box-sizing: border-box; border-radius: 19px; ${estilo(t)}; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 14px; font-size: 13px">
+      <button data-abrir style="text-align: left; padding: 9px 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: inherit; color: inherit">${texto(t)}</button>${punto(t)}</div>`;
+  const lineaMovil = `<span></span><div aria-hidden="true" style="display: flex; align-items: center; gap: 6px"><span style="flex: 1; border-top: 1px dashed ${ACC}"></span><span style="${MONO}; font-size: 10px; padding: 3px 7px; border-radius: 10px; background: ${ACC}; color: #0A0A08">${ahora}</span></div>`;
+  const filaMac = t => `<div style="display: flex; align-items: center; gap: 10px"><span style="width: 48px; flex: none; ${MONO}; font-size: 11px; color: rgba(255,255,255,0.55)">${t.hora ? hora(t.hora) : '—'}</span>
+    <div data-tarea="${t.id}" style="flex: 1; min-width: 0; height: 42px; box-sizing: border-box; border-radius: 21px; ${estilo(t).replace('rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.14)', 'rgba(255,255,255,0.08)')}; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px 0 16px; font-size: 14px">
+      <button data-abrir style="flex: 1; text-align: left; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: inherit; color: inherit">${texto(t)}</button>${punto(t)}</div></div>`;
+  const lineaMac = `<div aria-hidden="true" style="display: flex; align-items: center; gap: 10px"><span style="width: 48px; ${MONO}; font-size: 10px; padding: 3px 7px; box-sizing: border-box; border-radius: 10px; background: ${ACC}; color: #0A0A08; text-align: center">${ahora}</span><span style="flex: 1; border-top: 1px dashed ${ACC}"></span></div>`;
+  const leyenda = `<div style="margin-top: 16px; display: flex; flex-wrap: wrap; gap: 16px; font-size: 11px; color: rgba(255,255,255,0.65)">${areas.map(a => `<span><span style="color: ${a.color}">●</span> ${esc(a.nombre)}</span>`).join('')}</div>`;
+  const avisoEstancada = estancadas.length ? `<button data-estancada style="margin-top: 14px; width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 18px; background: rgba(201,162,74,0.1); border: 1px solid rgba(201,162,74,0.35); text-align: left; font-size: 13px"><span style="color: #D3B36A">${icon('repeat', 16)}</span><span style="flex: 1">${estancadas.length === 1 ? 'Una tarea lleva días esperando' : estancadas.length + ' tareas llevan días esperando'}</span>${icon('next', 14)}</button>` : '';
+  const sinTareas = `<div style="margin-top: 16px; font-size: 13px; ${MUTE}">Nada para hoy. <button data-nueva style="color: #D3B36A; font-size: 13px">Agregar una tarea</button></div>`;
 
-  const verse = `<section class="verse a-verse" style="height:auto;min-height:220px">
-      <div class="a"></div><div class="b"></div><div class="c"></div>
-      <div class="top between"><span class="mono" style="font-size:11px;color:rgba(255,255,255,.85)">${esc(esVerso ? frase.cita : 'Frase del día')}</span></div>
-      <p style="position:relative;left:auto;right:auto;bottom:auto;padding:96px 22px 20px;font-size:23px">${esc(frase.texto)}</p>
-    </section>`;
+  const encabezadoAgenda = (s) => `<div style="display: flex; align-items: center; gap: 10px">
+      <span style="width: ${s}px; height: ${s}px; border-radius: 12px; background: rgba(255,255,255,${s === 38 ? 0.1 : 0.08}); display: flex; align-items: center; justify-content: center">${svg('<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>', 18, 1.7)}</span>
+      <span style="flex: 1; font-size: 15px; font-weight: 500">Agenda de hoy</span>
+      <a href="#/agenda" style="font-size: 12px; color: #C3CF92">Ver todo</a></div>`;
 
-  const score = `<section class="dcard a-score">
-      ${head('bolt', 'Puntaje del día', '<span class="tag">Hoy</span>')}
-      <div class="between" style="margin-top:14px;align-items:flex-end">
-        <div><div class="big" style="font-size:56px;line-height:.9">${hoyPts ?? '—'}</div><div class="small muted" style="margin-top:6px">${etiqueta}</div></div>
-        ${dif !== null ? `<span class="small" style="font-weight:500;padding:6px 10px;border-radius:14px;background:var(--olive);color:#0A0A08">${dif >= 0 ? '↑' : '↓'} ${Math.abs(dif)} vs semana</span>` : ''}
+  const habitos = (cols, n, size) => HABITOS.slice(0, n).map(([ic, nombre]) => `<span role="img" aria-label="${nombre}: pendiente" style="width: ${size}px; height: ${size}px; box-sizing: border-box; border-radius: 50%; border: 1px solid rgba(255,255,255,0.25); display: flex; align-items: center; justify-content: center">${svg(I[ic], 16)}</span>`).join('');
+  const wd = weekday(h);
+  const celdas = (alto) => Array.from({ length: 7 }, (_, i) => `<span style="height: ${alto}px; box-sizing: border-box; border-radius: 4px; ${i === wd ? 'border: 1.5px solid #C9A24A' : 'background: rgba(255,255,255,0.12)'}"></span>`).join('');
+
+  const corazon = `<button data-pronto="Versículos favoritos" aria-label="Guardar en favoritos" style="width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center">${svg('<path d="M12 20s-7-4.5-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.5-7 10-7 10z"/>', 16, 1.7)}</button>`;
+  const versiculo = (alto, tam) => `<div style="height: ${alto}px; border-radius: 30px; position: relative; overflow: hidden; isolation: isolate; background: #0E0D0A; box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 20px 40px rgba(0,0,0,0.4)">
+      <div aria-hidden="true" style="position: absolute; left: -40px; top: -60px; width: 260px; height: 260px; border-radius: 50%; background: ${ACC}; opacity: 0.75; filter: blur(60px)"></div>
+      <div aria-hidden="true" style="position: absolute; left: 52%; top: 0; width: 110px; height: 200px; border-radius: 55px; background: #B8923A; opacity: 0.7; filter: blur(26px); transform: skewX(-14deg)"></div>
+      <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 70px; height: 16px; background: rgba(255,240,210,0.25); filter: blur(12px)"></div>
+      <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,9,7,0) 25%, rgba(10,9,7,0.88) 100%)"></div>
+      <div style="position: absolute; left: 20px; right: 16px; top: 16px; display: flex; justify-content: space-between; align-items: center">
+        <span style="${MONO}; font-size: 11px; letter-spacing: 0.06em; color: rgba(255,255,255,0.85)">${esc(cita)}</span>${corazon}</div>
+      <p style="position: absolute; left: 20px; right: 20px; bottom: 18px; margin: 0; font-weight: 400; font-size: ${tam}px; line-height: 1.25; letter-spacing: -0.02em">${esc(frase.texto)}</p>
+    </div>`;
+
+  // ===================== iPhone (Grano4) =====================
+  k = 0;
+  const movil = `<div class="solo-movil">
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <a href="#/mas" aria-label="Perfil" style="width: 44px; height: 44px; box-sizing: border-box; border-radius: 50%; background: rgba(140,154,85,0.22); border: 1px solid ${ACC}; color: #C6D08F; display: flex; align-items: center; justify-content: center">${svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>', 18)}</a>
+      <div style="display: flex; gap: 8px">
+        <button data-pronto="Buscar" aria-label="Buscar" style="width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); display: flex; align-items: center; justify-content: center">${svg(I.buscar, 18, 1.7)}</button>
+        <button data-rapido aria-label="Agregar" style="width: 44px; height: 44px; border-radius: 50%; background: ${ACC}; color: #0A0A08; display: flex; align-items: center; justify-content: center">${svg('<path d="M12 5v14M5 12h14"/>', 18, 2)}</button>
       </div>
-      <div class="scorebars" aria-hidden="true">${pts.map((p, i) => `<span style="height:${p === null ? 8 : Math.max(8, p)}%;background:${p === null ? 'rgba(255,255,255,0.1)' : i === 13 ? 'var(--gold)' : 'var(--olive)'}"></span>`).join('')}</div>
-      <div style="margin-top:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
-        <div class="mini"><div class="k">Tareas</div><div class="v">${hechas}<span class="faint">/${delDia.length}</span></div></div>
-        <div class="mini"><div class="k">Hábitos</div><div class="v faint">—</div></div>
-        <div class="mini"><div class="k">Enfoque</div><div class="v">${enfoque ? duracion(enfoque) : '<span class="faint">—</span>'}</div></div>
-      </div>
-    </section>`;
-
-  const agenda = `<section class="dcard a-agenda">
-      ${head('cal', 'Agenda de hoy', '<a class="link" href="#/agenda" style="font-size:12px">Ver todo</a>')}
-      ${estancadas.length ? `<button class="banner" data-estancada style="width:100%;text-align:left;margin-top:14px;padding:10px 14px"><span class="gold">${icon('repeat', 16)}</span><span class="grow small">${estancadas.length === 1 ? 'Una tarea lleva días esperando' : estancadas.length + ' tareas llevan días esperando'}</span>${icon('next', 14)}</button>` : ''}
-      ${delDia.length ? `<div class="tl" data-lista>${filas}</div>
-        <div class="legend">${areas.map(a => `<span><span style="color:${a.color}">●</span> ${esc(a.nombre)}</span>`).join('')}</div>`
-        : `<div class="vacio">Nada para hoy. <button class="link" data-nueva style="font-size:13px">Agregar una tarea</button></div>`}
-    </section>`;
-
-  const budget = `<a class="dcard a-budget" href="#/finanzas">
-      ${head('finanzas', 'Presupuesto ›', '')}
-      <div style="display:flex;justify-content:center;margin-top:14px;position:relative">${gauge()}<span style="position:absolute;bottom:0;font-size:24px;font-weight:500" class="faint">—</span></div>
-      <div class="vacio" style="border-top:1px solid var(--line);padding-top:12px">Aquí verás cuánto puedes gastar hoy.</div>
-      <div class="mt8">${pronto}</div>
-    </a>`;
-
-  const habits = `<a class="dcard a-habits" href="#/habitos">
-      <div class="between"><span style="font-size:15px;font-weight:500">Hábitos ›</span><span class="small faint">—</span></div>
-      <div style="margin-top:14px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;justify-items:center">${'<span style="width:100%;max-width:34px;aspect-ratio:1;border-radius:50%;border:1px dashed rgba(255,255,255,0.25)"></span>'.repeat(8)}</div>
-      <div class="mt12">${pronto}</div>
-    </a>`;
-
-  const gym = `<a class="dcard a-gym" href="#/gym" style="background:#0E0D0A">
-      <div class="blob" style="right:-50px;bottom:-60px;width:200px;height:200px;background:var(--gold-glow);opacity:.45;filter:blur(40px)"></div>
-      <div class="between"><span style="font-size:15px;font-weight:500">Gym ›</span><span class="mono">Hoy</span></div>
-      <div style="font-size:20px;font-weight:500;letter-spacing:-0.03em;margin-top:10px">Tu rutina</div>
-      <div style="margin-top:10px;display:grid;grid-template-columns:repeat(7,1fr);gap:3px" aria-hidden="true">${'<span style="height:16px;border-radius:4px;background:rgba(255,255,255,0.1)"></span>'.repeat(7)}</div>
-      <div class="mt12">${pronto}</div>
-    </a>`;
-
-  const metas = `<a class="dcard a-metas" href="#/metas">
-      ${head('meta', `Metas ${new Date().getFullYear()} ›`, '<span class="mono" style="color:var(--gold-light)">Brave</span>')}
-      <div class="vacio">Tus metas del año, con su avance conectado a tareas, hábitos, gym y ahorro.</div>
-      <div class="mt12">${pronto}</div>
-    </a>`;
-
-  const viaje = `<a class="dcard a-viaje" href="#/viajes">
-      <div class="blob" style="right:-70px;top:-70px;width:260px;height:260px;background:var(--gold-glow);opacity:.3;filter:blur(60px)"></div>
-      <div class="between"><span style="font-size:15px;font-weight:500">Meta de viaje · ${new Date().getFullYear() + 1}</span><span style="width:36px;height:36px;border-radius:50%;background:var(--olive);color:#0A0A08;display:grid;place-items:center">${icon('viaje', 15)}</span></div>
-      <div class="row mono" style="margin-top:14px"><span>MDE</span><span class="grow" style="border-top:1px dashed rgba(255,255,255,0.3)"></span>${icon('viaje', 13)}<span class="grow" style="border-top:1px dashed rgba(255,255,255,0.3)"></span><span>?</span></div>
-      <div class="big" style="font-size:38px;margin-top:14px">¿A dónde?</div>
-      <div class="bar mt12"><i style="width:0"></i></div>
-      <div class="between small muted mt8"><span>Tu próximo destino y su ahorro</span>${pronto}</div>
-    </a>`;
-
-  const pregunta = PREGUNTAS[Number(h.slice(-2)) % PREGUNTAS.length];
-  const journal = `<section class="dcard a-journal" style="display:flex;flex-direction:column;gap:18px">
-      ${head('journal', 'Journal ›', '<span class="small muted">pregunta de hoy</span>')}
-      <div style="font-weight:300;font-size:28px;letter-spacing:-0.03em;line-height:1.15">${pregunta}</div>
-      <div class="row"><button class="btn primary sm" data-pronto="Journal" style="height:44px;padding:0 22px">Escribir</button><button class="btn glass sm" data-pronto="Journal" style="height:44px">Ver entradas</button></div>
-    </section>`;
-
-  el.innerHTML = `<div class="screen wide">
-    <div class="between inicio-top">
-      <a class="icon-btn" href="#/mas" aria-label="Mi perfil y más" style="background:rgba(140,154,85,0.22);border-color:var(--olive);color:var(--olive-pale)">${icon('user', 18)}</a>
-      <button class="icon-btn primary" data-rapido aria-label="Agregar rápido">${icon('plus', 20, 2)}</button>
     </div>
-    <h1 class="title" style="font-size:46px;margin-top:18px">${saludo()}</h1>
-    <div class="muted" style="margin-top:6px;font-size:15px">${fechaLarga(h)}</div>
-    <div class="dash">
-      <div class="col">${verse}${score}</div>
-      <div class="col">${agenda}${metas}</div>
-      <div class="col">${budget}${habits}${gym}</div>
-      <div class="fila">${viaje}${journal}</div>
+    <h1 style="margin: 28px 0 0; font-weight: 300; font-size: 44px; line-height: 1.05; letter-spacing: -0.04em">${saludo()}</h1>
+    <div style="margin-top: 6px; font-size: 14px; color: rgba(255,255,255,0.7)">${fechaLarga(h)}</div>
+
+    <div style="margin-top: 20px">${versiculo(220, 21)}</div>
+
+    <div style="margin-top: 12px; ${CARD}; padding: 18px">
+      <div style="display: flex; align-items: center; gap: 10px">
+        <span style="width: 38px; height: 38px; border-radius: 12px; background: rgba(255,255,255,0.1); box-shadow: inset 0 1px 0 rgba(255,255,255,0.15); display: flex; align-items: center; justify-content: center">${svg('<path d="M13 3L5 13h6l-1 8 8-10h-6z"/>', 18, 1.7)}</span>
+        <span style="flex: 1; font-size: 15px; font-weight: 500">Puntaje del día</span>
+        <span style="font-size: 11px; padding: 5px 10px; border-radius: 12px; background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.75)">Hoy</span>
+      </div>
+      <div style="margin-top: 16px; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <span style="font-weight: 400; font-size: 56px; line-height: 0.9; letter-spacing: -0.05em">${hoyPts ?? 0}</span>
+          <span style="font-size: 13px; color: rgba(255,255,255,0.7)">${etiqueta}</span>
+        </div>${badge}
+      </div>
+      <svg width="100%" height="54" viewBox="0 0 322 54" preserveAspectRatio="none" aria-hidden="true" style="margin-top: 16px; display: block">${onda((hoyPts ?? 0) / 100)}</svg>
+      <div style="margin-top: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">${stats}</div>
+    </div>
+
+    <div style="margin-top: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+      <a href="#/finanzas" style="grid-row: span 2; ${CARD}; padding: 16px; display: flex; flex-direction: column; color: #F2F2EE">
+        <div style="display: flex; justify-content: space-between; align-items: center">
+          <span style="width: 36px; height: 36px; border-radius: 12px; background: rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: center">${svg('<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/>', 17, 1.7)}</span>
+          <span style="font-size: 11px; ${MUTE}">${mes}</span>
+        </div>
+        <span style="margin-top: 12px; font-size: 14px; font-weight: 500">Presupuesto ›</span>
+        <div style="margin-top: 10px; position: relative; height: 92px; display: flex; justify-content: center">
+          <svg width="150" height="86" viewBox="0 0 150 86" aria-hidden="true">${medidor(0, 34, 62, 72, 80)}</svg>
+          <span style="position: absolute; bottom: 4px; font-size: 26px; font-weight: 500; letter-spacing: -0.03em">0%</span>
+        </div>
+        <span style="text-align: center; font-size: 11px; ${MUTE}">usado del mes</span>
+        <div style="margin-top: auto; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 2px">
+          <span style="font-weight: 500; font-size: 24px; letter-spacing: -0.03em">$0</span>
+          <span style="font-size: 12px; ${MUTE}">Puedes gastar hoy</span>
+        </div>
+      </a>
+      <a href="#/habitos" style="${CARD}; padding: 16px; display: flex; flex-direction: column; gap: 12px; color: #F2F2EE">
+        <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 14px; font-weight: 500">Hábitos ›</span><span style="font-size: 13px; font-weight: 500">0/6</span></div>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; justify-items: center">${habitos(3, 6, 38)}</div>
+      </a>
+      <a href="#/gym" style="border-radius: 30px; position: relative; overflow: hidden; isolation: isolate; background: #0E0D0A; border: 1px solid rgba(255,255,255,0.1); padding: 16px; display: flex; flex-direction: column; gap: 10px; color: #F2F2EE">
+        <div aria-hidden="true" style="position: absolute; z-index: -1; right: -50px; bottom: -60px; width: 180px; height: 180px; border-radius: 50%; background: #B8923A; opacity: 0.55; filter: blur(40px)"></div>
+        <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 14px; font-weight: 500">Gym ›</span><span style="${MONO}; font-size: 11px; color: rgba(255,255,255,0.75)">HOY</span></div>
+        <span style="font-weight: 500; font-size: 22px; letter-spacing: -0.03em">Sin rutina</span>
+        <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px">${celdas(18)}</div>
+        <span style="font-size: 11px; color: rgba(255,255,255,0.75)">0 esta semana</span>
+      </a>
+    </div>
+
+    <div style="margin-top: 12px; ${CARD}; padding: 18px">
+      ${encabezadoAgenda(38)}
+      ${avisoEstancada}
+      ${delDia.length ? `<div data-lista style="margin-top: 16px; display: grid; grid-template-columns: 44px minmax(0, 1fr); row-gap: 10px; align-items: center">${conLinea(filaMovil, lineaMovil)}</div>${leyenda}` : sinTareas}
+    </div>
+
+    ${viajeCard(14, 40, 18)}
+  </div>`;
+
+  // ===================== Mac (InicioMac) =====================
+  const headMac = (ic, titulo, derecha, href) => `<div style="display: flex; align-items: center; gap: 10px"><span style="width: 36px; height: 36px; border-radius: 12px; background: rgba(255,255,255,0.08); display: grid; place-items: center">${ic}</span><span style="flex: 1; font-size: 15px; font-weight: 500; color: #F2F2EE">${titulo}</span>${derecha}</div>`;
+  const mac = `<div class="solo-mac">
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 20px">
+      <div><h1 style="margin: 0; font-weight: 300; font-size: 48px; letter-spacing: -0.045em">${saludo()}</h1><div style="margin-top: 6px; font-size: 15px; color: rgba(255,255,255,0.7)">${fechaLarga(h)}</div></div>
+      <button data-pronto="Buscar" style="width: 360px; height: 46px; box-sizing: border-box; border-radius: 23px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; gap: 10px; padding: 0 16px; color: rgba(255,255,255,0.55); font-size: 14px">${svg(I.buscar, 17, 1.7)}<span style="flex: 1; text-align: left">Buscar en Boaz</span><span style="${MONO}; font-size: 11px">⌘F</span></button>
+    </div>
+    <div style="margin-top: 26px; display: grid; grid-template-columns: 1.15fr 1fr 0.9fr; gap: 16px; align-items: start">
+      <div style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
+        ${versiculo(250, 24)}
+        <section style="${CARD}; padding: 20px">
+          ${headMac(svg('<path d="M13 3L5 13h6l-1 8 8-10h-6z"/>', 17, 1.7), 'Puntaje del día', '<span style="font-size: 11px; padding: 5px 10px; border-radius: 12px; background: rgba(255,255,255,0.08)">Hoy</span>', '#/agenda')}
+          <div style="margin-top: 14px; display: flex; align-items: flex-end; justify-content: space-between"><div><div style="font-size: 56px; line-height: .9; letter-spacing: -0.05em">${hoyPts ?? 0}</div><div style="margin-top: 6px; font-size: 13px; ${MUTE}">${etiqueta}</div></div>${badge}</div>
+          <div style="margin-top: 16px; height: 44px; display: flex; align-items: flex-end; gap: 3px" aria-hidden="true">${pts.map((p, i) => `<span style="flex: 1; height: ${p === null ? 10 : Math.max(10, p)}%; border-radius: 3px; background: ${p === null ? 'rgba(255,255,255,0.18)' : ACC}; ${i === 13 ? 'outline: 1px solid #C9A24A; outline-offset: 1px' : ''}"></span>`).join('')}</div>
+          <div style="margin-top: 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px">${stats}</div>
+        </section>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
+        <section style="${CARD}; padding: 20px; display: flex; flex-direction: column">
+          ${encabezadoAgenda(36)}
+          ${avisoEstancada}
+          ${delDia.length ? `<div data-lista style="margin-top: 18px; display: flex; flex-direction: column; gap: 10px">${conLinea(filaMac, lineaMac)}</div>${leyenda}` : sinTareas}
+        </section>
+        <a href="#/metas" style="${CARD}; padding: 20px; display: block; color: #F2F2EE">
+          ${headMac(svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/>', 17, 1.7), `Metas ${anio} ›`, `<span style="${MONO}; font-size: 11px; color: #D3B36A">BRAVE</span>`, '#/metas')}
+          <div style="margin-top: 16px; display: flex; flex-direction: column; gap: 12px">${['Tu primera meta', 'Tu segunda meta'].map(n => `<div><div style="display: flex; justify-content: space-between; font-size: 13px; color: rgba(255,255,255,0.45)"><span>${n}</span><span>0%</span></div><div style="margin-top: 6px; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.08)"></div></div>`).join('')}</div>
+        </a>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
+        <a href="#/finanzas" style="${CARD}; padding: 20px; display: block; color: #F2F2EE">
+          ${headMac(svg('<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/>', 17, 1.7), 'Presupuesto ›', `<span style="font-size: 11px; ${MUTE}">${mes}</span>`, '#/finanzas')}
+          <div style="margin-top: 10px; position: relative; display: flex; justify-content: center"><svg width="150" height="84" viewBox="0 0 150 84" aria-hidden="true">${medidor(0, 30, 54, 66, 78)}</svg><span style="position: absolute; bottom: 0; font-size: 26px; font-weight: 500; letter-spacing: -0.03em">0%</span></div>
+          <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: space-between; align-items: flex-end"><div><div style="font-size: 24px; font-weight: 500; letter-spacing: -0.03em">$0</div><div style="font-size: 12px; ${MUTE}">Puedes gastar hoy</div></div><div style="text-align: right"><div style="font-size: 15px">$0</div><div style="font-size: 11px; ${MUTE}">disponible</div></div></div>
+        </a>
+        <a href="#/habitos" style="${CARD}; padding: 20px; display: block; color: #F2F2EE">
+          <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 15px; font-weight: 500">Hábitos ›</span><span style="font-size: 13px">0/${HABITOS.length}</span></div>
+          <div style="margin-top: 14px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; justify-items: center">${habitos(4, 8, 38)}</div>
+        </a>
+        <a href="#/gym" style="border-radius: 30px; position: relative; overflow: hidden; isolation: isolate; background: #0E0D0A; border: 1px solid rgba(255,255,255,0.1); padding: 20px; display: flex; flex-direction: column; gap: 10px; color: #F2F2EE">
+          <div aria-hidden="true" style="position: absolute; z-index: -1; right: -50px; bottom: -60px; width: 200px; height: 200px; border-radius: 50%; background: #B8923A; opacity: 0.55; filter: blur(40px)"></div>
+          <div style="display: flex; justify-content: space-between"><span style="font-size: 15px; font-weight: 500">Gym ›</span><span style="${MONO}; font-size: 11px; color: rgba(255,255,255,0.75)">HOY</span></div>
+          <div style="font-size: 24px; font-weight: 500; letter-spacing: -0.03em">Sin rutina</div>
+          <div style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px">${celdas(18)}</div>
+          <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 12px; color: rgba(255,255,255,0.75)">0 esta semana</span><span style="height: 32px; padding: 0 12px; border-radius: 16px; background: ${ACC}; color: #0A0A08; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600">${svg(I.play, 12)}Empezar</span></div>
+        </a>
+      </div>
+    </div>
+    <div style="margin-top: 16px; display: grid; grid-template-columns: 1.15fr 1.9fr; gap: 16px">
+      ${viajeCard(15, 44, 20)}
+      <section style="${CARD}; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; gap: 18px">
+        ${headMac(svg('<path d="M6 3h11a2 2 0 012 2v16H8a2 2 0 01-2-2zM6 17a2 2 0 012-2h11"/>', 17, 1.7), 'Journal ›', `<span style="font-size: 12px; ${MUTE}">pregunta de hoy</span>`, '#/journal')}
+        <div style="font-weight: 300; font-size: 30px; letter-spacing: -0.03em; line-height: 1.15">${PREGUNTAS[Number(h.slice(-2)) % PREGUNTAS.length]}</div>
+        <div style="display: flex; gap: 8px"><button data-pronto="Journal" style="height: 44px; padding: 0 22px; border-radius: 22px; background: ${ACC}; color: #0A0A08; font-size: 14px; font-weight: 600">Escribir</button><button data-pronto="Journal" style="height: 44px; padding: 0 18px; border-radius: 22px; background: rgba(255,255,255,0.07); font-size: 14px">Ver entradas</button></div>
+      </section>
     </div>
   </div>`;
 
-  // Acciones
-  el.querySelector('[data-rapido]').onclick = () => abrirRapido(refrescar);
-  el.querySelector('[data-nueva]')?.addEventListener('click', () => abrirTarea({ alGuardar: refrescar }));
-  el.querySelector('[data-estancada]')?.addEventListener('click', () => abrirEstancada(estancadas[0], refrescar));
-  el.querySelectorAll('[data-pronto]').forEach(b => b.onclick = () => toast(b.dataset.pronto + ' llega en un próximo paso'));
-  const lista = el.querySelector('[data-lista]');
-  if (lista) lista.addEventListener('click', async e => {
+  function viajeCard(tt, grande, pad) {
+    return `<a href="#/viajes" style="margin-top: ${tt === 14 ? 12 : 0}px; ${CARD}; position: relative; isolation: isolate; overflow: hidden; padding: ${pad}px; display: flex; flex-direction: column; gap: 14px; color: #F2F2EE">
+      <div aria-hidden="true" style="position: absolute; right: -70px; top: -70px; z-index: -1; width: 240px; height: 240px; border-radius: 50%; background: #B8923A; opacity: 0.28; filter: blur(60px)"></div>
+      <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: ${tt}px; font-weight: 500">Meta de viaje · ${anio + 1}</span><span style="width: 36px; height: 36px; border-radius: 50%; background: ${ACC}; color: #0A0A08; display: flex; align-items: center; justify-content: center">${svg(I.flecha, 16)}</span></div>
+      <div style="display: flex; align-items: center; gap: 10px; ${MONO}; font-size: 11px; color: rgba(255,255,255,0.65)"><span>MDE</span><span style="flex: 1; border-top: 1px dashed rgba(255,255,255,0.3)"></span>${svg(I.avion, 16, 1.7)}<span style="flex: 1; border-top: 1px dashed rgba(255,255,255,0.3)"></span><span>???</span></div>
+      <div style="display: flex; justify-content: space-between; align-items: flex-end"><span style="font-weight: 400; font-size: ${grande}px; line-height: 1; letter-spacing: -0.04em">¿A dónde?</span><span style="font-weight: 500; font-size: 22px; letter-spacing: -0.03em">0%</span></div>
+      <div style="height: 6px; border-radius: 3px; background: rgba(255,255,255,0.1)"></div>
+      <div style="display: flex; justify-content: space-between; font-size: 12px; color: rgba(255,255,255,0.65)"><span>Elige tu próximo destino</span><span>y empieza a ahorrar</span></div>
+    </a>`;
+  }
+
+  el.innerHTML = `<div class="screen inicio">${movil}${mac}</div>`;
+
+  el.querySelectorAll('[data-rapido]').forEach(b => b.onclick = () => abrirRapido(refrescar));
+  el.querySelectorAll('[data-nueva]').forEach(b => b.onclick = () => abrirTarea({ alGuardar: refrescar }));
+  el.querySelectorAll('[data-estancada]').forEach(b => b.onclick = () => abrirEstancada(estancadas[0], refrescar));
+  el.querySelectorAll('[data-pronto]').forEach(b => b.onclick = e => { e.preventDefault(); toast(b.dataset.pronto + ' llega en un próximo paso'); });
+  el.querySelectorAll('[data-lista]').forEach(lista => lista.addEventListener('click', async e => {
     const r = e.target.closest('[data-tarea]'); if (!r) return;
     const t = delDia.find(x => x.id === r.dataset.tarea);
     if (e.target.closest('[data-marcar]')) { await T.marcar(t, !t.hecha); if (!t.hecha) toast('Hecha'); refrescar(); }
@@ -157,15 +284,5 @@ export async function renderInicio(el, refrescar) {
       if (!t.hecha && t.dias_arrastrada >= T.DIAS_ESTANCADA) abrirEstancada(t, refrescar);
       else abrirTarea({ tarea: t, alGuardar: refrescar });
     }
-  });
-}
-
-function gauge(pct = 0) {
-  let s = '';
-  for (let i = 0; i < 30; i++) {
-    const a = Math.PI * (1 - i / 29);
-    const x1 = 75 + 54 * Math.cos(a), y1 = 78 - 54 * Math.sin(a), x2 = 75 + 66 * Math.cos(a), y2 = 78 - 66 * Math.sin(a);
-    s += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${i < pct * 30 ? '#8C9A55' : 'rgba(255,255,255,0.18)'}" stroke-width="2" stroke-linecap="round"/>`;
-  }
-  return `<svg width="150" height="84" viewBox="0 0 150 84" aria-hidden="true">${s}</svg>`;
+  }));
 }
