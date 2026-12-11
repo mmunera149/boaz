@@ -6,6 +6,8 @@ import { LOCALE } from '../config.js';
 import { fraseDelDia } from '../frases.js';
 import { abrirRapido } from './rapido.js';
 import { abrirTarea, abrirEstancada } from './tarea.js';
+import * as F from '../finanzas.js';
+import { diffDays } from '../util.js';
 
 const ACC = '#8C9A55';
 const CARD = 'border-radius: 30px; background: linear-gradient(160deg, rgba(255,255,255,0.09), rgba(255,255,255,0.025)); border: 1px solid rgba(255,255,255,0.1); box-shadow: inset 0 1px 0 rgba(255,255,255,0.1)';
@@ -59,6 +61,19 @@ export async function renderInicio(el, refrescar) {
   const desde = addDays(h, -13);
   const [areas, delDia, ultimos, estancadas] = await Promise.all([T.areas(), T.delDia(h), T.entre(desde, h), T.estancadas()]);
   const frase = fraseDelDia(h);
+  // Presupuesto del mes (si falla, la tarjeta queda en cero)
+  let pres = { pct: 0, hoy: 0, disponible: 0 };
+  try {
+    const mesF = F.mesDe(h);
+    const [cats, r] = await Promise.all([F.categorias(), F.resumenMes(mesF)]);
+    const tope = cats.filter(c => c.tipo === 'gasto' && Number(c.presupuesto_mensual) > 0);
+    const total = tope.reduce((s, c) => s + Number(c.presupuesto_mensual), 0);
+    const usado = tope.reduce((s, c) => s + (r.porCat[c.id] || 0), 0);
+    const dias = diffDays(F.finMes(mesF), h) + 1;
+    const disponible = r.ingresos - r.gasto;
+    const base = total ? total - usado : disponible;
+    pres = { pct: total ? usado / total : 0, hoy: Math.max(0, Math.floor(base / dias / 100) * 100), disponible };
+  } catch (e) { console.error(e); }
   const cita = frase.cita.includes('NVI') ? frase.cita.toUpperCase() : 'FRASE DEL DÍA';
   const hechas = delDia.filter(t => t.hecha).length;
   const enfoque = delDia.filter(t => t.hecha).reduce((s, t) => s + (t.duracion_min || 0), 0);
@@ -172,12 +187,12 @@ export async function renderInicio(el, refrescar) {
         </div>
         <span style="margin-top: 12px; font-size: 14px; font-weight: 500">Presupuesto ›</span>
         <div style="margin-top: 10px; position: relative; height: 92px; display: flex; justify-content: center">
-          <svg width="150" height="86" viewBox="0 0 150 86" aria-hidden="true">${medidor(0, 34, 62, 72, 80)}</svg>
-          <span style="position: absolute; bottom: 4px; font-size: 26px; font-weight: 500; letter-spacing: -0.03em">0%</span>
+          <svg width="150" height="86" viewBox="0 0 150 86" aria-hidden="true">${medidor(Math.min(pres.pct, 1), 34, 62, 72, 80)}</svg>
+          <span style="position: absolute; bottom: 4px; font-size: 26px; font-weight: 500; letter-spacing: -0.03em">${Math.round(pres.pct * 100)}%</span>
         </div>
         <span style="text-align: center; font-size: 11px; ${MUTE}">usado del mes</span>
         <div style="margin-top: auto; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 2px">
-          <span style="font-weight: 500; font-size: 24px; letter-spacing: -0.03em">$0</span>
+          <span style="font-weight: 500; font-size: 24px; letter-spacing: -0.03em">${F.cop(pres.hoy)}</span>
           <span style="font-size: 12px; ${MUTE}">Puedes gastar hoy</span>
         </div>
       </a>
@@ -234,8 +249,8 @@ export async function renderInicio(el, refrescar) {
       <div style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
         <a href="#/finanzas" style="${CARD}; padding: 20px; display: block; color: #F2F2EE">
           ${headMac(svg('<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/>', 17, 1.7), 'Presupuesto ›', `<span style="font-size: 11px; ${MUTE}">${mes}</span>`, '#/finanzas')}
-          <div style="margin-top: 10px; position: relative; display: flex; justify-content: center"><svg width="150" height="84" viewBox="0 0 150 84" aria-hidden="true">${medidor(0, 30, 54, 66, 78)}</svg><span style="position: absolute; bottom: 0; font-size: 26px; font-weight: 500; letter-spacing: -0.03em">0%</span></div>
-          <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: space-between; align-items: flex-end"><div><div style="font-size: 24px; font-weight: 500; letter-spacing: -0.03em">$0</div><div style="font-size: 12px; ${MUTE}">Puedes gastar hoy</div></div><div style="text-align: right"><div style="font-size: 15px">$0</div><div style="font-size: 11px; ${MUTE}">disponible</div></div></div>
+          <div style="margin-top: 10px; position: relative; display: flex; justify-content: center"><svg width="150" height="84" viewBox="0 0 150 84" aria-hidden="true">${medidor(Math.min(pres.pct, 1), 30, 54, 66, 78)}</svg><span style="position: absolute; bottom: 0; font-size: 26px; font-weight: 500; letter-spacing: -0.03em">${Math.round(pres.pct * 100)}%</span></div>
+          <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: space-between; align-items: flex-end"><div><div style="font-size: 24px; font-weight: 500; letter-spacing: -0.03em">${F.cop(pres.hoy)}</div><div style="font-size: 12px; ${MUTE}">Puedes gastar hoy</div></div><div style="text-align: right"><div style="font-size: 15px">${F.cop(pres.disponible)}</div><div style="font-size: 11px; ${MUTE}">disponible</div></div></div>
         </a>
         <a href="#/habitos" style="${CARD}; padding: 20px; display: block; color: #F2F2EE">
           <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 15px; font-weight: 500">Hábitos ›</span><span style="font-size: 13px">0/${HABITOS.length}</span></div>

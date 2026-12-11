@@ -37,5 +37,61 @@ export function seedDemo() {
     { id: id('s2'), user_id: 'demo', tarea_id: id('t3'), titulo: 'Armar diapositivas', hecha: false, orden: 2 },
     { id: id('s3'), user_id: 'demo', tarea_id: id('t3'), titulo: 'Ensayar', hecha: false, orden: 3 },
   ];
-  return { areas, tareas, subtareas };
+  return { areas, tareas, subtareas, ...seedFinanzas(h, id) };
+}
+
+// Finanzas de ejemplo: cuentas, presupuesto, movimientos en varias monedas, una compra a cuotas e inversiones.
+function seedFinanzas(h, id) {
+  const U = { user_id: 'demo' };
+  const d = n => addDays(h, n);
+  const ini = h.slice(0, 8) + '01';
+  const dm = n => { const f = addDays(ini, n); return f > h ? h : f; };
+  const cuentas = [
+    { id: id('c1'), ...U, nombre: 'Ahorros', tipo: 'ahorros', moneda: 'COP', saldo_inicial: 4200000, orden: 1 },
+    { id: id('c2'), ...U, nombre: 'Efectivo', tipo: 'efectivo', moneda: 'COP', saldo_inicial: 400000, orden: 2 },
+    { id: id('c3'), ...U, nombre: 'Tarjeta', tipo: 'tarjeta', moneda: 'COP', saldo_inicial: 0, orden: 3 },
+  ];
+  const cat = (n, nombre, icono, tope, tipo = 'gasto') => ({ id: id('k' + n), ...U, nombre, icono, tipo, presupuesto_mensual: tope, orden: n });
+  const categorias = [
+    cat(1, 'Comida', 'comida', 1000000), cat(2, 'Transporte', 'transporte', 400000), cat(3, 'Hogar', 'hogar', 1600000), cat(4, 'Ocio', 'ocio', 300000),
+    cat(5, 'Salud', 'salud', 250000), cat(6, 'Viajes', 'viajes', 500000), cat(7, 'Estudios', 'estudios', 300000), cat(8, 'Otros', 'otros', null),
+    cat(9, 'Salario', 'ingreso', null, 'ingreso'), cat(10, 'Otros ingresos', 'ingreso', null, 'ingreso'),
+  ];
+  let k = 0;
+  const mov = (tipo, monto, moneda, tasa, cat, cta, fecha, descripcion, cuotas = 1, extra = {}) => ({ id: id('m' + (++k)), ...U, tipo, monto, moneda, tasa, monto_cop: monto * tasa, categoria_id: cat && id(cat), cuenta_id: id(cta), cuenta_destino_id: null, fecha, descripcion, cuotas, creado_en: new Date().toISOString(), ...extra });
+  const movimientos = [
+    mov('ingreso', 6200000, 'COP', 1, 'k9', 'c1', ini, 'Salario'),
+    mov('gasto', 1450000, 'COP', 1, 'k3', 'c1', ini, 'Arriendo'),
+    mov('gasto', 25000, 'COP', 1, 'k1', 'c2', h, 'Almuerzo'),
+    mov('gasto', 11.99, 'USD', 3905, 'k4', 'c3', d(-1) < ini ? ini : d(-1), 'Suscripción música'),
+    mov('gasto', 18, 'EUR', 4400, 'k6', 'c3', dm(9), 'Guía de Madrid'),
+    mov('gasto', 640000, 'COP', 1, 'k1', 'c3', dm(4), 'Mercado del mes'),
+    mov('gasto', 180000, 'COP', 1, 'k2', 'c2', dm(6), 'Gasolina'),
+    mov('gasto', 300000, 'COP', 1, 'k4', 'c3', dm(8), 'Concierto'),
+    mov('gasto', 90000, 'COP', 1, 'k5', 'c1', dm(2), 'Farmacia'),
+    mov('gasto', 4200000, 'COP', 1, 'k8', 'c3', addDays(ini, -95), 'Portátil', 12),
+    mov('transferencia', 500000, 'COP', 1, null, 'c1', dm(5), 'Pago tarjeta', 1, { cuenta_destino_id: id('c3') }),
+  ];
+  const inversiones = [
+    { id: id('i1'), ...U, nombre: 'Fondo índice S&P 500', tipo: 'fondo', moneda: 'USD', valor_actual: 1250, aporte_mensual: 100, dia_aporte: 15, actualizado_en: h },
+    { id: id('i2'), ...U, nombre: 'CDT a 12 meses', tipo: 'cdt', moneda: 'COP', valor_actual: 5000000, aporte_mensual: null, dia_aporte: null, actualizado_en: h },
+    { id: id('i3'), ...U, nombre: 'Euros para Madrid', tipo: 'divisas', moneda: 'EUR', valor_actual: 600, aporte_mensual: null, dia_aporte: null, actualizado_en: h },
+  ];
+  const aportes = [], inversion_valores = [];
+  let v = 300;
+  for (let m = 11; m >= 0; m--) {
+    const f = addDays(h, -m * 30);
+    aportes.push({ id: id('a' + m), ...U, inversion_id: id('i1'), fecha: f, monto: m === 11 ? 300 : 80, tasa: 3900 + ((m * 37) % 140) - 60 });
+    v = m === 0 ? 1250 : m === 11 ? 300 : Math.round(v + 78 + ((m * 13) % 25) - 8);
+    inversion_valores.push({ id: id('v1' + m), ...U, inversion_id: id('i1'), fecha: f, valor: v });
+  }
+  aportes.push({ id: id('a20'), ...U, inversion_id: id('i2'), fecha: addDays(h, -170), monto: 4700000, tasa: 1 });
+  inversion_valores.push({ id: id('v20'), ...U, inversion_id: id('i2'), fecha: addDays(h, -170), valor: 4700000 }, { id: id('v21'), ...U, inversion_id: id('i2'), fecha: h, valor: 5000000 });
+  aportes.push({ id: id('a30'), ...U, inversion_id: id('i3'), fecha: addDays(h, -60), monto: 600, tasa: 4180 });
+  inversion_valores.push({ id: id('v30'), ...U, inversion_id: id('i3'), fecha: addDays(h, -60), valor: 600 });
+  const metas_ahorro = [
+    { id: id('g1'), ...U, nombre: 'Madrid 2027', moneda: 'EUR', objetivo: 2000, ahorrado: 600, fecha_meta: '2027-06-15' },
+    { id: id('g2'), ...U, nombre: 'Fondo de emergencia', moneda: 'COP', objetivo: 12000000, ahorrado: 8450000, fecha_meta: null },
+  ];
+  return { cuentas, categorias, movimientos, inversiones, aportes, inversion_valores, metas_ahorro, tasas: [] };
 }

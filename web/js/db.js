@@ -17,7 +17,7 @@ if (!DEMO) {
 }
 
 // ---------- modo de prueba ----------
-const KEY = 'boaz-demo-v1';
+const KEY = 'boaz-demo-v2';
 function load() {
   let s = null;
   try { s = JSON.parse(localStorage.getItem(KEY)); } catch {}
@@ -72,6 +72,7 @@ export async function insert(table, row) {
   if (DEMO) {
     const s = load();
     const r = { id: uid(), creado_en: new Date().toISOString(), ...row };
+    if (table === 'movimientos') r.monto_cop = r.monto * (r.tasa ?? 1);
     (s[table] ||= []).push(r); save(s);
     return structuredClone(r);
   }
@@ -80,11 +81,24 @@ export async function insert(table, row) {
   return data;
 }
 
+// Inserta y no hace nada si ya existe (para tablas con llave compuesta, como tasas).
+export async function insertIgnore(table, row, onConflict) {
+  if (DEMO) {
+    const s = load(); const keys = onConflict.split(',');
+    const t = (s[table] ||= []);
+    if (!t.some(r => keys.every(k => r[k] === row[k]))) { t.push({ ...row }); save(s); }
+    return;
+  }
+  const { error } = await sb.from(table).upsert(row, { onConflict, ignoreDuplicates: true });
+  if (error) throw error;
+}
+
 export async function update(table, id, patch) {
   if (DEMO) {
     const s = load();
     const r = (s[table] || []).find(x => x.id === id);
     if (r) Object.assign(r, patch);
+    if (r && table === 'movimientos') r.monto_cop = r.monto * (r.tasa ?? 1);
     save(s);
     return structuredClone(r);
   }

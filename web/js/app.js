@@ -6,6 +6,7 @@ import { renderAgenda } from './screens/agenda.js';
 import { renderLogin, renderNuevaClave } from './screens/login.js';
 import { renderPronto, renderMas } from './screens/otros.js';
 import { abrirRapido } from './screens/rapido.js';
+import { renderFinanzas } from './screens/finanzas.js';
 
 const app = document.getElementById('app');
 
@@ -56,7 +57,7 @@ async function route() {
     if (seccion === 'inicio') await renderInicio(app, route);
     else if (seccion === 'agenda') await renderAgenda(app, resto, route);
     else if (seccion === 'mas') await renderMas(app, route);
-    else if (seccion === 'finanzas') renderPronto(app, 'Finanzas', 'finanzas');
+    else if (seccion === 'finanzas') await renderFinanzas(app, resto, route);
     else if (seccion === 'gym') renderPronto(app, 'Gym', 'gym');
     else if (seccion === 'habitos') renderPronto(app, 'Hábitos', 'habito');
     else if (seccion === 'journal') renderPronto(app, 'Journal', 'journal');

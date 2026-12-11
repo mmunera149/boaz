@@ -315,3 +315,16 @@ grant usage on schema public to authenticated;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 grant usage, select on all sequences in schema public to authenticated;
 grant execute on all functions in schema public to authenticated;
+
+-- ============ AGREGADO (Finanzas, parte 2) ============
+-- Historial del valor de cada inversión, para la gráfica.
+create table if not exists inversion_valores (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  inversion_id uuid not null references inversiones on delete cascade,
+  fecha date not null default current_date,
+  valor numeric not null
+);
+alter table inversion_valores enable row level security;
+create policy solo_dueno on inversion_valores for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update, delete on inversion_valores to authenticated;

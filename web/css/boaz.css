@@ -188,3 +188,5 @@ textarea.input { height: auto; min-height: 80px; padding: 14px 18px; border-radi
 .side .sep { margin: 18px 12px 6px; }
 .side .perfil { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 12px 8px 0; border-top: 1px solid var(--line); color: var(--text-2); font-size: 13px; }
 .side .perfil .av { width: 36px; height: 36px; border-radius: 50%; background: rgba(140,154,85,0.22); border: 1px solid var(--olive); color: var(--olive-pale); display: grid; place-items: center; }
+.scroll-x { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.scroll-x::-webkit-scrollbar { display: none; }

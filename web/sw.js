@@ -1,9 +1,10 @@
 // Guarda los archivos de la app para que abra rápido y sin conexión.
 // Los datos (Supabase) siempre van por la red.
-const VERSION = 'boaz-v4';
+const VERSION = 'boaz-v5';
 const ARCHIVOS = ['./', 'index.html', 'css/boaz.css', 'manifest.webmanifest', 'icons/icon-192.png',
   'js/app.js', 'js/config.js', 'js/db.js', 'js/util.js', 'js/demo.js', 'js/frases.js', 'js/tareas.js',
-  'js/screens/inicio.js', 'js/screens/agenda.js', 'js/screens/tarea.js', 'js/screens/rapido.js', 'js/screens/login.js', 'js/screens/otros.js'];
+  'js/screens/inicio.js', 'js/screens/agenda.js', 'js/screens/tarea.js', 'js/screens/rapido.js', 'js/screens/login.js', 'js/screens/otros.js',
+  'js/finanzas.js', 'js/screens/estilo.js', 'js/screens/fin-hojas.js', 'js/screens/finanzas.js'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(ARCHIVOS))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
