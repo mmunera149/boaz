@@ -2,6 +2,8 @@
 import * as F from '../finanzas.js';
 import { esc, icon, hoy, parseISO, cuando, fechaCorta, addDays, diffDays, toast } from '../util.js';
 import { ACC, ORO, ROJO, UP, CARD, MONO, LINEA, h1, h2, volver, mas, chip, barra, stat, nota, linkOro, tagMoneda, colorPresupuesto, grafica, periodos } from './estilo.js';
+import * as C from '../creditos.js';
+import { renderCreditos, renderCredito, abrirPagoCredito } from './fin-creditos.js';
 import { abrirMovimiento, abrirCuenta, abrirInversion, abrirAporte, abrirValor, abrirMeta, abrirPresupuestos, abrirTasas, abrirPagoTarjeta } from './fin-hojas.js';
 
 const ICONO_CUENTA = { ahorros: 'banco', efectivo: 'efectivo', tarjeta: 'tarjeta', inversion: 'invest' };
@@ -11,6 +13,8 @@ const mesDeTexto = s => { const [y, m] = s.split('-').map(Number); return { y, m
 const textoMes = ({ y, m }) => `${y}-${String(m + 1).padStart(2, '0')}`;
 
 export async function renderFinanzas(el, resto, refrescar) {
+  if (resto[0] === 'creditos') return renderCreditos(el, refrescar);
+  if (resto[0] === 'credito' && resto[1]) return renderCredito(el, resto[1], refrescar);
   if (resto[0] === 'presupuesto') return presupuesto(el, refrescar);
   if (resto[0] === 'movimientos') return movimientos(el, esMes(resto[1]) ? mesDeTexto(resto[1]) : F.mesDe(), refrescar);
   if (resto[0] === 'inversiones') return inversiones(el, resto[1] || '1A', refrescar);
@@ -53,7 +57,9 @@ function enlazarMovs(el, movs, refrescar) {
 
 // ===================== Resumen =====================
 async function resumen(el, mes, refrescar) {
-  const [cats, ctas, t, invs, todos] = await Promise.all([F.categorias(), F.cuentas(), F.tasas(), F.inversiones(), F.todosMovimientos()]);
+  const [cats, ctas, t, invs, todos, creds, pagosCred] = await Promise.all([F.categorias(), F.cuentas(), F.tasas(), F.inversiones(), F.todosMovimientos(), C.creditos(), C.todosPagos()]);
+  const totCred = C.totales(creds, pagosCred, t);
+  const pagosProximos = creds.map(c => ({ c, pp: C.proximoPago(c, pagosCred) })).filter(x => x.pp && !x.pp.pagadaEsteMes && (x.pp.vencida || x.pp.dias <= 7)).sort((a, b) => a.pp.fecha.localeCompare(b.pp.fecha));
   const r = await F.resumenMes(mes);
   const sal = await F.saldos(ctas, t);
   const esActual = textoMes(mes) === textoMes(F.mesDe());
@@ -61,7 +67,7 @@ async function resumen(el, mes, refrescar) {
   const fin = F.finMes(mes);
   const diasQuedan = esActual ? diffDays(fin, hoy()) + 1 : 0;
   const totalInv = invs.reduce((s, i) => s + Number(i.valor_actual) * F.tasaDe(t, i.moneda), 0);
-  const patrimonio = ctas.reduce((s, c) => s + sal[c.id] * F.tasaDe(t, c.moneda), 0) + totalInv;
+  const patrimonio = ctas.reduce((s, c) => s + sal[c.id] * F.tasaDe(t, c.moneda), 0) + totalInv - totCred.debes + totCred.teDeben;
 
   // Barras por semana (S1..S4, y S5 si el mes la tiene)
   const nSem = parseISO(fin).getDate() > 28 ? 5 : 4;
@@ -143,8 +149,18 @@ async function resumen(el, mes, refrescar) {
         <div style="margin-top: 14px; font-size: 13px; color: rgba(255,255,255,0.7)">Inversiones</div>
         <div style="margin-top: 4px; font-size: 19px; letter-spacing: -0.02em">${F.cop(totalInv)}</div>
         <div style="margin-top: 2px; ${MONO}">${invs.length} ${invs.length === 1 ? 'ACTIVA' : 'ACTIVAS'} ›</div></a>
+      <a href="#/finanzas/creditos" style="flex: none; width: 150px; padding: 16px; box-sizing: border-box; ${CARD}; border-radius: 24px; color: #F2F2EE">
+        <span style="width: 36px; height: 36px; border-radius: 12px; background: rgba(255,255,255,0.07); display: grid; place-items: center">${icon('banco', 18)}</span>
+        <div style="margin-top: 14px; font-size: 13px; color: rgba(255,255,255,0.7)">Créditos</div>
+        <div style="margin-top: 4px; font-size: 19px; letter-spacing: -0.02em; color: ${totCred.debes ? '#D3B36A' : '#F2F2EE'}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${totCred.activos ? F.cop(-totCred.debes) : 'Agregar'}</div>
+        <div style="margin-top: 2px; ${MONO}">${totCred.activos ? `${totCred.teDeben ? 'TE DEBEN ' + F.cop(totCred.teDeben) : totCred.activos + (totCred.activos === 1 ? ' ACTIVO' : ' ACTIVOS')} ›` : 'Y PRÉSTAMOS ›'}</div></a>
       <button data-nueva-cuenta style="flex: none; width: 110px; border-radius: 24px; border: 1px dashed rgba(255,255,255,0.2); color: rgba(255,255,255,0.65); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-size: 13px">${icon('plus', 18)}Cuenta</button>
     </div>
+
+    ${pagosProximos.map(({ c, pp }) => `<section style="margin-top: 12px; padding: 16px 18px; ${CARD}; border-color: ${pp.vencida ? 'rgba(210,105,79,0.5)' : 'rgba(201,162,74,0.3)'}; display: flex; align-items: center; gap: 14px">
+      <a href="#/finanzas/credito/${c.id}" style="display: contents; color: #F2F2EE"><span style="width: 42px; height: 42px; flex: none; border-radius: 14px; background: ${pp.vencida ? 'rgba(210,105,79,0.16)' : 'rgba(201,162,74,0.16)'}; color: ${pp.vencida ? ROJO : '#D3B36A'}; display: grid; place-items: center">${icon(pp.vencida ? 'alerta' : C.iconoTipo(c), 18)}</span>
+      <div style="flex: 1; min-width: 0"><div style="font-size: 15px">${c.sentido === 'me_deben' ? 'Te paga ' : 'Cuota '}${esc(c.nombre)}</div><div style="font-size: 12px; color: ${pp.vencida ? ROJO : 'rgba(255,255,255,0.6)'}">${pp.vencida ? 'Venció el ' + fechaCorta(pp.fecha) : pp.dias === 0 ? 'Hoy' : pp.dias === 1 ? 'Mañana' : fechaCorta(pp.fecha)}${C.cuota(c) ? ' · ' + F.dinero(Math.min(C.cuota(c), C.saldo(c, pagosCred) * 1.05), c.moneda) : ''}</div></div></a>
+      <button data-pagar-credito="${c.id}" style="height: 34px; padding: 0 16px; border-radius: 17px; background: ${ACC}; color: #10110C; font-size: 13px; font-weight: 600">${c.sentido === 'me_deben' ? 'Cobré' : 'Pagar'}</button></section>`).join('')}
 
     ${tarjetas.length ? h2('Tarjetas', `<span style="font-size: 13px; color: rgba(255,255,255,0.6)">Debes ${F.cop(tarjetas.reduce((s, x) => s + Math.max(0, x.deuda) * F.tasaDe(t, x.c.moneda), 0))}</span>`) + tarjetas.map(tarjetaCard).join('') : ''}
 
@@ -170,6 +186,7 @@ async function resumen(el, mes, refrescar) {
   el.querySelector('[data-nueva-cuenta]').onclick = () => abrirCuenta({ alGuardar: refrescar });
   el.querySelectorAll('[data-cuenta]').forEach(b => b.onclick = () => abrirCuenta({ cuenta: ctas.find(c => c.id === b.dataset.cuenta), alGuardar: refrescar }));
   el.querySelector('[data-tasas]').onclick = () => abrirTasas({ alGuardar: refrescar });
+  el.querySelectorAll('[data-pagar-credito]').forEach(b => b.onclick = () => { const c = creds.find(x => x.id === b.dataset.pagarCredito); abrirPagoCredito({ credito: c, saldoHoy: C.saldo(c, pagosCred), alGuardar: refrescar }); });
   el.querySelectorAll('[data-pagar]').forEach(b => b.onclick = () => { const x = tarjetas.find(x => x.c.id === b.dataset.pagar); abrirPagoTarjeta({ tarjeta: x.c, estado: x.e, alGuardar: refrescar }); });
   enlazarMovs(el, r.movimientos, refrescar);
 }

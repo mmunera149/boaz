@@ -93,5 +93,23 @@ function seedFinanzas(h, id) {
     { id: id('g1'), ...U, nombre: 'Madrid 2027', moneda: 'EUR', objetivo: 2000, ahorrado: 600, fecha_meta: '2027-06-15' },
     { id: id('g2'), ...U, nombre: 'Fondo de emergencia', moneda: 'COP', objetivo: 12000000, ahorrado: 8450000, fecha_meta: null },
   ];
-  return { cuentas, categorias, movimientos, inversiones, aportes, inversion_valores, metas_ahorro, tasas: [] };
+  // Créditos: hipotecario (pagado este mes), vehículo (paga en 3 días), uno con el papá y uno que te deben.
+  const dia = n => Number(addDays(h, n).slice(8));
+  const creado = addDays(h, -200) + 'T12:00:00Z';
+  const creditos = [
+    { id: id('cr1'), ...U, nombre: 'Apartamento', tipo: 'hipotecario', sentido: 'debo', entidad: 'Davivienda', moneda: 'COP', monto: 180000000, saldo_inicial: 152000000, fecha_inicio: '2022-03-10', plazo_meses: 180, interes_ea: 11.5, cuota: null, seguro_mensual: 85000, dia_pago: dia(-1), cerrado: false, notas: null, creado_en: creado },
+    { id: id('cr2'), ...U, nombre: 'Carro', tipo: 'vehiculo', sentido: 'debo', entidad: 'Banco de Occidente', moneda: 'COP', monto: 60000000, saldo_inicial: 41000000, fecha_inicio: '2024-06-01', plazo_meses: 60, interes_ea: 16.8, cuota: 1480000, seguro_mensual: null, dia_pago: dia(3), cerrado: false, notas: null, creado_en: creado },
+    { id: id('cr3'), ...U, nombre: 'Préstamo de papá', tipo: 'persona', sentido: 'debo', entidad: 'Papá', moneda: 'COP', monto: 3000000, saldo_inicial: null, fecha_inicio: addDays(h, -90), plazo_meses: null, interes_ea: null, cuota: null, seguro_mensual: null, dia_pago: null, cerrado: false, notas: 'Sin intereses, le pago cuando pueda.', creado_en: creado },
+    { id: id('cr4'), ...U, nombre: 'Préstamo a Juan', tipo: 'persona', sentido: 'me_deben', entidad: 'Juan', moneda: 'COP', monto: 800000, saldo_inicial: null, fecha_inicio: addDays(h, -40), plazo_meses: null, interes_ea: null, cuota: null, seguro_mensual: null, dia_pago: null, cerrado: false, notas: null, creado_en: creado },
+  ];
+  const pc = (n, cr, fecha, monto, capital, interes = 0, seguro = 0, extra = false) => ({ id: id('pc' + n), ...U, credito_id: id(cr), fecha, monto, capital, interes, seguro, cuenta_id: id('c1'), movimiento_id: null, extra });
+  const pagos_credito = [
+    pc(1, 'cr1', addDays(h, -62), 2155000, 680000, 1390000, 85000),
+    pc(2, 'cr1', addDays(h, -31), 2155000, 686000, 1384000, 85000),
+    pc(3, 'cr1', addDays(h, -1), 2155000, 692000, 1378000, 85000),
+    pc(4, 'cr2', addDays(h, -27), 1480000, 952000, 528000),
+    pc(5, 'cr3', addDays(h, -20), 500000, 500000),
+    pc(6, 'cr4', addDays(h, -10), 200000, 200000),
+  ];
+  return { cuentas, categorias, movimientos, inversiones, aportes, inversion_valores, metas_ahorro, tasas: [], creditos, pagos_credito };
 }

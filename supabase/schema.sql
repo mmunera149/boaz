@@ -334,3 +334,43 @@ alter table cuentas add column if not exists cupo numeric;
 alter table cuentas add column if not exists dia_corte int check (dia_corte between 1 and 31);
 alter table cuentas add column if not exists dia_pago int check (dia_pago between 1 and 31);
 alter table cuentas add column if not exists interes_ea numeric;   -- % efectivo anual
+
+-- ============ CRÉDITOS Y PRÉSTAMOS ============
+create table if not exists creditos (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  nombre text not null,
+  tipo text not null default 'libre_inversion',
+  sentido text not null default 'debo' check (sentido in ('debo','me_deben')),
+  entidad text,                       -- banco o persona
+  moneda text not null default 'COP',
+  monto numeric not null,             -- lo que se prestó
+  saldo_inicial numeric,              -- lo que se debía al registrarlo (si ya venía pagándose)
+  fecha_inicio date default current_date,
+  plazo_meses int,
+  interes_ea numeric,                 -- % efectivo anual
+  cuota numeric,                      -- cuota mensual (con seguros)
+  seguro_mensual numeric,
+  dia_pago int check (dia_pago between 1 and 31),
+  cerrado boolean not null default false,
+  notas text,
+  creado_en timestamptz not null default now()
+);
+create table if not exists pagos_credito (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  credito_id uuid not null references creditos on delete cascade,
+  fecha date not null default current_date,
+  monto numeric not null,
+  capital numeric not null default 0,
+  interes numeric not null default 0,
+  seguro numeric not null default 0,
+  cuenta_id uuid references cuentas on delete set null,
+  movimiento_id uuid references movimientos on delete set null,
+  extra boolean not null default false
+);
+alter table creditos enable row level security;
+alter table pagos_credito enable row level security;
+create policy solo_dueno on creditos for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy solo_dueno on pagos_credito for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update, delete on creditos, pagos_credito to authenticated;

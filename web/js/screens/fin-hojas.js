@@ -3,15 +3,15 @@ import * as F from '../finanzas.js';
 import { openOverlay, esc, icon, hoy, toast, confirmar, fechaCorta, cuando } from '../util.js';
 import { ACC, MONO } from './estilo.js';
 
-const numero = s => { const t = String(s ?? '').trim().replace(/\s|\$|€|US/g, ''); if (!t) return 0; return Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : /^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t) || 0; };
-const fmtInput = v => { const n = typeof v === 'number' ? v : numero(v); return n ? n.toLocaleString('es-CO', { maximumFractionDigits: 2 }) : ''; };
-const encabezado = (titulo, guardar = 'Guardar') => `<div class="between mt12"><button class="muted" data-cancel style="font-size:15px">Cancelar</button><span style="${MONO}; font-size: 11px">${titulo}</span><button class="link" data-ok style="font-size:15px;font-weight:600">${guardar}</button></div>`;
-const campo = (ic, label, control) => `<div class="field">${icon(ic)}<label class="lbl">${label}</label>${control}</div>`;
-const sel = (name, opts, val) => `<select name="${name}">${opts.map(([v, n]) => `<option value="${esc(v)}" ${String(v) === String(val ?? '') ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+export const numero = s => { const t = String(s ?? '').trim().replace(/\s|\$|€|US/g, ''); if (!t) return 0; return Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : /^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t) || 0; };
+export const fmtInput = v => { const n = typeof v === 'number' ? v : numero(v); return n ? n.toLocaleString('es-CO', { maximumFractionDigits: 2 }) : ''; };
+export const encabezado = (titulo, guardar = 'Guardar') => `<div class="between mt12"><button class="muted" data-cancel style="font-size:15px">Cancelar</button><span style="${MONO}; font-size: 11px">${titulo}</span><button class="link" data-ok style="font-size:15px;font-weight:600">${guardar}</button></div>`;
+export const campo = (ic, label, control) => `<div class="field">${icon(ic)}<label class="lbl">${label}</label>${control}</div>`;
+export const sel = (name, opts, val) => `<select name="${name}">${opts.map(([v, n]) => `<option value="${esc(v)}" ${String(v) === String(val ?? '') ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
 const pillsMoneda = (actual) => `<div class="row" style="justify-content:center;gap:6px" data-monedas>${F.MONEDAS.map(m => `<button type="button" data-moneda="${m}" style="height:30px;padding:0 14px;border-radius:15px;font-size:12px;font-family:'Geist Mono',monospace;${m === actual ? 'background:rgba(201,162,74,0.22);border:1px solid #C9A24A' : 'color:rgba(255,255,255,0.7);background:rgba(255,255,255,0.05);border:1px solid transparent'}">${m}</button>`).join('')}</div>`;
 const prefijo = m => m === 'USD' ? 'US$' : m === 'EUR' ? '€' : '$';
 
-function cerrarCon(el, close, fn) {
+export function cerrarCon(el, close, fn) {
   el.querySelector('[data-cancel]')?.addEventListener('click', () => close());
   el.querySelector('[data-ok]')?.addEventListener('click', fn);
 }
