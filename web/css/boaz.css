@@ -174,3 +174,52 @@ textarea.input { height: auto; min-height: 80px; padding: 14px 18px; border-radi
   .sheet { border-radius: 34px; border: 1px solid rgba(255,255,255,0.14); max-height: 90dvh; }
   .toast { bottom: 32px; }
 }
+
+/* ===== Inicio: tablero ===== */
+.screen.wide { max-width: 560px; }
+.dash { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 18px;
+  grid-template-areas: "verse verse" "score score" "budget habits" "budget gym" "agenda agenda" "viaje viaje" "metas metas" "journal journal"; }
+.dash .col, .dash .fila { display: contents; }
+.dash > * , .dash .col > *, .dash .fila > * { min-width: 0; }
+.a-verse { grid-area: verse; } .a-score { grid-area: score; } .a-budget { grid-area: budget; } .a-habits { grid-area: habits; }
+.a-gym { grid-area: gym; } .a-agenda { grid-area: agenda; } .a-viaje { grid-area: viaje; } .a-metas { grid-area: metas; } .a-journal { grid-area: journal; }
+.dcard { border-radius: var(--r); background: var(--glass); border: var(--glass-border); box-shadow: var(--glass-shadow); padding: 18px; position: relative; isolation: isolate; overflow: hidden; color: var(--text); display: block; }
+.dhead { display: flex; align-items: center; gap: 10px; }
+.dhead .ic { width: 36px; height: 36px; flex: none; border-radius: 12px; background: rgba(255,255,255,0.08); display: grid; place-items: center; }
+.dhead .tt { flex: 1; font-size: 15px; font-weight: 500; color: var(--text); }
+.blob { position: absolute; z-index: -1; border-radius: 50%; pointer-events: none; }
+.vacio { margin-top: 14px; font-size: 13px; color: var(--text-2); line-height: 1.45; }
+.mini { border-radius: 16px; background: rgba(255,255,255,0.05); padding: 10px 12px; }
+.mini .k { font-size: 11px; color: var(--text-2); } .mini .v { font-size: 17px; font-weight: 500; margin-top: 2px; }
+.scorebars { margin-top: 16px; height: 44px; display: flex; align-items: flex-end; gap: 3px; }
+.scorebars span { flex: 1; border-radius: 3px; min-height: 4px; }
+.tl { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+.tl .r { display: flex; align-items: center; gap: 10px; }
+.tl .h { width: 48px; flex: none; font-family: var(--mono); font-size: 11px; color: var(--text-3); }
+.tl .p { flex: 1; min-width: 0; min-height: 42px; border-radius: 21px; background: rgba(255,255,255,0.08); display: flex; align-items: center; gap: 8px; padding: 0 8px 0 16px; font-size: 14px; text-align: left; border: 1px solid transparent; }
+.tl .p .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 10px 0; }
+.tl .p.done { background: rgba(255,255,255,0.05); color: var(--text-3); }
+.tl .p.done .n { text-decoration: line-through; }
+.tl .p.cur { background: rgba(140,154,85,0.22); border-color: var(--olive); font-weight: 500; }
+.tl .dotbtn { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; color: #0A0A08; }
+.tl .now { display: flex; align-items: center; gap: 10px; }
+.tl .now b { width: 48px; flex: none; font-family: var(--mono); font-weight: 400; font-size: 10px; padding: 3px 0; border-radius: 10px; background: var(--olive); color: #0A0A08; text-align: center; }
+.tl .now i { flex: 1; border-top: 1px dashed var(--olive); }
+.legend { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 14px; font-size: 11px; color: var(--text-2); }
+.side .sep { margin: 18px 12px 6px; }
+.side .perfil { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 12px 8px 0; border-top: 1px solid var(--line); color: var(--text-2); font-size: 13px; }
+.side .perfil .av { width: 36px; height: 36px; border-radius: 50%; background: rgba(140,154,85,0.22); border: 1px solid var(--olive); color: var(--olive-pale); display: grid; place-items: center; }
+
+@media (min-width: 900px) {
+  .screen.wide { max-width: 1180px; }
+  .inicio-top { display: none; }
+  .screen.wide h1.title { margin-top: 0 !important; }
+}
+@media (min-width: 1100px) {
+  .dash { grid-template-columns: 1.15fr 1fr .9fr; grid-template-areas: none; align-items: start; gap: 16px; }
+  .dash .col { display: flex; flex-direction: column; gap: 16px; }
+  .dash .col > *, .dash .fila > * { grid-area: auto; }
+  .dash .fila { display: grid; grid-column: 1 / -1; grid-template-columns: 1.15fr 1.9fr; gap: 16px; }
+}
+
+@media (max-width: 1099px) { .a-budget .dhead .ic { display: none; } .a-budget .dhead .tt { white-space: nowrap; } }

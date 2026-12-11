@@ -25,11 +25,14 @@ function shell(activa) {
   nav.innerHTML = NAV.map(([k, n, h]) => `<a href="${h}" aria-label="${n}" class="${k === activa ? 'on' : ''}" ${k === activa ? 'aria-current="page"' : ''}>${icon(k, 22)}</a>`).join('');
   const side = document.createElement('aside');
   side.className = 'side';
+  const link = ([k, n, h, ic]) => `<a href="${h}" class="${k === activa ? 'on' : ''}" ${k === activa ? 'aria-current="page"' : ''}>${icon(ic || k, 18)}${n}</a>`;
   side.innerHTML = `
     <div class="brand">${LOGO(30)}Boaz</div>
     <button class="btn primary sm mt16" data-rapido style="justify-content:space-between;height:44px">${icon('plus', 16, 2)} Agregar <span class="mono" style="color:#0A0A08;opacity:.6">⌘K</span></button>
-    <nav aria-label="Menú">${NAV.map(([k, n, h]) => `<a href="${h}" class="${k === activa ? 'on' : ''}">${icon(k, 18)}${n}</a>`).join('')}</nav>
-    <div style="margin-top:auto" class="tiny faint">${db.DEMO ? 'Modo de prueba' : ''}</div>`;
+    <nav aria-label="Menú">${[...NAV.slice(0, 4), ['habitos', 'Hábitos', '#/habitos', 'habito']].map(link).join('')}</nav>
+    <div class="mono sep">Accesos</div>
+    <nav aria-label="Accesos" style="margin-top:0">${[['journal', 'Journal', '#/journal'], ['metas', 'Metas', '#/metas', 'meta'], ['viajes', 'Viajes', '#/viajes', 'viaje'], ['mas', 'Todo lo demás', '#/mas']].map(link).join('')}</nav>
+    <a class="perfil" href="#/mas"><span class="av">${icon('user', 16)}</span><span class="grow">${db.DEMO ? 'Modo de prueba' : 'Mi perfil'}</span></a>`;
   side.querySelector('[data-rapido]').onclick = () => abrirRapido(route);
   document.body.append(nav, side);
 }
@@ -55,6 +58,10 @@ async function route() {
     else if (seccion === 'mas') await renderMas(app, route);
     else if (seccion === 'finanzas') renderPronto(app, 'Finanzas', 'finanzas');
     else if (seccion === 'gym') renderPronto(app, 'Gym', 'gym');
+    else if (seccion === 'habitos') renderPronto(app, 'Hábitos', 'habito');
+    else if (seccion === 'journal') renderPronto(app, 'Journal', 'journal');
+    else if (seccion === 'metas') renderPronto(app, 'Metas', 'meta');
+    else if (seccion === 'viajes') renderPronto(app, 'Viajes', 'viaje');
     else location.hash = '#/inicio';
   } catch (e) {
     console.error(e);
