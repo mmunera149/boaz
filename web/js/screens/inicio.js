@@ -28,6 +28,7 @@ const I = {
 };
 // Hábitos sugeridos (se mostrarán pendientes hasta que exista el módulo de hábitos)
 const HABITOS = [['agua', 'Agua'], ['orar', 'Orar'], ['leer', 'Leer'], ['dormir', 'Dormir'], ['caminar', 'Caminar'], ['escribir', 'Journal'], ['gym', 'Gym'], ['idioma', 'Inglés']];
+const BARRAS = [30, 45, 38, 60, 52, 70, 64, 48, 72, 80, 58, 66, 74, 62, 85, 78, 70, 40, 35, 50, 30, 42, 38, 28];
 const PREGUNTAS = ['¿Por qué estás agradecido hoy?', '¿Qué te dio paz hoy?', '¿Dónde viste a Dios hoy?', '¿Qué aprendiste hoy?', '¿Qué harías distinto mañana?', '¿A quién quieres agradecerle algo?', '¿Qué te dio fuerza hoy?'];
 
 const ahoraHHMM = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -215,7 +216,7 @@ export async function renderInicio(el, refrescar) {
         <section style="${CARD}; padding: 20px">
           ${headMac(svg('<path d="M13 3L5 13h6l-1 8 8-10h-6z"/>', 17, 1.7), 'Puntaje del día', '<span style="font-size: 11px; padding: 5px 10px; border-radius: 12px; background: rgba(255,255,255,0.08)">Hoy</span>', '#/agenda')}
           <div style="margin-top: 14px; display: flex; align-items: flex-end; justify-content: space-between"><div><div style="font-size: 56px; line-height: .9; letter-spacing: -0.05em">${hoyPts ?? 0}</div><div style="margin-top: 6px; font-size: 13px; ${MUTE}">${etiqueta}</div></div>${badge}</div>
-          <div style="margin-top: 16px; height: 44px; display: flex; align-items: flex-end; gap: 3px" aria-hidden="true">${pts.map((p, i) => `<span style="flex: 1; height: ${p === null ? 10 : Math.max(10, p)}%; border-radius: 3px; background: ${p === null ? 'rgba(255,255,255,0.18)' : ACC}; ${i === 13 ? 'outline: 1px solid #C9A24A; outline-offset: 1px' : ''}"></span>`).join('')}</div>
+          <div style="margin-top: 16px; height: 44px; display: flex; align-items: flex-end; gap: 3px" aria-hidden="true">${BARRAS.map((v, i) => `<span style="flex: 1; height: ${v}%; border-radius: 3px; background: ${i < Math.round(24 * (hoyPts ?? 0) / 100) ? ACC : 'rgba(255,255,255,0.18)'}"></span>`).join('')}</div>
           <div style="margin-top: 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px">${stats}</div>
         </section>
       </div>

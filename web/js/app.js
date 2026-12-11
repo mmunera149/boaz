@@ -28,11 +28,11 @@ function shell(activa) {
   const link = ([k, n, h, ic]) => `<a href="${h}" class="${k === activa ? 'on' : ''}" ${k === activa ? 'aria-current="page"' : ''}>${icon(ic || k, 18)}${n}</a>`;
   side.innerHTML = `
     <div class="brand">${LOGO(30)}Boaz</div>
-    <button class="btn primary sm mt16" data-rapido style="justify-content:space-between;height:44px">${icon('plus', 16, 2)} Agregar <span class="mono" style="color:#0A0A08;opacity:.6">⌘K</span></button>
+    <button class="btn primary sm" data-rapido style="margin-top:22px;justify-content:space-between;height:44px;border-radius:22px;padding:0 14px"><span class="row" style="gap:8px">${icon('plus', 16, 2)}Agregar</span><span class="mono" style="color:#0A0A08;opacity:.7;font-size:11px;letter-spacing:0;text-transform:none">⌘K</span></button>
     <nav aria-label="Menú">${[...NAV.slice(0, 4), ['habitos', 'Hábitos', '#/habitos', 'habito']].map(link).join('')}</nav>
     <div class="mono sep">Accesos</div>
     <nav aria-label="Accesos" style="margin-top:0">${[['journal', 'Journal', '#/journal'], ['metas', 'Metas', '#/metas', 'meta'], ['viajes', 'Viajes', '#/viajes', 'viaje'], ['mas', 'Todo lo demás', '#/mas']].map(link).join('')}</nav>
-    <a class="perfil" href="#/mas"><span class="av">${icon('user', 16)}</span><span class="grow">${db.DEMO ? 'Modo de prueba' : 'Mi perfil'}</span></a>`;
+    <a class="perfil" href="#/mas"><span class="av">${icon('user', 16)}</span><span class="grow">${db.DEMO ? 'Modo de prueba' : 'Mi perfil'}</span>${icon('mas', 16)}</a>`;
   side.querySelector('[data-rapido]').onclick = () => abrirRapido(route);
   document.body.append(nav, side);
 }
