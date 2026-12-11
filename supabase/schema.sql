@@ -307,3 +307,11 @@ end $$;
 alter table tasas enable row level security;
 create policy leer_tasas on tasas for select to authenticated using (true);
 create policy guardar_tasas on tasas for insert to authenticated with check (true);
+
+-- ============ PERMISOS ============
+-- Los proyectos nuevos de Supabase no dan acceso automático a las tablas.
+-- Solo quien tiene sesión puede usarlas (y la seguridad de arriba limita a sus propios datos).
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on all functions in schema public to authenticated;
