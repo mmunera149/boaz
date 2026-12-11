@@ -6,6 +6,8 @@ import * as C from '../creditos.js';
 import { renderCreditos, renderCredito, abrirPagoCredito } from './fin-creditos.js';
 import { abrirMovimiento, abrirCuenta, abrirInversion, abrirAporte, abrirValor, abrirMeta, abrirPresupuestos, abrirTasas, abrirPagoTarjeta } from './fin-hojas.js';
 
+// Achica la letra de los montos largos para que quepan en las tarjetas de cuentas.
+const tamMonto = t => { const n = String(t).length; return n > 13 ? 15 : n > 11 ? 17 : 19; };
 const ICONO_CUENTA = { ahorros: 'banco', efectivo: 'efectivo', tarjeta: 'tarjeta', inversion: 'invest' };
 const ICONO_INV = { fondo: 'invest', cdt: 'cdt', pension: 'escudo', acciones: 'invest', divisas: 'efectivo', cripto: 'invest', otra: 'invest' };
 const esMes = s => /^\d{4}-\d{2}$/.test(s || '');
@@ -85,11 +87,11 @@ async function resumen(el, mes, refrescar) {
   const cuentaCard = c => {
     const s = sal[c.id];
     const deuda = c.tipo === 'tarjeta' && s < 0;
-    return `<button data-cuenta="${c.id}" style="flex: none; width: 150px; padding: 16px; box-sizing: border-box; ${CARD}; border-radius: 24px; text-align: left; color: #F2F2EE">
+    return `<button data-cuenta="${c.id}" title="${esc(c.nombre)}" style="flex: none; width: 156px; height: 156px; padding: 16px; box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; text-align: left; ${CARD}; border-radius: 24px; color: #F2F2EE">
       <span style="width: 36px; height: 36px; border-radius: 12px; background: rgba(255,255,255,0.07); display: grid; place-items: center">${icon(ICONO_CUENTA[c.tipo] || 'banco', 18)}</span>
-      <div style="margin-top: 14px; font-size: 13px; color: rgba(255,255,255,0.7)">${esc(c.nombre)}</div>
-      <div style="margin-top: 4px; font-size: 19px; letter-spacing: -0.02em; color: ${deuda ? '#D3B36A' : '#F2F2EE'}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${F.dinero(s, c.moneda)}</div>
-      <div style="margin-top: 2px; ${MONO}">${deuda ? 'DEUDA' : c.moneda}</div></button>`;
+      <div style="margin-top: auto; font-size: 13px; color: rgba(255,255,255,0.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(c.nombre)}</div>
+      <div style="margin-top: 4px; line-height: 26px; font-size: ${tamMonto(F.dinero(s, c.moneda))}px; letter-spacing: -0.02em; color: ${deuda ? '#D3B36A' : '#F2F2EE'}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${F.dinero(s, c.moneda)}</div>
+      <div style="margin-top: 2px; ${MONO}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${deuda ? 'DEUDA' : c.moneda}</div></button>`;
   };
 
   const tarjetaCard = ({ c, e, deuda }) => {
@@ -144,17 +146,17 @@ async function resumen(el, mes, refrescar) {
     ${h2('Cuentas', `<span style="font-size: 13px; color: rgba(255,255,255,0.6)">Patrimonio ${F.cop(patrimonio)}</span>`)}
     <div class="scroll-x" style="margin: 12px -16px 0; padding: 0 16px 4px; display: flex; gap: 10px; overflow-x: auto">
       ${ctas.map(cuentaCard).join('')}
-      <a href="#/finanzas/inversiones" style="flex: none; width: 150px; padding: 16px; box-sizing: border-box; ${CARD}; border-radius: 24px; color: #F2F2EE">
+      <a href="#/finanzas/inversiones" style="flex: none; width: 156px; height: 156px; padding: 16px; box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; text-align: left; ${CARD}; border-radius: 24px; color: #F2F2EE">
         <span style="width: 36px; height: 36px; border-radius: 12px; background: rgba(255,255,255,0.07); display: grid; place-items: center">${icon('invest', 18)}</span>
-        <div style="margin-top: 14px; font-size: 13px; color: rgba(255,255,255,0.7)">Inversiones</div>
-        <div style="margin-top: 4px; font-size: 19px; letter-spacing: -0.02em">${F.cop(totalInv)}</div>
-        <div style="margin-top: 2px; ${MONO}">${invs.length} ${invs.length === 1 ? 'ACTIVA' : 'ACTIVAS'} ›</div></a>
-      <a href="#/finanzas/creditos" style="flex: none; width: 150px; padding: 16px; box-sizing: border-box; ${CARD}; border-radius: 24px; color: #F2F2EE">
+        <div style="margin-top: auto; font-size: 13px; color: rgba(255,255,255,0.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Inversiones</div>
+        <div style="margin-top: 4px; line-height: 26px; font-size: ${tamMonto(F.cop(totalInv))}px; letter-spacing: -0.02em; white-space: nowrap">${F.cop(totalInv)}</div>
+        <div style="margin-top: 2px; ${MONO}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${invs.length} ${invs.length === 1 ? 'ACTIVA' : 'ACTIVAS'} ›</div></a>
+      <a href="#/finanzas/creditos" style="flex: none; width: 156px; height: 156px; padding: 16px; box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; text-align: left; ${CARD}; border-radius: 24px; color: #F2F2EE">
         <span style="width: 36px; height: 36px; border-radius: 12px; background: rgba(255,255,255,0.07); display: grid; place-items: center">${icon('banco', 18)}</span>
-        <div style="margin-top: 14px; font-size: 13px; color: rgba(255,255,255,0.7)">Créditos</div>
-        <div style="margin-top: 4px; font-size: 19px; letter-spacing: -0.02em; color: ${totCred.debes ? '#D3B36A' : '#F2F2EE'}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${totCred.activos ? F.cop(-totCred.debes) : 'Agregar'}</div>
-        <div style="margin-top: 2px; ${MONO}">${totCred.activos ? `${totCred.teDeben ? 'TE DEBEN ' + F.cop(totCred.teDeben) : totCred.activos + (totCred.activos === 1 ? ' ACTIVO' : ' ACTIVOS')} ›` : 'Y PRÉSTAMOS ›'}</div></a>
-      <button data-nueva-cuenta style="flex: none; width: 110px; border-radius: 24px; border: 1px dashed rgba(255,255,255,0.2); color: rgba(255,255,255,0.65); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-size: 13px">${icon('plus', 18)}Cuenta</button>
+        <div style="margin-top: auto; font-size: 13px; color: rgba(255,255,255,0.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Créditos</div>
+        <div style="margin-top: 4px; line-height: 26px; font-size: ${tamMonto(totCred.activos ? F.cop(-totCred.debes) : 'Agregar')}px; letter-spacing: -0.02em; color: ${totCred.debes ? '#D3B36A' : '#F2F2EE'}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${totCred.activos ? F.cop(-totCred.debes) : 'Agregar'}</div>
+        <div style="margin-top: 2px; ${MONO}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${totCred.activos ? `${totCred.activos}${totCred.activos === 1 ? ' ACTIVO' : ' ACTIVOS'} ›` : 'Y PRÉSTAMOS ›'}</div></a>
+      <button data-nueva-cuenta style="flex: none; width: 110px; height: 156px; border-radius: 24px; border: 1px dashed rgba(255,255,255,0.2); color: rgba(255,255,255,0.65); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-size: 13px">${icon('plus', 18)}Cuenta</button>
     </div>
 
     ${pagosProximos.map(({ c, pp }) => `<section style="margin-top: 12px; padding: 16px 18px; ${CARD}; border-color: ${pp.vencida ? 'rgba(210,105,79,0.5)' : 'rgba(201,162,74,0.3)'}; display: flex; align-items: center; gap: 14px">
