@@ -328,3 +328,9 @@ create table if not exists inversion_valores (
 alter table inversion_valores enable row level security;
 create policy solo_dueno on inversion_valores for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 grant select, insert, update, delete on inversion_valores to authenticated;
+
+-- ============ TARJETAS DE CRÉDITO (fechas de corte y pago, cupo, interés) ============
+alter table cuentas add column if not exists cupo numeric;
+alter table cuentas add column if not exists dia_corte int check (dia_corte between 1 and 31);
+alter table cuentas add column if not exists dia_pago int check (dia_pago between 1 and 31);
+alter table cuentas add column if not exists interes_ea numeric;   -- % efectivo anual

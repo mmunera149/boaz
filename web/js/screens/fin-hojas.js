@@ -4,7 +4,7 @@ import { openOverlay, esc, icon, hoy, toast, confirmar, fechaCorta, cuando } fro
 import { ACC, MONO } from './estilo.js';
 
 const numero = s => { const t = String(s ?? '').trim().replace(/\s|\$|€|US/g, ''); if (!t) return 0; return Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : /^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t) || 0; };
-const fmtInput = v => v ? String(v).replace('.', ',') : '';
+const fmtInput = v => { const n = typeof v === 'number' ? v : numero(v); return n ? n.toLocaleString('es-CO', { maximumFractionDigits: 2 }) : ''; };
 const encabezado = (titulo, guardar = 'Guardar') => `<div class="between mt12"><button class="muted" data-cancel style="font-size:15px">Cancelar</button><span style="${MONO}; font-size: 11px">${titulo}</span><button class="link" data-ok style="font-size:15px;font-weight:600">${guardar}</button></div>`;
 const campo = (ic, label, control) => `<div class="field">${icon(ic)}<label class="lbl">${label}</label>${control}</div>`;
 const sel = (name, opts, val) => `<select name="${name}">${opts.map(([v, n]) => `<option value="${esc(v)}" ${String(v) === String(val ?? '') ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
@@ -88,25 +88,108 @@ export async function abrirMovimiento({ mov = null, tipo = 'gasto', alGuardar } 
 const TIPOS_CUENTA = [['ahorros', 'Ahorros / banco'], ['efectivo', 'Efectivo'], ['tarjeta', 'Tarjeta de crédito']];
 export async function abrirCuenta({ cuenta = null, alGuardar } = {}) {
   const c = cuenta ? { ...cuenta } : { nombre: '', tipo: 'ahorros', moneda: 'COP', saldo_inicial: 0 };
-  const { el, close } = openOverlay(`
+  const dias = [['', '—'], ...Array.from({ length: 31 }, (_, i) => [i + 1, `Día ${i + 1}`])];
+  const leer = el => el.querySelectorAll('[name]').forEach(i => { c[i.name] = i.value; });
+  const html = () => {
+    const tj = c.tipo === 'tarjeta';
+    const im = F.tasaMensual(numero(c.interes_ea));
+    return `
     ${encabezado(cuenta ? 'EDITAR CUENTA' : 'NUEVA CUENTA')}
-    <input name="nombre" value="${esc(c.nombre)}" placeholder="Nombre de la cuenta" ${cuenta ? '' : 'autofocus'} style="width:100%;margin-top:16px;border:0;background:transparent;font-size:24px;letter-spacing:-0.03em;outline:none;padding:0;color:#F2F2EE">
+    <input name="nombre" value="${esc(c.nombre)}" placeholder="${tj ? 'Ej: Visa Bancolombia' : 'Nombre de la cuenta'}" ${cuenta ? '' : 'autofocus'} style="width:100%;margin-top:16px;border:0;background:transparent;font-size:24px;letter-spacing:-0.03em;outline:none;padding:0;color:#F2F2EE">
     <div class="group mt16">
       ${campo('banco', 'Tipo', sel('tipo', TIPOS_CUENTA, c.tipo))}
       ${campo('finanzas', 'Moneda', sel('moneda', F.MONEDAS.map(m => [m, m]), c.moneda))}
-      ${campo('efectivo', 'Saldo inicial', `<input name="saldo_inicial" inputmode="decimal" value="${fmtInput(c.saldo_inicial)}" placeholder="0">`)}
+      ${tj ? campo('alerta', 'Lo que debes hoy', `<input name="saldo_inicial" inputmode="decimal" value="${fmtInput(Math.abs(numero(c.saldo_inicial)) || '')}" placeholder="0">`)
+        : campo('efectivo', 'Saldo inicial', `<input name="saldo_inicial" inputmode="decimal" value="${fmtInput(c.saldo_inicial)}" placeholder="0">`)}
     </div>
-    <p class="tiny faint" style="margin:10px 4px 0;line-height:1.5">El saldo inicial es lo que tenía la cuenta antes de empezar a registrar movimientos. En una tarjeta, lo que debes va en negativo.</p>
-    ${cuenta ? `<button class="btn glass block mt16" data-borrar style="color:var(--text-2)">${icon('trash', 16)} Eliminar cuenta</button>` : ''}`);
-  cerrarCon(el, close, async () => {
-    const f = n => el.querySelector(`[name=${n}]`).value;
-    if (!f('nombre').trim()) return toast('Ponle un nombre');
-    await F.guardarCuenta({ ...(cuenta ? { id: cuenta.id } : { orden: 99 }), nombre: f('nombre').trim(), tipo: f('tipo'), moneda: f('moneda'), saldo_inicial: numero(f('saldo_inicial')) });
-    close(); toast('Cuenta guardada'); alGuardar?.();
-  });
-  el.querySelector('[data-borrar]')?.addEventListener('click', async () => {
-    if (await confirmar('¿Eliminar la cuenta? Sus movimientos se conservan, pero quedan sin cuenta.', 'Eliminar')) { await F.borrarCuenta(cuenta.id); toast('Cuenta eliminada'); alGuardar?.(); }
-  });
+    ${tj ? `
+    <div style="margin: 18px 4px 8px; ${MONO}">FECHAS E INTERÉS</div>
+    <div class="group">
+      ${campo('tarjeta', 'Cupo total', `<input name="cupo" inputmode="decimal" value="${fmtInput(c.cupo)}" placeholder="Opcional">`)}
+      ${campo('cal', 'Fecha de corte', sel('dia_corte', dias, c.dia_corte))}
+      ${campo('clock', 'Pagar antes del', sel('dia_pago', dias, c.dia_pago))}
+      ${campo('cuotas', 'Interés (% E.A.)', `<input name="interes_ea" inputmode="decimal" value="${fmtInput(c.interes_ea)}" placeholder="Ej: 28,5">`)}
+    </div>
+    <p class="tiny faint" style="margin:10px 4px 0;line-height:1.5">Lo que debes hoy es la deuda que ya tenía la tarjeta antes de empezar a registrar compras aquí. El interés lo encuentras en tu extracto como "tasa E.A."${im ? ` · equivale a <span style="color:#D3B36A">${(im * 100).toLocaleString('es-CO', { maximumFractionDigits: 2 })}% al mes</span>` : ''}. Las compras de 1 cuota no pagan interés si pagas el total.</p>`
+    : `<p class="tiny faint" style="margin:10px 4px 0;line-height:1.5">El saldo inicial es lo que tenía la cuenta antes de empezar a registrar movimientos.</p>`}
+    ${cuenta ? `<button class="btn glass block mt16" data-borrar style="color:var(--text-2)">${icon('trash', 16)} Eliminar cuenta</button>` : ''}`;
+  };
+  const { el, close } = openOverlay(html());
+  const sheet = el.querySelector('.sheet');
+  const guardar = async () => {
+    leer(sheet);
+    if (!String(c.nombre).trim()) return toast('Ponle un nombre');
+    const tj = c.tipo === 'tarjeta';
+    const datos = { ...(cuenta ? { id: cuenta.id } : { orden: 99 }), nombre: c.nombre.trim(), tipo: c.tipo, moneda: c.moneda,
+      saldo_inicial: tj ? -Math.abs(numero(c.saldo_inicial)) : numero(c.saldo_inicial) };
+    if (tj) Object.assign(datos, { cupo: numero(c.cupo) || null, dia_corte: Number(c.dia_corte) || null, dia_pago: Number(c.dia_pago) || null, interes_ea: numero(c.interes_ea) || null });
+    try {
+      const completo = await F.guardarCuentaSegura(datos);
+      close(); toast(completo ? 'Cuenta guardada' : 'Guardada, pero falta un paso en Supabase para las fechas de la tarjeta'); alGuardar?.();
+    } catch (e) { console.error(e); toast('No se pudo guardar'); }
+  };
+  function enlazar() {
+    cerrarCon(sheet, close, guardar);
+    sheet.querySelector('[name=tipo]').onchange = () => { leer(sheet); sheet.innerHTML = '<span class="handle" aria-hidden="true"></span>' + html(); enlazar(); };
+    const ea = sheet.querySelector('[name=interes_ea]');
+    if (ea) ea.onchange = () => { leer(sheet); sheet.innerHTML = '<span class="handle" aria-hidden="true"></span>' + html(); enlazar(); };
+    sheet.querySelector('[data-borrar]')?.addEventListener('click', async () => {
+      if (await confirmar('¿Eliminar la cuenta? Sus movimientos se conservan, pero quedan sin cuenta.', 'Eliminar')) { await F.borrarCuenta(cuenta.id); toast('Cuenta eliminada'); alGuardar?.(); }
+    });
+  }
+  enlazar();
+}
+
+// ===================== Pagar tarjeta =====================
+// Registra el pago como transferencia desde otra cuenta; los intereses quedan como gasto de la tarjeta.
+export async function abrirPagoTarjeta({ tarjeta, estado, alGuardar }) {
+  const [ctas, cats] = await Promise.all([F.cuentas(), F.categorias()]);
+  const origenes = ctas.filter(c => c.id !== tarjeta.id && c.tipo !== 'tarjeta');
+  const opciones = [['minimo', 'Mínimo', estado.faltaMinimo], ['total', 'Total', estado.faltaTotal]].filter(o => o[2] > 0);
+  let elegido = opciones[opciones.length > 1 && estado.estado === 'pendiente' ? 0 : opciones.length - 1]?.[0] || 'otro';
+  const m = { monto: fmtInput(Math.round(opciones.find(o => o[0] === elegido)?.[2] || 0)), interes: fmtInput(Math.round(estado.intereses)), cuenta_id: origenes.find(c => c.tipo === 'ahorros')?.id || origenes[0]?.id, fecha: hoy() };
+  const html = () => `
+    ${encabezado('PAGAR TARJETA', 'Pagar')}
+    <div style="margin-top: 14px; font-size: 22px; letter-spacing: -0.03em">${esc(tarjeta.nombre)}</div>
+    <div style="font-size: 13px; color: rgba(255,255,255,0.6)">Pagar antes del ${fechaCorta(estado.pago)}</div>
+    <div class="seg mt16">${opciones.map(([k, n, v]) => `<button type="button" data-opcion="${k}" class="${elegido === k ? 'on' : ''}">${n} · ${F.dinero(v, tarjeta.moneda)}</button>`).join('')}<button type="button" data-opcion="otro" class="${elegido === 'otro' ? 'on' : ''}">Otro</button></div>
+    <div class="group mt16">
+      ${campo('efectivo', `Monto (${tarjeta.moneda})`, `<input name="monto" inputmode="decimal" value="${esc(m.monto)}" placeholder="0">`)}
+      ${campo('banco', 'Desde', sel('cuenta_id', origenes.map(c => [c.id, c.nombre]), m.cuenta_id))}
+      ${campo('cuotas', 'De eso, intereses', `<input name="interes" inputmode="decimal" value="${esc(m.interes)}" placeholder="0">`)}
+      ${campo('cal', 'Fecha', `<input type="date" name="fecha" value="${m.fecha}">`)}
+    </div>
+    <p class="tiny faint" style="margin:10px 4px 0;line-height:1.5">El pago sale de la cuenta que elijas y baja la deuda de la tarjeta. Los intereses se guardan como un gasto aparte, así sabes cuánto te cuesta la tarjeta. Revisa el valor exacto en el extracto de tu banco.</p>`;
+  const { el, close } = openOverlay(html());
+  const sheet = el.querySelector('.sheet');
+  const leer = () => sheet.querySelectorAll('[name]').forEach(i => { m[i.name] = i.value; });
+  const guardar = async () => {
+    leer();
+    const monto = numero(m.monto), interes = Math.min(numero(m.interes), monto);
+    if (!(monto > 0)) return toast('Escribe el monto');
+    if (!m.cuenta_id) return toast('Primero crea una cuenta de ahorros o efectivo');
+    const tasa = F.tasaDe(await F.tasas(), tarjeta.moneda);
+    try {
+      // A la tarjeta llega solo el abono a la deuda; los intereses son un gasto que sale de la misma cuenta.
+      if (monto - interes > 0) await F.guardarMovimiento({ tipo: 'transferencia', monto: monto - interes, moneda: tarjeta.moneda, tasa, cuenta_id: m.cuenta_id, cuenta_destino_id: tarjeta.id, categoria_id: null, fecha: m.fecha || hoy(), descripcion: `Pago ${tarjeta.nombre}`, cuotas: 1 });
+      if (interes > 0) {
+        const cat = cats.find(c => c.tipo === 'gasto' && /inter[eé]s|banco/i.test(c.nombre)) || cats.find(c => c.tipo === 'gasto' && c.nombre === 'Otros');
+        await F.guardarMovimiento({ tipo: 'gasto', monto: interes, moneda: tarjeta.moneda, tasa, cuenta_id: m.cuenta_id, cuenta_destino_id: null, categoria_id: cat?.id || null, fecha: m.fecha || hoy(), descripcion: `Intereses ${tarjeta.nombre}`, cuotas: 1 });
+      }
+      close(); toast('Pago registrado'); alGuardar?.();
+    } catch (e) { console.error(e); toast('No se pudo guardar'); }
+  };
+  function enlazar() {
+    cerrarCon(sheet, close, guardar);
+    sheet.querySelectorAll('[data-opcion]').forEach(b => b.onclick = () => {
+      leer(); elegido = b.dataset.opcion;
+      const o = opciones.find(x => x[0] === elegido);
+      if (o) { m.monto = fmtInput(Math.round(o[2])); m.interes = fmtInput(Math.round(estado.intereses)); } else m.monto = '';
+      sheet.innerHTML = '<span class="handle" aria-hidden="true"></span>' + html(); enlazar();
+      if (!o) sheet.querySelector('[name=monto]').focus();
+    });
+  }
+  enlazar();
 }
 
 // ===================== Inversión =====================

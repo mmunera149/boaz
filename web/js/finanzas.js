@@ -153,7 +153,7 @@ export async function saldos(listaCuentas, t) {
   const movs = await todosMovimientos();
   const out = {};
   for (const c of listaCuentas) {
-    let s = Number(c.saldo_inicial) || 0;
+    let s = saldoInicial(c);
     const enMoneda = m => c.moneda === m.moneda ? Number(m.monto) : montoCop(m) / tasaDe(t, c.moneda);
     for (const m of movs) {
       if (m.cuenta_id === c.id) s += (m.tipo === 'ingreso' ? 1 : -1) * enMoneda(m);
@@ -162,6 +162,91 @@ export async function saldos(listaCuentas, t) {
     out[c.id] = s;
   }
   return out;
+}
+
+// En una tarjeta el saldo inicial siempre es deuda, aunque se haya escrito en positivo.
+export const saldoInicial = c => c.tipo === 'tarjeta' ? -Math.abs(Number(c.saldo_inicial) || 0) : Number(c.saldo_inicial) || 0;
+
+// ---------- tarjetas de crédito ----------
+// Interés: se escribe como % efectivo anual (E.A.) y se pasa a mes vencido.
+export const tasaMensual = ea => ea > 0 ? Math.pow(1 + ea / 100, 1 / 12) - 1 : 0;
+const diaEn = (y, m, dia) => iso(new Date(y, m, Math.min(dia, new Date(y, m + 1, 0).getDate())));
+// Fecha de corte del mes (y, m) desplazada n meses.
+const corteEn = (c, y, m, n = 0) => { const d = new Date(y, m + n, 1); return diaEn(d.getFullYear(), d.getMonth(), c.dia_corte); };
+// El pago de un corte: el mismo mes si el día de pago va después del corte; si no, el mes siguiente.
+function pagoDeCorte(c, corte) {
+  const d = parseISO(corte);
+  return diaEn(d.getFullYear(), d.getMonth() + (c.dia_pago > c.dia_corte ? 0 : 1), c.dia_pago);
+}
+// Primer corte en o después de una fecha.
+function primerCorteDesde(c, fecha) {
+  const d = parseISO(fecha);
+  const f = corteEn(c, d.getFullYear(), d.getMonth());
+  return f >= fecha ? f : corteEn(c, d.getFullYear(), d.getMonth(), 1);
+}
+
+// Extracto aproximado de una tarjeta: cuándo es el corte y el pago, cuánto es el mínimo (cuotas + intereses) y el total.
+export function estadoTarjeta(c, movs, t, hoyF = hoy()) {
+  if (c.tipo !== 'tarjeta' || !c.dia_corte || !c.dia_pago) return null;
+  const enMoneda = m => c.moneda === m.moneda ? Number(m.monto) : montoCop(m) / tasaDe(t, c.moneda);
+  const im = tasaMensual(Number(c.interes_ea) || 0);
+  const d = parseISO(hoyF);
+  // Corte que toca pagar: el último corte. Si su pago ya pasó y quedó cubierto, se mira el siguiente (proyectado).
+  let corte = corteEn(c, d.getFullYear(), d.getMonth());
+  if (corte > hoyF) corte = corteEn(c, d.getFullYear(), d.getMonth(), -1);
+  const r = extracto(c, corte, movs, enMoneda, im, hoyF);
+  if (r.pago >= hoyF || r.faltaMinimo <= 0) {
+    if (r.pago < hoyF) { const p = parseISO(corte); return extracto(c, corteEn(c, p.getFullYear(), p.getMonth(), 1), movs, enMoneda, im, hoyF); }
+    return r;
+  }
+  return { ...r, vencida: true };
+}
+
+function extracto(c, corte, movs, enMoneda, im, hoyF) {
+  const d = parseISO(hoyF);
+  const pago = pagoDeCorte(c, corte);
+  const pc = parseISO(corte);
+  const corteAnterior = corteEn(c, pc.getFullYear(), pc.getMonth(), -1);
+  const proyectado = corte > hoyF;
+
+  let cuotas = 0, intereses = 0, compras = 0;
+  const detalle = [];
+  for (const m of movs) {
+    if (m.cuenta_id !== c.id || m.tipo !== 'gasto' || m.fecha > corte) continue;
+    const v = enMoneda(m), n = m.cuotas || 1;
+    if (n <= 1) { if (m.fecha > corteAnterior) { compras += v; } continue; }
+    const p1 = parseISO(primerCorteDesde(c, m.fecha));
+    const i = (pc.getFullYear() - p1.getFullYear()) * 12 + pc.getMonth() - p1.getMonth();
+    if (i < 0 || i >= n) continue;
+    const capital = v / n, int = v * (n - i) / n * im;
+    cuotas += capital; intereses += int;
+    detalle.push({ mov: m, numero: i + 1, capital, interes: int });
+  }
+  // Deuda al corte (sin contar los abonos hechos desde el pago anterior) y lo abonado para este extracto.
+  const pagoAnterior = pagoDeCorte(c, corteAnterior);
+  let deudaCorte = -saldoInicial(c), pagado = 0;
+  for (const m of movs) {
+    const entra = (m.tipo === 'transferencia' && m.cuenta_destino_id === c.id) || (m.tipo === 'ingreso' && m.cuenta_id === c.id);
+    const sale = m.cuenta_id === c.id && m.tipo !== 'ingreso';
+    if (entra && m.fecha > pagoAnterior && m.fecha <= pago) { pagado += enMoneda(m); continue; }
+    // Intereses pagados desde otra cuenta (los registra "Pagar tarjeta").
+    if (m.tipo === 'gasto' && m.descripcion === `Intereses ${c.nombre}`) { if (m.fecha > pagoAnterior && m.fecha <= pago) pagado += enMoneda(m); continue; }
+    if (m.fecha <= corte) deudaCorte += (sale ? enMoneda(m) : 0) - (entra ? enMoneda(m) : 0);
+  }
+  const minimo = Math.max(0, compras + cuotas + intereses);
+  const total = Math.max(0, deudaCorte + intereses);
+  const estado = pagado >= total - 1 && total > 0 ? 'pagada' : pagado >= minimo - 1 && minimo > 0 ? 'minimo' : 'pendiente';
+  return { corte, pago, proyectado, compras, cuotas, intereses, minimo, total, pagado, faltaMinimo: Math.max(0, minimo - pagado), faltaTotal: Math.max(0, total - pagado), estado, detalle, tasaMes: im, diasParaPagar: Math.round((parseISO(pago) - d) / 86400000) };
+}
+
+// Guarda la cuenta; si la base aún no tiene las columnas de tarjeta, guarda lo básico y avisa.
+export async function guardarCuentaSegura(c) {
+  try { await guardarCuenta(c); return true; }
+  catch (e) {
+    if (!/column|schema cache/i.test(e.message || '')) throw e;
+    const { cupo, dia_corte, dia_pago, interes_ea, ...basico } = c;
+    await guardarCuenta(basico); return false;
+  }
 }
 
 // ---------- inversiones ----------
