@@ -1,5 +1,5 @@
 import * as db from './db.js';
-import { icon, LOGO, esc, toast } from './util.js';
+import { icon, LOGO, esc, toast, closeOverlay } from './util.js';
 import { pasarPendientes } from './tareas.js';
 import { renderInicio } from './screens/inicio.js';
 import { renderAgenda } from './screens/agenda.js';
@@ -35,6 +35,7 @@ function shell(activa) {
 }
 
 async function route() {
+  closeOverlay();
   const user = await db.currentUser();
   if (!user) {
     document.querySelector('.nav')?.remove(); document.querySelector('.side')?.remove();
