@@ -12,6 +12,7 @@ import { diffDays } from '../util.js';
 import * as HB from '../habitos.js';
 import * as G from '../gym.js';
 import * as J from '../journal.js';
+import * as MT from '../metas.js';
 
 const ACC = '#8C9A55';
 const CARD = 'border-radius: 30px; background: linear-gradient(160deg, rgba(255,255,255,0.09), rgba(255,255,255,0.025)); border: 1px solid rgba(255,255,255,0.1); box-shadow: inset 0 1px 0 rgba(255,255,255,0.1)';
@@ -63,10 +64,20 @@ export async function renderInicio(el, refrescar) {
   const h = hoy();
   const desde = addDays(h, -13);
   const [areas, delDia, ultimos, estancadas] = await Promise.all([T.areas(), T.delDia(h), T.entre(desde, h), T.estancadas()]);
-  const frase = fraseDelDia(h);
-  // Hábitos y gym de hoy (si fallan, las tarjetas quedan en cero)
-  let hab = null, gym = null, jrHoy = 0;
-  try { jrHoy = J.delDia(await J.todas(), h).length; } catch (e) { console.error(e); }
+  // Hábitos, gym, journal y metas de hoy (si fallan, las tarjetas quedan en cero)
+  let hab = null, gym = null, jrHoy = 0, misFrases = [], metasTop = [], palabraAnio = null;
+  try {
+    const jx = await J.todas();
+    jrHoy = J.delDia(jx, h).filter(e => J.tipoDe(e) === 'diario').length;
+    misFrases = jx.filter(e => J.tipoDe(e) === 'frase').map(e => ({ texto: e.texto, cita: e.pregunta || 'Tu frase', mia: true }));
+  } catch (e) { console.error(e); }
+  try {
+    const ms = (await MT.todas()).filter(m => m.anio === +h.slice(0, 4));
+    const src = await MT.fuentes(ms);
+    metasTop = ms.map(m => ({ m, p: MT.progreso(m, src, h) })).sort((a, b) => b.p.pct - a.p.pct).slice(0, 3);
+    palabraAnio = await MT.palabra(+h.slice(0, 4));
+  } catch (e) { console.error(e); }
+  const frase = fraseDelDia(h, misFrases);
   try { const dh = await HB.todo(); if (dh.activos.length) hab = { xs: HB.delDia(dh, h).map(x => ({ x, ok: HB.hecho(dh, x, h) })), d: dh }; } catch (e) { console.error(e); }
   try { G.olvidar(); const dg = await G.todo(); if (dg.rutinas.length) { const t = G.hoyToca(dg, h), s = G.semana(dg, h); gym = { t, s, curso: G.enCurso(dg) }; } } catch (e) { console.error(e); }
   // Presupuesto del mes (si falla, la tarjeta queda en cero)
@@ -95,7 +106,7 @@ export async function renderInicio(el, refrescar) {
       <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 14px; font-weight: 500">Pagos de estos días ›</span><span style="font-size: 11px; color: #D3B36A">${avisos.length}</span></div>
       ${avisos.slice(0, 4).map(o => `<div style="margin-top: 10px; display: flex; align-items: center; gap: 10px; font-size: 13px"><span style="width: 8px; height: 8px; flex: none; border-radius: 50%; background: ${o.r.tipo === 'ingreso' ? '#A9B677' : '#C9A24A'}"></span><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(o.r.tipo === 'ingreso' ? `¿Llegó ${o.r.nombre.toLowerCase()}?` : o.r.nombre)} <span style="${MUTE}">· ${o.dias < 0 ? (o.dias === -1 ? 'ayer' : `hace ${-o.dias} días`) : o.dias === 0 ? 'hoy' : 'mañana'}</span></span><span>${F.dinero(o.r.monto, o.r.moneda)}</span></div>`).join('')}
     </a>` : '';
-  const cita = frase.cita.includes('NVI') ? frase.cita.toUpperCase() : 'FRASE DEL DÍA';
+  const cita = frase.cita.includes('NVI') ? frase.cita.toUpperCase() : frase.mia ? `TU FRASE · ${frase.cita.toUpperCase()}` : 'FRASE DEL DÍA';
   const hechas = delDia.filter(t => t.hecha).length;
   const enfoque = delDia.filter(t => t.hecha).reduce((s, t) => s + (t.duracion_min || 0), 0);
   const mes = parseISO(h).toLocaleDateString(LOCALE, { month: 'long' }).replace(/^./, c => c.toUpperCase());
@@ -163,7 +174,8 @@ export async function renderInicio(el, refrescar) {
   const gymNombre = gym ? esc(gym.curso ? 'En curso' : gym.t.descanso ? 'Descanso' : gym.t.r.nombre) : 'Sin rutina';
   const gymSub = gym ? (gym.t.descanso && !gym.curso ? `Toca ${esc(gym.t.r.nombre)} ${gym.t.cuando} · ${gym.s.n} esta semana` : `${gym.s.n} de ${gym.s.meta} esta semana`) : '0 esta semana';
 
-  const corazon = `<button data-pronto="Versículos favoritos" aria-label="Guardar en favoritos" style="width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center">${svg('<path d="M12 20s-7-4.5-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.5-7 10-7 10z"/>', 16, 1.7)}</button>`;
+  const yaGuardada = frase.mia || misFrases.some(f => f.texto === frase.texto);
+  const corazon = `<button data-fav aria-label="${yaGuardada ? 'Ya está en tus frases' : 'Guardar en mis frases'}" aria-pressed="${yaGuardada}" style="width: 36px; height: 36px; border-radius: 50%; background: ${yaGuardada ? 'rgba(201,162,74,0.35)' : 'rgba(255,255,255,0.14)'}; border: 1px solid ${yaGuardada ? '#C9A24A' : 'rgba(255,255,255,0.2)'}; color: ${yaGuardada ? '#F2E3B8' : 'inherit'}; display: flex; align-items: center; justify-content: center">${svg('<path d="M12 20s-7-4.5-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.5-7 10-7 10z"/>', 16, 1.7).replace('fill="none"', yaGuardada ? 'fill="currentColor"' : 'fill="none"')}</button>`;
   const versiculo = (alto, tam) => `<div style="height: ${alto}px; border-radius: 30px; position: relative; overflow: hidden; isolation: isolate; background: #0E0D0A; box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 20px 40px rgba(0,0,0,0.4)">
       <div aria-hidden="true" style="position: absolute; left: -40px; top: -60px; width: 260px; height: 260px; border-radius: 50%; background: ${ACC}; opacity: 0.75; filter: blur(60px)"></div>
       <div aria-hidden="true" style="position: absolute; left: 52%; top: 0; width: 110px; height: 200px; border-radius: 55px; background: #B8923A; opacity: 0.7; filter: blur(26px); transform: skewX(-14deg)"></div>
@@ -269,8 +281,8 @@ export async function renderInicio(el, refrescar) {
           ${delDia.length ? `<div data-lista style="margin-top: 18px; display: flex; flex-direction: column; gap: 10px">${conLinea(filaMac, lineaMac)}</div>${leyenda}` : sinTareas}
         </section>
         <a href="#/metas" style="${CARD}; padding: 20px; display: block; color: #F2F2EE">
-          ${headMac(svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/>', 17, 1.7), `Metas ${anio} ›`, `<span style="${MONO}; font-size: 11px; color: #D3B36A">BRAVE</span>`, '#/metas')}
-          <div style="margin-top: 16px; display: flex; flex-direction: column; gap: 12px">${['Tu primera meta', 'Tu segunda meta'].map(n => `<div><div style="display: flex; justify-content: space-between; font-size: 13px; color: rgba(255,255,255,0.45)"><span>${n}</span><span>0%</span></div><div style="margin-top: 6px; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.08)"></div></div>`).join('')}</div>
+          ${headMac(svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/>', 17, 1.7), `Metas ${anio} ›`, palabraAnio ? `<span style="${MONO}; font-size: 11px; color: #D3B36A">${esc(palabraAnio.palabra.toUpperCase())}</span>` : '', '#/metas')}
+          <div style="margin-top: 16px; display: flex; flex-direction: column; gap: 12px">${metasTop.length ? metasTop.map(({ m, p }) => `<div><div style="display: flex; justify-content: space-between; gap: 8px; font-size: 13px"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">${esc(m.titulo)}</span><span>${Math.round(p.pct * 100)}%</span></div><div style="margin-top: 6px; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.08)"><div style="width: ${Math.round(p.pct * 100)}%; height: 100%; border-radius: 3px; background: ${p.cumplida ? '#A9B677' : p.lento ? '#C9A24A' : ACC}"></div></div></div>`).join('') : ['Tu primera meta', 'Tu segunda meta'].map(n => `<div><div style="display: flex; justify-content: space-between; font-size: 13px; color: rgba(255,255,255,0.45)"><span>${n}</span><span>0%</span></div><div style="margin-top: 6px; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.08)"></div></div>`).join('')}</div>
         </a>
       </div>
       <div style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
@@ -319,6 +331,14 @@ export async function renderInicio(el, refrescar) {
   el.querySelectorAll('[data-rapido]').forEach(b => b.onclick = () => abrirRapido(refrescar));
   el.querySelectorAll('[data-nueva]').forEach(b => b.onclick = () => abrirTarea({ alGuardar: refrescar }));
   el.querySelectorAll('[data-estancada]').forEach(b => b.onclick = () => abrirEstancada(estancadas[0], refrescar));
+  el.querySelectorAll('[data-fav]').forEach(b => b.addEventListener('click', async ev => {
+    ev.preventDefault(); ev.stopPropagation();
+    if (yaGuardada) { location.hash = '#/journal'; return; }
+    try {
+      await J.guardar({ texto: frase.texto, pregunta: frase.cita.replace(' · NVI', '').replace(/^(Frase|Palabra|Boaz)$/, '') || null, etiquetas: ['Frase', ...(frase.cita.includes('NVI') ? ['Fe'] : [])], animo: null, versiculo: null });
+      toast('Guardada en tus frases del Journal'); refrescar?.();
+    } catch (e) { console.error(e); toast('No se pudo guardar'); }
+  }));
   el.querySelectorAll('[data-pronto]').forEach(b => b.onclick = e => { e.preventDefault(); toast(b.dataset.pronto + ' llega en un próximo paso'); });
   el.querySelectorAll('[data-lista]').forEach(lista => lista.addEventListener('click', async e => {
     const r = e.target.closest('[data-tarea]'); if (!r) return;

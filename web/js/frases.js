@@ -12,8 +12,10 @@ export const FRASES = [
   { texto: 'Strength in him.', cita: 'Boaz' },
 ];
 
-export function fraseDelDia(fechaISO) {
+// extras: tus frases guardadas en el Journal, que se mezclan con estas.
+export function fraseDelDia(fechaISO, extras = []) {
   let h = 0;
   for (const c of fechaISO) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return FRASES[h % FRASES.length];
+  const todas = [...FRASES, ...extras];
+  return todas[h % todas.length];
 }

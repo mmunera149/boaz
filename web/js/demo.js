@@ -37,7 +37,7 @@ export function seedDemo() {
     { id: id('s2'), user_id: 'demo', tarea_id: id('t3'), titulo: 'Armar diapositivas', hecha: false, orden: 2 },
     { id: id('s3'), user_id: 'demo', tarea_id: id('t3'), titulo: 'Ensayar', hecha: false, orden: 3 },
   ];
-  return { areas, tareas, subtareas, ...seedFinanzas(h, id), ...seedGym(h, id), ...seedHabitos(h, id, P), ...seedJournal(h, id) };
+  return { areas, tareas, subtareas, ...seedFinanzas(h, id), ...seedGym(h, id), ...seedHabitos(h, id, P), ...seedJournal(h, id), ...seedMetas(h, id) };
 }
 
 // Finanzas de ejemplo: cuentas, presupuesto, movimientos en varias monedas, una compra a cuotas e inversiones.
@@ -185,6 +185,23 @@ function seedJournal(h, id) {
     [33, '21:00', 4, null, 'Primer mes con el plan de finanzas. Cuesta, pero se siente bien saber a dónde va la plata.', ['Finanzas', 'Gratitud'], null],
   ];
   return { journal: E.map(([d, hr, animo, pregunta, texto, etiquetas, versiculo], i) => ({ id: id('jr' + i), user_id: 'demo', creado_en: new Date(`${addDays(h, -d)}T${hr}:00`).toISOString(), animo, pregunta, texto, etiquetas, versiculo })) };
+}
+
+function seedMetas(h, id) {
+  const a = +h.slice(0, 4), U = { user_id: 'demo' };
+  const M = [
+    ['Leer 12 libros', 'Crecer', null, null, 9, 12, 'libros'],
+    ['Inglés nivel B2', 'Crecer', null, null, 6, 10, 'módulos'],
+    ['Press banca 100 kg', 'Cuerpo', 'gym_1rm', 'ge1', 0, 100, null],
+    ['Bajar a 72 kg', 'Cuerpo', 'peso', null, 76, 72, null],
+    ['150 entrenos en el año', 'Cuerpo', 'entrenos', null, 0, 150, null],
+    ['Leer la Biblia todos los días', 'Fe', 'habito', 'hb0', 0, 365, 'días'],
+    ['Escribir 100 veces en el journal', 'Crecer', 'journal', null, 0, 100, null],
+  ];
+  return {
+    metas: M.map(([titulo, grupo, fuente, ref, actual, objetivo, unidad], i) => ({ id: id('mt' + i), ...U, anio: a, titulo, grupo, fuente, fuente_ref: ref ? id(ref) : null, actual, objetivo, unidad })),
+    palabra_anio: [{ ...U, anio: a, palabra: 'Brave', cita: 'Josué 1:9' }],
+  };
 }
 
 function seedGym(h, id) {

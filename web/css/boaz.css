@@ -285,3 +285,13 @@ a.ind:hover, .panel a:hover { filter: brightness(1.08); }
   .jr-izq { position: sticky; top: 30px; }
   .jr-chips { margin: 0 !important; padding: 0 !important; flex-wrap: wrap; }
 }
+
+/* Metas */
+.screen.mt { max-width: 1100px; }
+.mt-top { margin-top: 14px; display: grid; gap: 12px; }
+.mt-top > *, .mt-lista > * { min-width: 0; }
+@media (min-width: 900px) {
+  .mt-top { grid-template-columns: 1.3fr 1fr; gap: 16px; align-items: stretch; }
+  .mt-pal { display: flex; flex-direction: column; justify-content: center; }
+  .mt-lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; align-items: start; }
+}

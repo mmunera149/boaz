@@ -17,7 +17,7 @@ if (!DEMO) {
 }
 
 // ---------- modo de prueba ----------
-const KEY = 'boaz-demo-v7';
+const KEY = 'boaz-demo-v8';
 function load() {
   let s = null;
   try { s = JSON.parse(localStorage.getItem(KEY)); } catch {}
@@ -90,6 +90,19 @@ export async function insertIgnore(table, row, onConflict) {
     return;
   }
   const { error } = await sb.from(table).upsert(row, { onConflict, ignoreDuplicates: true });
+  if (error) throw error;
+}
+
+// Guarda o reemplaza según la llave (para tablas sin id, como palabra_anio).
+export async function upsert(table, row, onConflict) {
+  if (DEMO) {
+    const s = load(); const keys = onConflict.split(',');
+    const t = (s[table] ||= []);
+    const r = t.find(x => keys.every(k => x[k] === row[k]));
+    if (r) Object.assign(r, row); else t.push({ user_id: 'demo', ...row });
+    save(s); return;
+  }
+  const { error } = await sb.from(table).upsert(row, { onConflict });
   if (error) throw error;
 }
 
