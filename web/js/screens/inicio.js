@@ -13,6 +13,7 @@ import * as HB from '../habitos.js';
 import * as G from '../gym.js';
 import * as J from '../journal.js';
 import * as MT from '../metas.js';
+import * as V from '../viajes.js';
 
 const ACC = '#8C9A55';
 const CARD = 'border-radius: 30px; background: linear-gradient(160deg, rgba(255,255,255,0.09), rgba(255,255,255,0.025)); border: 1px solid rgba(255,255,255,0.1); box-shadow: inset 0 1px 0 rgba(255,255,255,0.1)';
@@ -76,6 +77,12 @@ export async function renderInicio(el, refrescar) {
     const src = await MT.fuentes(ms);
     metasTop = ms.map(m => ({ m, p: MT.progreso(m, src, h) })).sort((a, b) => b.p.pct - a.p.pct).slice(0, 3);
     palabraAnio = await MT.palabra(+h.slice(0, 4));
+  } catch (e) { console.error(e); }
+  // El próximo viaje
+  let viaje = null;
+  try {
+    const vs = await V.todos(), px = V.proximo(vs, h);
+    if (px) { const [its, ahs] = await Promise.all([V.itemsDe(px.id), F.metasAhorro().catch(() => [])]); viaje = { v: px, c: V.cuenta(px, h), pct: V.pctAhorro(px, its, ahs), ahorro: !!V.ahorroDe(px, ahs) }; }
   } catch (e) { console.error(e); }
   const frase = fraseDelDia(h, misFrases);
   try { const dh = await HB.todo(); if (dh.activos.length) hab = { xs: HB.delDia(dh, h).map(x => ({ x, ok: HB.hecho(dh, x, h) })), d: dh }; } catch (e) { console.error(e); }
@@ -316,13 +323,19 @@ export async function renderInicio(el, refrescar) {
   </div>`;
 
   function viajeCard(tt, grande, pad) {
-    return `<a href="#/viajes" style="margin-top: ${tt === 14 ? 12 : 0}px; ${CARD}; position: relative; isolation: isolate; overflow: hidden; padding: ${pad}px; display: flex; flex-direction: column; gap: 14px; color: #F2F2EE">
+    const vx = viaje?.v;
+    const cod = vx ? vx.destino.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() : '???';
+    const titulo = vx ? (vx.estado === 'idea' ? 'Próxima idea de viaje' : `Meta de viaje · ${V.anioDe(vx) || anio + 1}`) : `Meta de viaje · ${anio + 1}`;
+    const pct = vx ? Math.round(viaje.pct * 100) : 0;
+    const izq = vx ? (viaje.c ? (viaje.c.tipo === 'falta' ? `Faltan ${viaje.c.n} ${viaje.c.n === 1 ? 'día' : 'días'}` : viaje.c.tipo === 'en' ? `Día ${viaje.c.n} del viaje` : '') : 'Sin fecha aún') : 'Elige tu próximo destino';
+    const der = vx ? (viaje.ahorro ? 'ahorrado' : 'pagado') : 'y empieza a ahorrar';
+    return `<a href="${vx ? '#/viajes/' + vx.id : '#/viajes'}" style="margin-top: ${tt === 14 ? 12 : 0}px; ${CARD}; position: relative; isolation: isolate; overflow: hidden; padding: ${pad}px; display: flex; flex-direction: column; gap: 14px; color: #F2F2EE">
       <div aria-hidden="true" style="position: absolute; right: -70px; top: -70px; z-index: -1; width: 240px; height: 240px; border-radius: 50%; background: #B8923A; opacity: 0.28; filter: blur(60px)"></div>
-      <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: ${tt}px; font-weight: 500">Meta de viaje · ${anio + 1}</span><span style="width: 36px; height: 36px; border-radius: 50%; background: ${ACC}; color: #0A0A08; display: flex; align-items: center; justify-content: center">${svg(I.flecha, 16)}</span></div>
-      <div style="display: flex; align-items: center; gap: 10px; ${MONO}; font-size: 11px; color: rgba(255,255,255,0.65)"><span>MDE</span><span style="flex: 1; border-top: 1px dashed rgba(255,255,255,0.3)"></span>${svg(I.avion, 16, 1.7)}<span style="flex: 1; border-top: 1px dashed rgba(255,255,255,0.3)"></span><span>???</span></div>
-      <div style="display: flex; justify-content: space-between; align-items: flex-end"><span style="font-weight: 400; font-size: ${grande}px; line-height: 1; letter-spacing: -0.04em">¿A dónde?</span><span style="font-weight: 500; font-size: 22px; letter-spacing: -0.03em">0%</span></div>
-      <div style="height: 6px; border-radius: 3px; background: rgba(255,255,255,0.1)"></div>
-      <div style="display: flex; justify-content: space-between; font-size: 12px; color: rgba(255,255,255,0.65)"><span>Elige tu próximo destino</span><span>y empieza a ahorrar</span></div>
+      <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: ${tt}px; font-weight: 500">${titulo}</span><span style="width: 36px; height: 36px; border-radius: 50%; background: ${ACC}; color: #0A0A08; display: flex; align-items: center; justify-content: center">${svg(I.flecha, 16)}</span></div>
+      <div style="display: flex; align-items: center; gap: 10px; ${MONO}; font-size: 11px; color: rgba(255,255,255,0.65)"><span>MDE</span><span style="flex: 1; border-top: 1px dashed rgba(255,255,255,0.3)"></span>${svg(I.avion, 16, 1.7)}<span style="flex: 1; border-top: 1px dashed rgba(255,255,255,0.3)"></span><span>${esc(cod || '???')}</span></div>
+      <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 10px"><span style="min-width: 0; font-weight: 400; font-size: ${vx && vx.destino.length > 10 ? Math.round(grande * 0.75) : grande}px; line-height: 1; letter-spacing: -0.04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">${vx ? esc(vx.destino) : '¿A dónde?'}</span><span style="font-weight: 500; font-size: 22px; letter-spacing: -0.03em">${pct}%</span></div>
+      <div style="height: 6px; border-radius: 3px; background: rgba(255,255,255,0.1)">${pct ? `<div style="width: ${pct}%; height: 100%; border-radius: 3px; background: #C9A24A"></div>` : ''}</div>
+      <div style="display: flex; justify-content: space-between; font-size: 12px; color: rgba(255,255,255,0.65)"><span>${izq}</span><span>${der}</span></div>
     </a>`;
   }
 

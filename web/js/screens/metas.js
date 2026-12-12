@@ -117,10 +117,10 @@ async function abrirMeta({ m = null, anio, alGuardar }) {
   const st = { titulo: m?.titulo || '', grupo: m?.grupo || 'Crecer', fuente: m?.fuente || '', fuente_ref: m?.fuente_ref || '', objetivo: m ? Number(m.objetivo) : '', actual: m ? Number(m.actual) : '', unidad: m?.unidad || '', anio: m?.anio || anio };
   const fmt = n => n === '' || n === null ? '' : Number(n).toLocaleString('es-CO', { maximumFractionDigits: 2 });
   const refSel = () => {
-    const lista = st.fuente === 'gym_1rm' ? op.ejercicios.map(e => [e.id, e.nombre]) : st.fuente === 'habito' ? op.habitos.map(x => [x.id, x.nombre]) : st.fuente === 'cuenta' ? op.cuentas.map(c => [c.id, `${c.nombre} (${c.moneda})`]) : st.fuente === 'ahorro' ? op.ahorros.map(a => [a.id, a.nombre]) : null;
+    const lista = st.fuente === 'gym_1rm' ? op.ejercicios.map(e => [e.id, e.nombre]) : st.fuente === 'habito' ? op.habitos.map(x => [x.id, x.nombre]) : st.fuente === 'cuenta' ? op.cuentas.map(c => [c.id, `${c.nombre} (${c.moneda})`]) : st.fuente === 'ahorro' ? op.ahorros.map(a => [a.id, a.nombre]) : st.fuente === 'viaje' ? op.viajes.map(v => [v.id, v.destino + (v.anio_meta ? ' ' + v.anio_meta : '')]) : null;
     if (!lista) return '';
-    const lbl = { gym_1rm: 'Ejercicio', habito: 'Hábito', cuenta: 'Cuenta', ahorro: 'Meta de ahorro' }[st.fuente];
-    if (!lista.length) return `<div class="field">${icon('alerta')}<span class="lbl" style="font-size: 13px; color: rgba(255,255,255,0.6)">${{ gym_1rm: 'Aún no tienes ejercicios en Gym', habito: 'Aún no tienes hábitos', cuenta: 'Aún no tienes cuentas', ahorro: 'Aún no tienes metas de ahorro en Finanzas' }[st.fuente]}</span></div>`;
+    const lbl = { gym_1rm: 'Ejercicio', habito: 'Hábito', cuenta: 'Cuenta', ahorro: 'Meta de ahorro', viaje: 'Viaje' }[st.fuente];
+    if (!lista.length) return `<div class="field">${icon('alerta')}<span class="lbl" style="font-size: 13px; color: rgba(255,255,255,0.6)">${{ gym_1rm: 'Aún no tienes ejercicios en Gym', habito: 'Aún no tienes hábitos', cuenta: 'Aún no tienes cuentas', ahorro: 'Aún no tienes metas de ahorro en Finanzas', viaje: 'Aún no tienes viajes' }[st.fuente]}</span></div>`;
     if (!st.fuente_ref || !lista.some(x => x[0] === st.fuente_ref)) st.fuente_ref = lista[0][0];
     return `<div class="field">${icon('flag')}<label class="lbl">${lbl}</label><select name="ref">${lista.map(([v, n]) => `<option value="${v}" ${v === st.fuente_ref ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>`;
   };
@@ -132,12 +132,12 @@ async function abrirMeta({ m = null, anio, alGuardar }) {
       <div class="field">${icon('cal')}<label class="lbl">Para</label><select name="anio">${[esteAnio, esteAnio + 1, esteAnio + 2].map(a => `<option value="${a}" ${st.anio === a ? 'selected' : ''}>${a}</option>`).join('')}<option value="${M.LARGO}" ${st.anio === M.LARGO ? 'selected' : ''}>Largo plazo</option></select></div>
       <div class="field">${icon('repeat')}<label class="lbl">Cómo avanza</label><select name="fuente">${M.FUENTES.map(([v, n]) => `<option value="${v}" ${st.fuente === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
       ${refSel()}
-      ${st.fuente === 'ahorro' ? '' : `<div class="field">${icon('meta')}<label class="lbl">${objLbl()}</label><input name="objetivo" inputmode="decimal" value="${fmt(st.objetivo)}" placeholder="0" style="text-align:right"></div>`}
+      ${['ahorro', 'viaje'].includes(st.fuente) ? '' : `<div class="field">${icon('meta')}<label class="lbl">${objLbl()}</label><input name="objetivo" inputmode="decimal" value="${fmt(st.objetivo)}" placeholder="0" style="text-align:right"></div>`}
       ${st.fuente === '' ? `<div class="field">${icon('pencil')}<label class="lbl">Se cuenta en</label><input name="unidad" value="${esc(st.unidad)}" placeholder="libros, módulos, km…" style="text-align:right"></div><div class="field">${icon('check')}<label class="lbl">Llevas</label><input name="actual" inputmode="decimal" value="${fmt(st.actual)}" placeholder="0" style="text-align:right"></div>` : ''}
       ${st.fuente === 'peso' ? `<div class="field">${icon('bascula')}<label class="lbl">Empezaste en (kg)</label><input name="actual" inputmode="decimal" value="${fmt(st.actual)}" placeholder="Tu primer peso anotado" style="text-align:right"></div>` : ''}
       ${st.fuente === 'habito' ? `<div class="field">${icon('pencil')}<label class="lbl">Se cuenta en</label><input name="unidad" value="${esc(st.unidad)}" placeholder="días, capítulos…" style="text-align:right"></div>` : ''}
     </div>
-    ${st.fuente ? `<div style="margin: 8px 4px 0; font-size: 12px; line-height: 1.5; color: rgba(255,255,255,0.5)">${{ gym_1rm: 'Usa tu mejor serie (fuerza estimada a 1 repetición).', peso: 'Avanza con el peso que anotas en Gym.', entrenos: 'Cuenta los entrenos que terminas en el año.', habito: 'Cuenta los días cumplidos en el año; si el hábito es de cantidad, suma lo que registras (por ejemplo capítulos).', cuenta: 'Usa el saldo actual de la cuenta.', ahorro: 'Usa lo ahorrado y la meta que ya tienes en Finanzas.', journal: 'Cuenta lo que escribes en el año.' }[st.fuente]}</div>` : ''}
+    ${st.fuente ? `<div style="margin: 8px 4px 0; font-size: 12px; line-height: 1.5; color: rgba(255,255,255,0.5)">${{ gym_1rm: 'Usa tu mejor serie (fuerza estimada a 1 repetición).', peso: 'Avanza con el peso que anotas en Gym.', entrenos: 'Cuenta los entrenos que terminas en el año.', habito: 'Cuenta los días cumplidos en el año; si el hábito es de cantidad, suma lo que registras (por ejemplo capítulos).', cuenta: 'Usa el saldo actual de la cuenta.', ahorro: 'Usa lo ahorrado y la meta que ya tienes en Finanzas.', journal: 'Cuenta lo que escribes en el año.', viaje: 'Avanza con lo que ahorras o pagas del viaje y los pendientes que vas tachando. Se cumple cuando el viaje queda hecho.' }[st.fuente]}</div>` : ''}
     <button data-ok style="margin-top: 20px; width: 100%; height: 56px; border-radius: 28px; background: ${ACC}; color: #10110C; font-size: 16px; font-weight: 600">${m ? 'Guardar cambios' : 'Crear meta'}</button>`;
   const { el, close } = openOverlay(html());
   const sh = el.querySelector('.sheet');
@@ -165,11 +165,11 @@ async function abrirMeta({ m = null, anio, alGuardar }) {
   const guardar = async () => {
     leer();
     if (!st.titulo) { toast('Ponle un nombre a la meta'); q('titulo').focus(); return; }
-    const conRef = ['gym_1rm', 'habito', 'cuenta', 'ahorro'].includes(st.fuente);
+    const conRef = ['gym_1rm', 'habito', 'cuenta', 'ahorro', 'viaje'].includes(st.fuente);
     if (conRef && !st.fuente_ref) return toast('Elige de dónde avanza');
-    if (st.fuente !== 'ahorro' && !(st.objetivo > 0)) return toast('Escribe la meta (un número)');
+    if (!['ahorro', 'viaje'].includes(st.fuente) && !(st.objetivo > 0)) return toast('Escribe la meta (un número)');
     const ah = st.fuente === 'ahorro' ? op.ahorros.find(a => a.id === st.fuente_ref) : null;
-    const fila = { titulo: st.titulo, grupo: st.grupo, anio: st.anio, fuente: st.fuente || null, fuente_ref: conRef ? st.fuente_ref : null, objetivo: ah ? Number(ah.objetivo) : st.objetivo, actual: st.fuente === '' || st.fuente === 'peso' ? (st.actual || 0) : 0, unidad: st.fuente === '' || st.fuente === 'habito' ? st.unidad || null : null };
+    const fila = { titulo: st.titulo, grupo: st.grupo, anio: st.anio, fuente: st.fuente || null, fuente_ref: conRef ? st.fuente_ref : null, objetivo: ah ? Number(ah.objetivo) : st.fuente === 'viaje' ? 1 : st.objetivo, actual: st.fuente === '' || st.fuente === 'peso' ? (st.actual || 0) : 0, unidad: st.fuente === '' || st.fuente === 'habito' ? st.unidad || null : null };
     try { await M.guardar(m ? { id: m.id, ...fila } : fila); close(); toast(m ? 'Meta actualizada' : 'Meta creada'); alGuardar?.(); }
     catch (e) { console.error(e); toast(errorM(e)); }
   };

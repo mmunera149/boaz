@@ -295,3 +295,15 @@ a.ind:hover, .panel a:hover { filter: brightness(1.08); }
   .mt-pal { display: flex; flex-direction: column; justify-content: center; }
   .mt-lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; align-items: start; }
 }
+
+/* Viajes */
+.screen.vj { max-width: 1100px; position: relative; isolation: isolate; }
+.vj-grid { margin-top: 18px; display: grid; gap: 0; }
+.vj-grid > *, .vj-det > * { min-width: 0; }
+.vj-det { display: grid; }
+@media (min-width: 900px) {
+  .vj-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .vj-izq { position: sticky; top: 30px; }
+  .vj-der > div:first-child > div:first-child { margin-top: 0 !important; }
+  .vj-det { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+}

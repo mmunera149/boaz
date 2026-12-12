@@ -11,6 +11,7 @@ import { renderGym } from './screens/gym.js';
 import { renderHabitos } from './screens/habitos.js';
 import { renderJournal } from './screens/journal.js';
 import { renderMetas } from './screens/metas.js';
+import { renderViajes } from './screens/viajes.js';
 
 const app = document.getElementById('app');
 
@@ -66,7 +67,7 @@ async function route() {
     else if (seccion === 'habitos') await renderHabitos(app, resto, route);
     else if (seccion === 'journal') await renderJournal(app, resto, route);
     else if (seccion === 'metas') await renderMetas(app, resto, route);
-    else if (seccion === 'viajes') renderPronto(app, 'Viajes', 'viaje');
+    else if (seccion === 'viajes') await renderViajes(app, resto, route);
     else location.hash = '#/inicio';
   } catch (e) {
     console.error(e);

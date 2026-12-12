@@ -1,6 +1,6 @@
 import * as db from '../db.js';
 import { icon, esc, confirmar, toast } from '../util.js';
-const LISTOS = { 'Hábitos': '#/habitos', Journal: '#/journal', Metas: '#/metas' };
+const LISTOS = { 'Hábitos': '#/habitos', Journal: '#/journal', Metas: '#/metas', Viajes: '#/viajes' };
 
 export function renderPronto(el, titulo, ico) {
   el.innerHTML = `<div class="screen">

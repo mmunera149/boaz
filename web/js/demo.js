@@ -37,7 +37,7 @@ export function seedDemo() {
     { id: id('s2'), user_id: 'demo', tarea_id: id('t3'), titulo: 'Armar diapositivas', hecha: false, orden: 2 },
     { id: id('s3'), user_id: 'demo', tarea_id: id('t3'), titulo: 'Ensayar', hecha: false, orden: 3 },
   ];
-  return { areas, tareas, subtareas, ...seedFinanzas(h, id), ...seedGym(h, id), ...seedHabitos(h, id, P), ...seedJournal(h, id), ...seedMetas(h, id) };
+  return { areas, tareas, subtareas, ...seedFinanzas(h, id), ...seedGym(h, id), ...seedHabitos(h, id, P), ...seedJournal(h, id), ...seedMetas(h, id), ...seedViajes(h, id) };
 }
 
 // Finanzas de ejemplo: cuentas, presupuesto, movimientos en varias monedas, una compra a cuotas e inversiones.
@@ -109,7 +109,7 @@ function seedFinanzas(h, id) {
   aportes.push({ id: id('a30'), ...U, inversion_id: id('i3'), fecha: addDays(h, -60), monto: 600, tasa: 4180 });
   inversion_valores.push({ id: id('v30'), ...U, inversion_id: id('i3'), fecha: addDays(h, -60), valor: 600 });
   const metas_ahorro = [
-    { id: id('g1'), ...U, nombre: 'Madrid 2027', moneda: 'EUR', objetivo: 2000, ahorrado: 600, fecha_meta: '2027-06-15' },
+    { id: id('g1'), ...U, nombre: `Madrid ${+h.slice(0, 4) + 1}`, moneda: 'EUR', objetivo: 2000, ahorrado: 600, fecha_meta: `${+h.slice(0, 4) + 1}-06-12`, viaje_id: id('vj1') },
     { id: id('g2'), ...U, nombre: 'Fondo de emergencia', moneda: 'COP', objetivo: 12000000, ahorrado: 8450000, fecha_meta: null },
   ];
   // Créditos: hipotecario (pagado este mes), vehículo (paga en 3 días), uno con el papá y uno que te deben.
@@ -246,4 +246,35 @@ function seedGym(h, id) {
   }
   for (let k = 9; k >= 0; k--) peso_corporal.push({ id: id('gp' + k), ...U, fecha: addDays(h, -7 * k), kg: Math.round((76 - (9 - k) * 0.2 + (k % 2 ? 0.1 : 0)) * 10) / 10 });
   return { ejercicios, rutinas, rutina_ejercicios, entrenos, series, peso_corporal };
+}
+
+function seedViajes(h, id) {
+  const a = +h.slice(0, 4), b = a + 1, U = { user_id: 'demo' };
+  const v = (n, destino, pais, inicio, fin, estado, anio_meta, presupuesto = null, moneda = 'COP') => ({ id: id('vj' + n), ...U, destino, pais, inicio, fin, estado, anio_meta, presupuesto, moneda });
+  const viajes = [
+    v(1, 'Madrid', 'España', `${b}-06-12`, `${b}-06-22`, 'plan', b, 2000, 'EUR'),
+    v(2, 'Cartagena', 'Colombia', null, null, 'idea', b),
+    v(3, 'Lisboa', 'Portugal', null, null, 'idea', b),
+    v(4, 'Santa Marta', 'Colombia', `${a}-04-10`, `${a}-04-15`, 'hecho', a),
+    v(5, 'Guatapé', 'Colombia', `${a}-08-15`, `${a}-08-17`, 'hecho', a),
+    v(6, 'Bogotá', 'Colombia', `${a}-10-06`, `${a}-10-08`, 'hecho', a),
+  ];
+  let o = 0;
+  const it = (tipo, titulo, extra = {}) => ({ id: id('vi' + (++o)), ...U, viaje_id: id('vj1'), tipo, titulo, detalle: null, fecha: null, monto: null, estado: null, hecho: false, orden: o, ...extra });
+  const viaje_items = [
+    it('presupuesto', 'Vuelos', { monto: 620, estado: 'pagado' }),
+    it('presupuesto', 'Hotel · 10 noches', { monto: 480, estado: 'reservado' }),
+    it('presupuesto', 'Comida', { monto: 400 }),
+    it('presupuesto', 'Museos y planes', { monto: 300 }),
+    it('presupuesto', 'Transporte y Toledo', { monto: 200 }),
+    it('dia', 'Llegada · Barrio de las Letras', { fecha: `${b}-06-12`, detalle: 'Check-in, caminar al atardecer' }),
+    it('dia', 'Museo del Prado y El Retiro', { fecha: `${b}-06-13`, detalle: 'Entradas compradas · 10:00' }),
+    it('dia', 'Día en Toledo', { fecha: `${b}-06-14`, detalle: 'Tren 9:20 desde Atocha' }),
+    it('pendiente', 'Pasaporte vigente', { detalle: 'Documentos', hecho: true }),
+    it('pendiente', 'Comprar vuelos', { hecho: true }),
+    it('pendiente', 'Reservar hotel', { hecho: true }),
+    it('pendiente', 'Seguro de viaje', { fecha: `${b}-05-01`, detalle: 'Documentos' }),
+    it('pendiente', 'Tren a Toledo', { detalle: 'Reservas' }),
+  ];
+  return { viajes, viaje_items };
 }
