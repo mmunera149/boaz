@@ -109,11 +109,10 @@ export function proximo(vs, h = hoy()) {
 // Totales de lo que ya viajaste
 export function totales(vs, h = hoy()) {
   const hechos = vs.filter(v => estadoDe(v, h) === 'hecho');
-  const norm = s => (s || '').trim().toLowerCase();
   const anio = +h.slice(0, 4);
   return {
     paises: new Set(hechos.map(v => norm(v.pais)).filter(Boolean)).size,
-    ciudades: new Set(hechos.map(v => norm(v.destino)).filter(Boolean)).size,
+    ciudades: new Set(hechos.filter(v => !soloPais(v)).map(v => norm(v.destino)).filter(Boolean)).size,
     noches: hechos.filter(v => v.inicio && +v.inicio.slice(0, 4) === anio).reduce((s, v) => s + (noches(v) || 0), 0),
     anio,
   };
@@ -135,3 +134,53 @@ export function icoRubro(t) {
   if (/seguro/.test(s)) return 'escudo';
   return 'otros';
 }
+
+// ===================== Mapa: países donde has estado =====================
+export const CONTINENTES = { SA: 'Sudamérica', NA: 'Norte y Centroamérica', EU: 'Europa', AS: 'Asia', AF: 'África', OC: 'Oceanía' };
+export const TOTAL_MUNDO = 195;
+const norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+const ALIAS = {
+  eeuu: 'US', eua: 'US', usa: 'US', estadosunidosdeamerica: 'US', gringolandia: 'US', inglaterra: 'GB', escocia: 'GB', gales: 'GB', uk: 'GB', granbretana: 'GB', irlandadelnorte: 'GB',
+  holanda: 'NL', corea: 'KR', coreadelsur: 'KR', coreadelnorte: 'KP', rusia: 'RU', vaticano: 'VA', ciudaddelvaticano: 'VA', republicacheca: 'CZ', chequia: 'CZ',
+  emiratos: 'AE', emiratosarabes: 'AE', dubai: 'AE', abudabi: 'AE', taiwan: 'TW', birmania: 'MM', costademarfil: 'CI', suiza: 'CH', turquia: 'TR', turkiye: 'TR',
+  puertorico: 'PR', curazao: 'CW', bolivia: 'BO', venezuela: 'VE', iran: 'IR', siria: 'SY', laos: 'LA', vietnam: 'VN', tanzania: 'TZ', moldavia: 'MD', macedonia: 'MK',
+};
+// Índice nombre → código, hecho una sola vez a partir de los datos del mapa
+let indice = null;
+function indexar(PAISES) {
+  if (indice) return indice;
+  indice = { ...ALIAS };
+  for (const p of PAISES) for (const n of p[7].split('|')) if (!indice[n]) indice[n] = p[0];
+  for (const p of PAISES) indice[p[0].toLowerCase()] = indice[p[0].toLowerCase()] || p[0];
+  return indice;
+}
+export function codigoDe(texto, PAISES) {
+  const n = norm(texto);
+  if (!n) return null;
+  const ix = indexar(PAISES);
+  if (ix[n]) return ix[n];
+  // "España (Madrid)", "Italia y Francia"… toma el primero que reconozca
+  for (const parte of String(texto).split(/[,/()·\-y]+/)) { const c = ix[norm(parte)]; if (c) return c; }
+  return null;
+}
+export const bandera = c => c && c.length === 2 ? String.fromCodePoint(...[...c.toUpperCase()].map(l => 0x1F1A5 + l.charCodeAt(0))) : '';
+// Un país marcado en el mapa sin viaje (lo guardamos como viaje hecho sin fechas cuyo destino es el país)
+export const soloPais = v => v.estado === 'hecho' && !v.inicio && norm(v.destino) === norm(v.pais);
+// Qué países has visitado (verde) y cuáles tienes en plan o idea (oro)
+export function mapa(vs, PAISES, h = hoy()) {
+  const visitados = new Map(), planes = new Map();
+  for (const v of vs) {
+    const c = codigoDe(v.pais, PAISES) || codigoDe(v.destino, PAISES);
+    if (!c) continue;
+    const dest = V_ESTADO(v, h) === 'hecho' ? visitados : planes;
+    if (!dest.has(c)) dest.set(c, []);
+    dest.get(c).push(v);
+  }
+  for (const c of visitados.keys()) planes.delete(c);
+  const info = Object.fromEntries(PAISES.map(p => [p[0], p]));
+  const cont = {};
+  for (const k of Object.keys(CONTINENTES)) cont[k] = { total: PAISES.filter(p => p[2] === k).length, n: 0 };
+  for (const c of visitados.keys()) { const k = info[c]?.[2]; if (cont[k]) cont[k].n++; }
+  return { visitados, planes, info, cont, pct: visitados.size / TOTAL_MUNDO, continentes: Object.values(cont).filter(x => x.n).length };
+}
+const V_ESTADO = (v, h) => estadoDe(v, h);

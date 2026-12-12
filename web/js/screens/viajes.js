@@ -16,17 +16,19 @@ const botonSuave = (attr, t, ic = 'trash') => `<button ${attr} style="margin-top
 const pestanas = {}; // pestaña abierta por viaje
 
 export async function renderViajes(el, resto, refrescar) {
+  if (resto[0] === 'mapa') return pantallaMapa(el);
   if (resto[0]) return detalle(el, resto[0], refrescar);
   return lista(el, refrescar);
 }
 
+const cargarMapa = () => import('../mapa-datos.js');
 async function cargarAhorros() { try { return await F.metasAhorro(); } catch { return []; } }
 
 // ===================== Lista =====================
 async function lista(el) {
   const h = hoy();
-  let vs, items, ahorros;
-  try { [vs, items, ahorros] = await Promise.all([V.todos(), V.todosItems(), cargarAhorros()]); }
+  let vs, items, ahorros, MD;
+  try { [vs, items, ahorros, MD] = await Promise.all([V.todos(), V.todosItems(), cargarAhorros(), cargarMapa().catch(() => null)]); }
   catch (e) { console.error(e); el.innerHTML = `<div class="screen">${h1('Viajes')}${nota(errorV(e) + '. Escríbeme y lo revisamos.')}</div>`; return; }
   const re = () => lista(el);
   const itemsDe = v => items.filter(i => i.viaje_id === v.id);
@@ -61,7 +63,7 @@ async function lista(el) {
 
   // Por hacer, agrupados por año (meta de viaje), y las ideas sin año
   const vivos = vs.filter(v => V.estadoDe(v, h) !== 'hecho');
-  const hechos = vs.filter(v => V.estadoDe(v, h) === 'hecho');
+  const hechos = vs.filter(v => V.estadoDe(v, h) === 'hecho' && !V.soloPais(v));
   const filaViaje = (v, i) => {
     const plan = v.estado === 'plan', pct = V.avance(v, itemsDe(v), ahorros, h);
     return `<a href="#/viajes/${v.id}" style="display: flex; align-items: center; gap: 12px; padding: 14px 0; color: #F2F2EE; ${i ? LINEA : ''}"><span style="width: 40px; height: 40px; flex: none; border-radius: 13px; ${plan ? 'background: rgba(201,162,74,0.16); color: #D3B36A' : 'background: rgba(255,255,255,0.07)'}; display: grid; place-items: center">${icon('viaje', 18)}</span>
@@ -85,12 +87,19 @@ async function lista(el) {
   }).join('');
   const t = V.totales(vs, h);
   const stat = (l, v, s) => `<div style="padding: 12px 14px; border-radius: 18px; background: rgba(255,255,255,0.05)"><div style="font-size: 11px; color: rgba(255,255,255,0.65)">${l}</div><div style="margin-top: 4px; font-size: 20px; color: #F2F2EE">${v}</div><div style="font-size: 10px; color: rgba(255,255,255,0.5)">${s}</div></div>`;
-  const stats = hechos.length ? `<div style="margin-top: 12px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px">${stat('Países', t.paises, 'en total')}${stat('Ciudades', t.ciudades, 'en total')}${stat('Noches fuera', t.noches, `en ${t.anio}`)}</div>` : '';
+  let mapaCard = '';
+  if (MD) {
+    const mp = V.mapa(vs, MD.PAISES, h);
+    mapaCard = `<a href="#/viajes/mapa" class="vj-mapa" style="margin-top: 12px; display: block; color: #F2F2EE; padding: 16px 16px 14px; ${CARD}">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 15px">Mi mapa</span><span style="font-size: 13px; color: rgba(255,255,255,0.6)">${mp.visitados.size} ${mp.visitados.size === 1 ? 'país' : 'países'} · <span style="color: #D3B36A">${pctTxt(mp.pct)} del mundo</span> ›</span></div>
+      <div style="margin-top: 10px">${svgMapa(MD, mp)}</div></a>`;
+  }
+  const stats = hechos.length ? `<div style="margin-top: 12px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px">${stat('Países', MD ? V.mapa(vs, MD.PAISES, h).visitados.size : t.paises, 'en total')}${stat('Ciudades', t.ciudades, 'en total')}${stat('Noches fuera', t.noches, `en ${t.anio}`)}</div>` : '';
 
   el.innerHTML = `<div class="screen vj">
     ${cabeza}
     <div class="vj-grid">
-      <div class="vj-izq">${hero}${stats}</div>
+      <div class="vj-izq">${hero}${mapaCard}${stats}</div>
       <div class="vj-der">${porHacer}${cumplidos}</div>
     </div>
     ${vs.length ? nota('Toca un viaje para ver su presupuesto, el itinerario y los pendientes. Los viajes en plan pasan solos a cumplidos cuando termina la fecha.') : ''}
@@ -216,9 +225,9 @@ async function detalle(el, id, refrescar) {
 }
 
 // ===================== Hojas =====================
-function abrirViaje({ v = null, alGuardar }) {
+function abrirViaje({ v = null, pre = {}, alGuardar }) {
   const esteAnio = +hoy().slice(0, 4);
-  const st = { destino: v?.destino || '', pais: v?.pais || '', estado: v?.estado || 'idea', inicio: v?.inicio || '', fin: v?.fin || '', anio_meta: v?.anio_meta || '', presupuesto: v?.presupuesto ?? '', moneda: v?.moneda || 'COP' };
+  const st = { destino: v?.destino || pre.destino || '', pais: v?.pais || pre.pais || '', estado: v?.estado || 'idea', inicio: v?.inicio || '', fin: v?.fin || '', anio_meta: v?.anio_meta || '', presupuesto: v?.presupuesto ?? '', moneda: v?.moneda || 'COP' };
   const html = () => `${encabezado(v ? 'EDITAR VIAJE' : 'NUEVO VIAJE', v ? 'Guardar' : 'Crear')}
     <input name="destino" value="${esc(st.destino)}" placeholder="¿A dónde? Ej. Madrid" ${v ? '' : 'autofocus'} autocomplete="off" style="margin-top: 18px; width: 100%; box-sizing: border-box; border: 0; background: transparent; font-weight: 300; font-size: 32px; letter-spacing: -0.04em; color: #F2F2EE; outline: none">
     <div class="seg mt16">${V.ESTADOS.map(([k, n]) => `<button type="button" data-estado="${k}" class="${st.estado === k ? 'on' : ''}">${n}</button>`).join('')}</div>
@@ -385,4 +394,154 @@ function abrirAhorroNuevo({ v, total, ahorros, alGuardar }) {
   };
   cerrarCon(sh, close, guardar);
   sh.querySelector('[data-ok2]').addEventListener('click', guardar);
+}
+
+// ===================== Mi mapa =====================
+const pctTxt = p => { const x = p * 100; return (x > 0 && x < 1 ? x.toFixed(1).replace('.', ',') : Math.round(x)) + '%'; };
+const COLOR_VISITADO = '#A9B677', COLOR_PLAN = 'rgba(201,162,74,0.75)', COLOR_TIERRA = '#2A2A25';
+function svgMapa(MD, mp, { interactivo = false } = {}) {
+  const color = c => mp.visitados.has(c) ? COLOR_VISITADO : mp.planes.has(c) ? COLOR_PLAN : COLOR_TIERRA;
+  const formas = MD.PAISES.map(p => p[3] ? `<path d="${p[3]}" fill="${color(p[0])}" ${interactivo ? `data-pais="${p[0]}"` : ''} stroke="#0B0B09" stroke-width="0.5" vector-effect="non-scaling-stroke"/>` : '').join('');
+  // Los países pequeños (islas) se ven como un punto; los grises solo en el mapa grande
+  const puntos = MD.PAISES.filter(p => p[6] && (interactivo || color(p[0]) !== COLOR_TIERRA)).map(p => `<circle cx="${p[4]}" cy="${p[5]}" r="${interactivo ? 3 : 4}" fill="${color(p[0]) === COLOR_TIERRA ? '#3A3A33' : color(p[0])}" ${interactivo ? `data-pais="${p[0]}"` : ''}/>`).join('');
+  return `<svg viewBox="0 0 ${MD.ANCHO} ${MD.ALTO}" width="100%" style="display: block; aspect-ratio: 2 / 1" aria-label="Mapa de los países donde has estado" role="img">${formas}${puntos}</svg>`;
+}
+
+async function pantallaMapa(el) {
+  const h = hoy();
+  let vs, MD;
+  try { [vs, MD] = await Promise.all([V.todos(), cargarMapa()]); }
+  catch (e) { console.error(e); el.innerHTML = `<div class="screen">${h1('Mi mapa')}${nota(errorV(e) + '. Escríbeme y lo revisamos.')}</div>`; return; }
+  const re = async () => { const y = window.scrollY; await pantallaMapa(el); window.scrollTo(0, y); };
+  const mp = V.mapa(vs, MD.PAISES, h);
+  const nombre = c => mp.info[c]?.[1] || c;
+  const filaPais = (c, i, sub) => `<button data-pais-fila="${c}" style="width: 100%; text-align: left; display: flex; align-items: center; gap: 12px; padding: 12px 0; ${i ? LINEA : ''}"><span style="font-size: 24px; line-height: 1; width: 30px; text-align: center">${V.bandera(c)}</span><span style="flex: 1; min-width: 0; font-size: 15px">${esc(nombre(c))}</span><span style="font-size: 12px; color: rgba(255,255,255,0.55); text-align: right">${esc(sub)}</span></button>`;
+  const subVis = c => { const xs = mp.visitados.get(c).filter(v => !V.soloPais(v)); return xs.length ? xs.map(v => v.destino).filter(d => V.codigoDe(d, MD.PAISES) !== c).slice(0, 2).join(', ') || `${xs.length} ${xs.length === 1 ? 'viaje' : 'viajes'}` : 'marcado'; };
+  const visitados = [...mp.visitados.keys()].sort((a, b) => nombre(a).localeCompare(nombre(b), 'es'));
+  const planes = [...mp.planes.keys()].sort((a, b) => nombre(a).localeCompare(nombre(b), 'es'));
+  const n = mp.visitados.size;
+
+  el.innerHTML = `<div class="screen vj vj-m">
+    <div style="display: flex; align-items: center; gap: 12px">${volver('#/viajes')}${h1('Mi mapa')}<button data-buscar aria-label="Marcar un país" style="width: 44px; height: 44px; flex: none; border-radius: 50%; background: ${ACC}; color: #0A0A08; display: grid; place-items: center">${icon('plus', 18, 2)}</button></div>
+    <div class="vj-m-grid">
+      <div class="vj-m-izq">
+        <section style="margin-top: 18px; padding: 22px; ${CARD}; position: relative; isolation: isolate; overflow: hidden">
+          ${fondo('rgba(201,162,74,0.35)', 'rgba(110,123,79,0.45)')}
+          <div style="${MONO}">DONDE HAS ESTADO</div>
+          <div style="margin-top: 14px; display: flex; align-items: baseline; gap: 10px"><span style="font-weight: 300; font-size: 64px; letter-spacing: -0.05em; line-height: 0.9">${n}</span><span style="font-size: 17px; color: rgba(255,255,255,0.75)">${n === 1 ? 'país' : 'países'}</span></div>
+          <div style="margin-top: 16px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px">
+            <div><div style="font-size: 22px; letter-spacing: -0.02em; color: #D3B36A">${pctTxt(mp.pct)}</div><div style="font-size: 11px; color: rgba(255,255,255,0.6)">del mundo</div></div>
+            <div><div style="font-size: 22px; letter-spacing: -0.02em">${mp.continentes}<span style="font-size: 14px; color: rgba(255,255,255,0.5)"> / 6</span></div><div style="font-size: 11px; color: rgba(255,255,255,0.6)">continentes</div></div>
+            <div><div style="font-size: 22px; letter-spacing: -0.02em">${planes.length}</div><div style="font-size: 11px; color: rgba(255,255,255,0.6)">en tus planes</div></div>
+          </div>
+        </section>
+        <section style="margin-top: 12px; padding: 12px; ${CARD}; border-radius: 26px">
+          <div data-mapa style="position: relative; border-radius: 18px; overflow: hidden; background: #0B0B09; touch-action: none; cursor: grab">${svgMapa(MD, mp, { interactivo: true })}
+            <div style="position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 6px">${[['+', 'Acercar', 'zin'], ['−', 'Alejar', 'zout']].map(([t, l, k]) => `<button data-${k} aria-label="${l}" style="width: 34px; height: 34px; border-radius: 50%; background: rgba(20,20,18,0.85); border: 1px solid rgba(255,255,255,0.14); font-size: 18px; display: grid; place-items: center">${t}</button>`).join('')}</div>
+          </div>
+          <div style="margin: 10px 6px 2px; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: rgba(255,255,255,0.6)"><span><span style="color: ${COLOR_VISITADO}">●</span> Visitados</span><span><span style="color: #C9A24A">●</span> En tus planes</span><span style="margin-left: auto">Toca un país para marcarlo</span></div>
+        </section>
+        ${h2('Por continente')}
+        <section style="margin-top: 12px; padding: 8px 18px; ${CARD}">${Object.entries(V.CONTINENTES).map(([k, nm], i) => { const c = mp.cont[k]; return `<div style="padding: 10px 0; ${i ? LINEA : ''}"><div style="display: flex; justify-content: space-between; font-size: 14px"><span>${nm}</span><span style="color: rgba(255,255,255,0.6)">${c.n} de ${c.total}</span></div><div style="margin-top: 7px">${barrita(c.n / c.total, c.n ? ACC : 'transparent', '100%', 5)}</div></div>`; }).join('')}</section>
+      </div>
+      <div class="vj-m-der">
+        ${h2('Países visitados', `<span style="font-size: 13px; color: rgba(255,255,255,0.6)">${n}</span>`)}
+        <section style="margin-top: 12px; padding: 2px 18px; ${CARD}">${visitados.length ? visitados.map((c, i) => filaPais(c, i, subVis(c))).join('') : `<div style="padding: 16px 0; font-size: 13px; line-height: 1.5; color: rgba(255,255,255,0.6)">Toca en el mapa los países donde ya has estado, o usa el +. Los viajes que marques como hechos también se pintan solos.</div>`}</section>
+        ${planes.length ? `${h2('En tus planes', `<span style="font-size: 13px; color: #D3B36A">${planes.length}</span>`)}<section style="margin-top: 12px; padding: 2px 18px; ${CARD}">${planes.map((c, i) => filaPais(c, i, mp.planes.get(c).map(v => v.destino).filter(d => V.codigoDe(d, MD.PAISES) !== c).slice(0, 2).join(', ') || (mp.planes.get(c).some(v => v.estado === 'plan') ? 'en plan' : 'idea'))).join('')}</section>` : ''}
+        ${nota('Se cuentan 195 países en el mundo. Los países se toman del campo "País" de cada viaje.')}
+      </div>
+    </div>
+  </div>`;
+
+  const abrir = c => abrirPais({ c, MD, mp, alCambiar: re });
+  el.querySelectorAll('[data-pais-fila]').forEach(b => b.addEventListener('click', () => abrir(b.dataset.paisFila)));
+  el.querySelector('[data-buscar]').addEventListener('click', () => abrirBuscar({ MD, mp, alElegir: abrir }));
+  activarMapa(el.querySelector('[data-mapa]'), MD, abrir);
+}
+
+// Arrastrar, pellizcar, rueda y botones para moverse por el mapa; un toque abre el país
+function activarMapa(caja, MD, alTocar) {
+  const svg = caja.querySelector('svg');
+  const W = MD.ANCHO, H = MD.ALTO;
+  const vb = { x: 0, y: 0, w: W, h: H };
+  const puntos = [...svg.querySelectorAll('circle')];
+  const poner = () => {
+    vb.w = Math.max(W / 12, Math.min(W, vb.w)); vb.h = vb.w * H / W;
+    vb.x = Math.max(0, Math.min(W - vb.w, vb.x)); vb.y = Math.max(0, Math.min(H - vb.h, vb.y));
+    svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+    const r = Math.max(0.6, 3 * vb.w / W + 0.4);
+    puntos.forEach(p => p.setAttribute('r', r.toFixed(2)));
+  };
+  const zoom = (f, px = 0.5, py = 0.5) => { const cx = vb.x + vb.w * px, cy = vb.y + vb.h * py; const nw = Math.max(W / 12, Math.min(W, vb.w * f)); vb.x = cx - nw * px; vb.y = cy - (nw * H / W) * py; vb.w = nw; poner(); };
+  caja.querySelector('[data-zin]').addEventListener('click', e => { e.stopPropagation(); zoom(0.6); });
+  caja.querySelector('[data-zout]').addEventListener('click', e => { e.stopPropagation(); zoom(1 / 0.6); });
+  caja.addEventListener('wheel', e => { e.preventDefault(); const r = svg.getBoundingClientRect(); zoom(e.deltaY < 0 ? 0.85 : 1 / 0.85, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); }, { passive: false });
+  const ptrs = new Map(); let movido = 0, inicioDist = 0, inicioW = 0;
+  svg.addEventListener('pointerdown', e => { svg.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (ptrs.size === 1) movido = 0; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; inicioDist = Math.hypot(a.x - b.x, a.y - b.y); inicioW = vb.w; } });
+  svg.addEventListener('pointermove', e => {
+    const prev = ptrs.get(e.pointerId); if (!prev) return;
+    const r = svg.getBoundingClientRect();
+    if (ptrs.size === 1) {
+      const dx = e.clientX - prev.x, dy = e.clientY - prev.y; movido += Math.abs(dx) + Math.abs(dy);
+      vb.x -= dx * vb.w / r.width; vb.y -= dy * vb.h / r.height; poner();
+    }
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ptrs.size === 2) {
+      movido = 99;
+      const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (inicioDist) { const mx = ((a.x + b.x) / 2 - r.left) / r.width, my = ((a.y + b.y) / 2 - r.top) / r.height; zoom((inicioW * inicioDist / d) / vb.w, mx, my); }
+    }
+  });
+  const soltar = e => {
+    const estaba = ptrs.has(e.pointerId); ptrs.delete(e.pointerId);
+    if (estaba && e.type === 'pointerup' && ptrs.size === 0 && movido < 8) {
+      const t = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-pais]');
+      if (t) alTocar(t.dataset.pais);
+    }
+  };
+  svg.addEventListener('pointerup', soltar); svg.addEventListener('pointercancel', soltar);
+  poner();
+}
+
+function abrirPais({ c, MD, mp, alCambiar }) {
+  const p = mp.info[c]; if (!p) return;
+  const vis = mp.visitados.get(c) || [], pl = mp.planes.get(c) || [];
+  const reales = vis.filter(v => !V.soloPais(v)), marcas = vis.filter(V.soloPais);
+  const viajes = [...reales, ...pl];
+  const { el, close } = openOverlay(`
+    <div style="margin-top: 16px; text-align: center"><div style="font-size: 56px; line-height: 1">${V.bandera(c)}</div>
+      <div style="margin-top: 10px; font-weight: 300; font-size: 32px; letter-spacing: -0.04em">${esc(p[1])}</div>
+      <div style="margin-top: 4px; font-size: 13px; color: ${vis.length ? COLOR_VISITADO : pl.length ? '#D3B36A' : 'rgba(255,255,255,0.55)'}">${vis.length ? 'Ya estuviste aquí' : pl.length ? 'Está en tus planes' : esc(V.CONTINENTES[p[2]] || '')}</div></div>
+    ${viajes.length ? `<section style="margin-top: 18px; padding: 2px 16px; ${CARD}; border-radius: 22px">${viajes.map((v, i) => `<a href="#/viajes/${v.id}" data-ir style="display: flex; align-items: center; gap: 12px; padding: 12px 0; color: #F2F2EE; ${i ? LINEA : ''}"><span style="flex: 1; min-width: 0; font-size: 15px">${esc(v.destino)}</span><span style="font-size: 12px; color: rgba(255,255,255,0.55)">${esc(V.estadoDe(v) === 'hecho' ? [V.mesDe(v), v.inicio?.slice(0, 4)].filter(Boolean).join(' ') || 'hecho' : v.estado === 'plan' ? 'en plan' : 'idea')}</span><span style="opacity: .5">${icon('next', 14)}</span></a>`).join('')}</section>` : ''}
+    <div style="margin-top: 18px; display: flex; flex-direction: column; gap: 10px">
+      ${!vis.length ? boton('data-estuve', 'Ya estuve aquí') : ''}
+      ${!reales.length && marcas.length ? `<div style="font-size: 12px; line-height: 1.5; color: rgba(255,255,255,0.5); text-align: center">Lo marcaste en el mapa, sin un viaje.</div>` : ''}
+      <button data-planear style="width: 100%; height: 48px; border-radius: 24px; background: rgba(201,162,74,0.16); color: #D3B36A; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 6px">${icon('viaje', 15)}${reales.length ? 'Planear otro viaje aquí' : 'Planear un viaje aquí'}</button>
+      ${marcas.length ? botonSuave('data-quitar', 'Quitar del mapa', 'close') : ''}
+    </div>`);
+  const sh = el.querySelector('.sheet');
+  sh.querySelectorAll('[data-ir]').forEach(a => a.addEventListener('click', () => close()));
+  sh.querySelector('[data-estuve]')?.addEventListener('click', async () => {
+    try { await V.guardar({ destino: p[1], pais: p[1], estado: 'hecho', moneda: 'COP' }); close(); toast(`${p[1]} marcado en tu mapa`); alCambiar(); } catch (e) { console.error(e); toast(errorV(e)); }
+  });
+  sh.querySelector('[data-quitar]')?.addEventListener('click', async () => {
+    try { for (const v of marcas) await V.borrar(v.id); close(); toast(`${p[1]} quitado del mapa`); alCambiar(); } catch (e) { console.error(e); toast(errorV(e)); }
+  });
+  sh.querySelector('[data-planear]').addEventListener('click', () => { close(); abrirViaje({ pre: { pais: p[1] }, alGuardar: (v, nuevo) => { if (nuevo) location.hash = `#/viajes/${v.id}`; else alCambiar(); } }); });
+}
+
+function abrirBuscar({ MD, mp, alElegir }) {
+  const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const fila = p => `<button data-c="${p[0]}" style="width: 100%; text-align: left; display: flex; align-items: center; gap: 12px; padding: 11px 4px; border-top: 1px solid rgba(255,255,255,0.07)"><span style="font-size: 22px; width: 28px; text-align: center">${V.bandera(p[0])}</span><span style="flex: 1; font-size: 15px">${esc(p[1])}</span>${mp.visitados.has(p[0]) ? `<span style="color: ${COLOR_VISITADO}">${icon('check', 16, 2)}</span>` : mp.planes.has(p[0]) ? `<span style="font-size: 11px; color: #D3B36A">EN PLANES</span>` : ''}</button>`;
+  const { el, close } = openOverlay(`<div style="margin-top: 12px; ${MONO}; text-align: center">MARCAR UN PAÍS</div>
+    <div class="group mt16"><div class="field">${icon('search')}<input name="q" placeholder="Busca un país" autocomplete="off" autofocus style="text-align: left"></div></div>
+    <div data-res style="margin-top: 8px; max-height: 52vh; overflow-y: auto"></div>`);
+  const sh = el.querySelector('.sheet'), res = sh.querySelector('[data-res]'), q = sh.querySelector('[name=q]');
+  const pintar = () => {
+    const t = norm(q.value.trim());
+    const xs = MD.PAISES.filter(p => !t || norm(p[1]).includes(t) || p[7].includes(t.replace(/[^a-z]/g, '')));
+    res.innerHTML = xs.slice(0, 60).map(fila).join('') || `<div style="padding: 16px; font-size: 13px; color: rgba(255,255,255,0.6); text-align: center">No encontré ese país</div>`;
+    res.querySelectorAll('[data-c]').forEach(b => b.addEventListener('click', () => { close(); alElegir(b.dataset.c); }));
+  };
+  q.addEventListener('input', pintar); pintar();
 }

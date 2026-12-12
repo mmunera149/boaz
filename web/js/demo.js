@@ -258,6 +258,9 @@ function seedViajes(h, id) {
     v(4, 'Santa Marta', 'Colombia', `${a}-04-10`, `${a}-04-15`, 'hecho', a),
     v(5, 'Guatapé', 'Colombia', `${a}-08-15`, `${a}-08-17`, 'hecho', a),
     v(6, 'Bogotá', 'Colombia', `${a}-10-06`, `${a}-10-08`, 'hecho', a),
+    v(7, 'Estados Unidos', 'Estados Unidos', null, null, 'hecho', null),
+    v(8, 'Panamá', 'Panamá', null, null, 'hecho', null),
+    v(9, 'México', 'México', null, null, 'hecho', null),
   ];
   let o = 0;
   const it = (tipo, titulo, extra = {}) => ({ id: id('vi' + (++o)), ...U, viaje_id: id('vj1'), tipo, titulo, detalle: null, fecha: null, monto: null, estado: null, hecho: false, orden: o, ...extra });

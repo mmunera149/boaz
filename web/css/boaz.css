@@ -307,3 +307,9 @@ a.ind:hover, .panel a:hover { filter: brightness(1.08); }
   .vj-der > div:first-child > div:first-child { margin-top: 0 !important; }
   .vj-det { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 }
+.vj-m-grid { display: grid; }
+.vj-m-grid > * { min-width: 0; }
+@media (min-width: 900px) {
+  .vj-m-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .vj-m-der > div:first-child { margin-top: 18px !important; }
+}
