@@ -1,6 +1,6 @@
 // Guarda los archivos de la app para que abra rápido y sin conexión.
 // Los datos (Supabase) siempre van por la red.
-const VERSION = 'boaz-v10';
+const VERSION = 'boaz-v11';
 const ARCHIVOS = ['./', 'index.html', 'css/boaz.css', 'manifest.webmanifest', 'icons/icon-192.png',
   'js/app.js', 'js/config.js', 'js/db.js', 'js/util.js', 'js/demo.js', 'js/frases.js', 'js/tareas.js',
   'js/screens/inicio.js', 'js/screens/agenda.js', 'js/screens/tarea.js', 'js/screens/rapido.js', 'js/screens/login.js', 'js/screens/otros.js',
@@ -16,7 +16,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  e.respondWith(fetch(e.request).then(r => {
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => {
     const copia = r.clone(); caches.open(VERSION).then(c => c.put(e.request, copia)); return r;
   }).catch(() => caches.match(e.request)));
 });
