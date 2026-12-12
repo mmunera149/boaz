@@ -394,3 +394,30 @@ alter table bienes enable row level security;
 drop policy if exists solo_dueno on bienes;
 create policy solo_dueno on bienes for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 grant select, insert, update, delete on bienes to authenticated;
+
+-- ============ PLAN DEL MES: salario, gastos fijos y suscripciones ============
+create table if not exists recurrentes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  nombre text not null,
+  tipo text not null default 'gasto' check (tipo in ('gasto','ingreso')),
+  clase text not null default 'fijo',          -- salario, ingreso, fijo, suscripcion
+  monto numeric not null,
+  moneda text not null default 'COP',
+  frecuencia text not null default 'mensual',  -- semanal, quincenal, mensual, anual
+  dia int,                                     -- semanal: 0 domingo … 6 sábado; mensual/anual: día del mes
+  dia2 int,                                    -- quincenal: segundo día
+  mes int,                                     -- anual: 1…12
+  categoria_id uuid references categorias on delete set null,
+  cuenta_id uuid references cuentas on delete set null,
+  activo boolean not null default true,
+  notas text,
+  creado_en timestamptz not null default now()
+);
+alter table recurrentes enable row level security;
+drop policy if exists solo_dueno on recurrentes;
+create policy solo_dueno on recurrentes for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update, delete on recurrentes to authenticated;
+-- Si una categoría es "necesaria" o de "ocio"
+alter table categorias add column if not exists grupo text;
+notify pgrst, 'reload schema';

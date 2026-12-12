@@ -1,5 +1,5 @@
 // Datos de ejemplo para el modo de prueba. Se crean relativos a la fecha de hoy.
-import { hoy, addDays } from './util.js';
+import { hoy, addDays, iso } from './util.js';
 
 export const AREAS_INICIALES = [
   { nombre: 'Trabajo', color: '#8FB08A', orden: 1 },
@@ -53,17 +53,14 @@ function seedFinanzas(h, id) {
   ];
   const cat = (n, nombre, icono, tope, tipo = 'gasto') => ({ id: id('k' + n), ...U, nombre, icono, tipo, presupuesto_mensual: tope, orden: n });
   const categorias = [
-    cat(1, 'Comida', 'comida', 1000000), cat(2, 'Transporte', 'transporte', 400000), cat(3, 'Hogar', 'hogar', 1600000), cat(4, 'Ocio', 'ocio', 300000),
-    cat(5, 'Salud', 'salud', 250000), cat(6, 'Viajes', 'viajes', 500000), cat(7, 'Estudios', 'estudios', 300000), cat(8, 'Otros', 'otros', null),
-    cat(9, 'Salario', 'ingreso', null, 'ingreso'), cat(10, 'Otros ingresos', 'ingreso', null, 'ingreso'),
+    cat(1, 'Comida', 'comida', 1000000), cat(2, 'Transporte', 'transporte', null), cat(3, 'Hogar', 'hogar', null), cat(4, 'Ocio', 'ocio', null),
+    cat(5, 'Salud', 'salud', null), cat(6, 'Viajes', 'viajes', null), cat(7, 'Estudios', 'estudios', null), cat(8, 'Otros', 'otros', null),
+    cat(9, 'Salario', 'ingreso', null, 'ingreso'), cat(10, 'Otros ingresos', 'ingreso', null, 'ingreso'), cat(11, 'Suscripciones', 'repeat', null),
   ];
   let k = 0;
   const mov = (tipo, monto, moneda, tasa, cat, cta, fecha, descripcion, cuotas = 1, extra = {}) => ({ id: id('m' + (++k)), ...U, tipo, monto, moneda, tasa, monto_cop: monto * tasa, categoria_id: cat && id(cat), cuenta_id: id(cta), cuenta_destino_id: null, fecha, descripcion, cuotas, creado_en: new Date().toISOString(), ...extra });
   const movimientos = [
-    mov('ingreso', 6200000, 'COP', 1, 'k9', 'c1', ini, 'Salario'),
-    mov('gasto', 1450000, 'COP', 1, 'k3', 'c1', ini, 'Arriendo'),
     mov('gasto', 25000, 'COP', 1, 'k1', 'c2', h, 'Almuerzo'),
-    mov('gasto', 11.99, 'USD', 3905, 'k4', 'c3', d(-1) < ini ? ini : d(-1), 'Suscripción música'),
     mov('gasto', 18, 'EUR', 4400, 'k6', 'c3', dm(9), 'Guía de Madrid'),
     mov('gasto', 640000, 'COP', 1, 'k1', 'c3', dm(4), 'Mercado del mes'),
     mov('gasto', 180000, 'COP', 1, 'k2', 'c2', dm(6), 'Gasolina'),
@@ -71,6 +68,27 @@ function seedFinanzas(h, id) {
     mov('gasto', 90000, 'COP', 1, 'k5', 'c1', dm(2), 'Farmacia'),
     mov('gasto', 4200000, 'COP', 1, 'k8', 'c3', addDays(ini, -95), 'Portátil', 12),
     mov('transferencia', 500000, 'COP', 1, null, 'c1', dm(3), 'Pago tarjeta', 1, { cuenta_destino_id: id('c3') }),
+  ];
+  // Plan del mes: salario cada domingo, gastos fijos y suscripciones, y 3 meses de historia.
+  const Y = Number(h.slice(0, 4)), M = Number(h.slice(5, 7)) - 1;
+  const fm = (k, dd) => iso(new Date(Y, M - k, Math.min(dd, new Date(Y, M - k + 1, 0).getDate())));
+  const fijos = [['Casa', 500000, 1, 'k3', 'c1'], ['Gimnasio', 120000, 5, 'k5', 'c1'], ['Internet y celular', 95000, 10, 'k3', 'c1'], ['iCloud', 14900, 12, 'k11', 'c3'], ['Spotify', 26900, 18, 'k11', 'c3']];
+  for (let k = 3; k >= 0; k--) {
+    const ult = new Date(Y, M - k + 1, 0).getDate();
+    for (let dd = 1; dd <= ult; dd++) { const f = fm(k, dd); if (f <= h && new Date(Y, M - k, dd).getDay() === 0) movimientos.push(mov('ingreso', 2100000, 'COP', 1, 'k9', 'c1', f, 'Salario')); }
+    for (const [n, v, dd, c, cta] of fijos) { const f = fm(k, dd); if (f < h) movimientos.push(mov('gasto', v, 'COP', 1, c, cta, f, n)); }
+    if (k === 0) continue;
+    const g = (v, c, _cta, dd, n, cta = _cta === 'c3' ? 'c1' : _cta) => movimientos.push(mov('gasto', v + k * 7000, 'COP', 1, c, cta, fm(k, dd), n));
+    g(610000, 'k1', 'c3', 4, 'Mercado'); g(35000, 'k1', 'c2', 8, 'Almuerzo'); g(42000, 'k1', 'c2', 15, 'Almuerzo'); g(38000, 'k1', 'c2', 22, 'Almuerzo'); g(120000, 'k1', 'c3', 26, 'Mercado de la semana');
+    g(190000, 'k2', 'c2', 6, 'Gasolina'); g(185000, 'k2', 'c2', 20, 'Gasolina'); g(24000, 'k2', 'c2', 13, 'Parqueadero');
+    g(65000, 'k4', 'c3', 9, 'Cine'); g(185000, 'k4', 'c3', 16, 'Restaurante'); g(140000, 'k4', 'c2', 24, 'Salida con amigos');
+    g(70000, 'k5', 'c1', 14, 'Farmacia'); g(60000, 'k8', 'c2', 19, 'Regalo');
+  }
+  const creadoPlan = iso(new Date(Y, M - 4, 1)) + 'T12:00:00Z';
+  const rec = (n, nombre, tipo, clase, monto, frecuencia, dia, cat, cta) => ({ id: id('r' + n), ...U, nombre, tipo, clase, monto, moneda: 'COP', frecuencia, dia, dia2: null, mes: null, categoria_id: id(cat), cuenta_id: id(cta), activo: true, notas: null, creado_en: creadoPlan });
+  const recurrentes = [
+    rec(1, 'Salario', 'ingreso', 'salario', 2100000, 'semanal', 0, 'k9', 'c1'),
+    ...fijos.map(([n, v, dd, c, cta], i) => rec(i + 2, n, 'gasto', c === 'k11' ? 'suscripcion' : 'fijo', v, 'mensual', dd, c, cta)),
   ];
   const inversiones = [
     { id: id('i1'), ...U, nombre: 'Fondo índice S&P 500', tipo: 'fondo', moneda: 'USD', valor_actual: 1250, aporte_mensual: 100, dia_aporte: 15, actualizado_en: h },
@@ -115,5 +133,5 @@ function seedFinanzas(h, id) {
     { id: id('b1'), ...U, nombre: 'Apartamento', tipo: 'inmueble', moneda: 'COP', valor_actual: 210000000, valor_compra: 190000000, fecha_compra: '2022-03-10', credito_id: id('cr1'), actualizado_en: addDays(h, -30), notas: null, creado_en: creado },
     { id: id('b2'), ...U, nombre: 'Mazda 3', tipo: 'vehiculo', moneda: 'COP', valor_actual: 68000000, valor_compra: 82000000, fecha_compra: '2024-06-01', credito_id: id('cr2'), actualizado_en: addDays(h, -30), notas: null, creado_en: creado },
   ];
-  return { cuentas, categorias, movimientos, inversiones, aportes, inversion_valores, metas_ahorro, tasas: [], creditos, pagos_credito, bienes };
+  return { cuentas, categorias, movimientos, inversiones, aportes, inversion_valores, metas_ahorro, tasas: [], creditos, pagos_credito, bienes, recurrentes };
 }

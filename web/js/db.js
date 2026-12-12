@@ -17,7 +17,7 @@ if (!DEMO) {
 }
 
 // ---------- modo de prueba ----------
-const KEY = 'boaz-demo-v2';
+const KEY = 'boaz-demo-v3';
 function load() {
   let s = null;
   try { s = JSON.parse(localStorage.getItem(KEY)); } catch {}

@@ -6,6 +6,8 @@ import * as C from '../creditos.js';
 import * as B from '../bienes.js';
 import { renderBienes } from './fin-bienes.js';
 import * as P from './fin-panel.js';
+import * as PL from '../plan.js';
+import { renderPlan, panelResumen } from './fin-plan.js';
 import { renderCreditos, renderCredito, abrirPagoCredito, filaCredito } from './fin-creditos.js';
 import { abrirMovimiento, abrirCuenta, abrirInversion, abrirAporte, abrirValor, abrirMeta, abrirPresupuestos, abrirTasas, abrirPagoTarjeta } from './fin-hojas.js';
 
@@ -18,6 +20,7 @@ const mesDeTexto = s => { const [y, m] = s.split('-').map(Number); return { y, m
 const textoMes = ({ y, m }) => `${y}-${String(m + 1).padStart(2, '0')}`;
 
 export async function renderFinanzas(el, resto, refrescar) {
+  if (resto[0] === 'plan') return renderPlan(el, resto[1], refrescar);
   if (resto[0] === 'bienes') return renderBienes(el, refrescar);
   if (resto[0] === 'creditos') return renderCreditos(el, refrescar);
   if (resto[0] === 'credito' && resto[1]) return renderCredito(el, resto[1], refrescar);
@@ -63,7 +66,8 @@ function enlazarMovs(el, movs, refrescar) {
 
 // ===================== Resumen =====================
 async function resumen(el, mes, refrescar) {
-  const [cats, ctas, t, invs, todos, creds, pagosCred, bienes] = await Promise.all([F.categorias(), F.cuentas(), F.tasas(), F.inversiones(), F.todosMovimientos(), C.creditos(), C.todosPagos(), B.bienes()]);
+  const [cats, ctas, t, invs, todos, creds, pagosCred, bienes, recs, aportes] = await Promise.all([F.categorias(), F.cuentas(), F.tasas(), F.inversiones(), F.todosMovimientos(), C.creditos(), C.todosPagos(), B.bienes(), PL.recurrentes(), F.todosAportes()]);
+  const plan = PL.calcular({ mes, recs, movs: todos, creds, pagosCred, invs, aportes, cats, t });
   const totCred = C.totales(creds, pagosCred, t);
   const totalBienes = B.total(bienes, t);
   const pagosProximos = creds.map(c => ({ c, pp: C.proximoPago(c, pagosCred) })).filter(x => x.pp && !x.pp.pagadaEsteMes && (x.pp.vencida || x.pp.dias <= 7)).sort((a, b) => a.pp.fecha.localeCompare(b.pp.fecha));
@@ -139,23 +143,38 @@ async function resumen(el, mes, refrescar) {
   const gastoProm = (() => { const xs = serie12.slice(-4, -1).filter(x => x.gasto > 0); return xs.length ? xs.reduce((a, x) => a + x.gasto, 0) / xs.length : r.gasto; })();
   const todasConTope = cats.filter(c => c.tipo === 'gasto' && Number(c.presupuesto_mensual) > 0).map(c => ({ c, g: r.porCat[c.id] || 0, pct: (r.porCat[c.id] || 0) / c.presupuesto_mensual }));
   const minimosTarjetas = tarjetas.reduce((a, x) => a + (x.e ? x.e.minimo * F.tasaDe(t, x.c.moneda) : 0), 0);
-  const sal_ = P.calcularSalud({ a: { ingresos: r.ingresos, gasto: r.gasto }, conTope: todasConTope, cuotasCreditos: totCred.cuotasMes, minimosTarjetas, enCuentas, gastoProm });
+  const sal_ = P.calcularSalud({ a: recs.length && esActual ? { ingresos: plan.ingresos.base, gasto: plan.comprometido + plan.ocio.gastado } : { ingresos: r.ingresos, gasto: r.gasto }, conTope: todasConTope, cuotasCreditos: totCred.cuotasMes, minimosTarjetas, enCuentas, gastoProm });
   const cuando = d => d < 0 ? `Venció hace ${-d} ${d === -1 ? 'día' : 'días'}` : d === 0 ? 'Hoy' : d === 1 ? 'Mañana' : `En ${d} días`;
   const proxPagos = [];
   for (const { c, e } of tarjetas) if (e && e.estado !== 'pagada' && e.faltaMinimo > 0) { const d = diffDays(e.pago, hoy()); if (d <= 30) proxPagos.push({ nombre: `Tarjeta ${c.nombre}`, dias: d, vencida: !!e.vencida, cuando: `${cuando(d)} · mínimo`, monto: e.faltaMinimo, moneda: c.moneda, montoCop: e.faltaMinimo * F.tasaDe(t, c.moneda), icono: 'tarjeta', accion: `data-pagar="${c.id}"` }); }
   for (const c of creds) { const pp = C.proximoPago(c, pagosCred); if (!pp || pp.pagadaEsteMes || pp.dias > 30) continue; const v = Math.min(C.cuota(c), C.saldo(c, pagosCred) * 1.05); proxPagos.push({ nombre: c.sentido === 'me_deben' ? `Te paga ${c.entidad || c.nombre}` : `Cuota ${c.nombre}`, dias: pp.dias, vencida: !!pp.vencida, cuando: cuando(pp.dias), monto: v, moneda: c.moneda, montoCop: c.sentido === 'me_deben' ? 0 : v * F.tasaDe(t, c.moneda), icono: C.iconoTipo(c), href: `#/finanzas/credito/${c.id}` }); }
   for (const q of cuotas) { const cta = ctas.find(x => x.id === q.mov.cuenta_id); if (cta?.tipo === 'tarjeta' && cta.dia_pago) continue; const d = diffDays(q.fecha, hoy()); if (d <= 30) proxPagos.push({ nombre: `${q.mov.descripcion || 'Cuota'} · ${q.numero} de ${q.mov.cuotas}`, dias: d, cuando: cuando(d), monto: q.valor, montoCop: q.valor, icono: 'cuotas', href: '#/finanzas' }); }
   for (const i of invs) { const f = F.proximoAporte(i); if (!f) continue; const d = diffDays(f, hoy()); if (d <= 30) proxPagos.push({ nombre: `Aporte ${i.nombre}`, dias: d, cuando: cuando(d), monto: Number(i.aporte_mensual), moneda: i.moneda, montoCop: Number(i.aporte_mensual) * F.tasaDe(t, i.moneda), icono: 'invest', href: `#/finanzas/inversion/${i.id}` }); }
+  { let salario = false;
+    for (const o of PL.pendientes(recs, todos, t)) {
+      const ing = o.r.tipo === 'ingreso';
+      if (ing && (salario || o.dias < 0)) continue;
+      if (ing) salario = true;
+      proxPagos.push({ nombre: ing ? `Llega: ${o.r.nombre}` : o.r.nombre, dias: Math.max(0, o.dias), cuando: o.dias < 0 ? `Tocaba ${o.dias === -1 ? 'ayer' : `hace ${-o.dias} días`} · ¿ya lo pagaste?` : cuando(o.dias), monto: Number(o.r.monto), moneda: o.r.moneda, montoCop: ing ? 0 : o.valor, ingreso: ing, icono: ing ? 'ingreso' : o.r.clase === 'suscripcion' ? 'repeat' : 'hogar', href: '#/finanzas/plan' });
+    } }
   proxPagos.sort((a, b) => a.dias - b.dias);
   const tips = [];
   for (const x of proxPagos.filter(x => x.vencida)) tips.push({ tono: 'mal', icono: 'alerta', texto: `<b style="font-weight: 500">${esc(x.nombre)}</b>: el pago está vencido`, href: x.href });
   for (const x of todasConTope.filter(x => x.pct > 1).sort((a, b) => b.pct - a.pct)) tips.push({ tono: 'mal', icono: x.c.icono || 'otros', texto: `Te pasaste <b style="font-weight: 500">${F.cop(x.g - x.c.presupuesto_mensual)}</b> en ${esc(x.c.nombre)}`, href: '#/finanzas/presupuesto' });
-  if (esActual && r.ingresos && r.gasto) { const dia = parseISO(hoy()).getDate(), nDias = parseISO(F.finMes(mes)).getDate(); const proy = r.gasto / dia * nDias; if (dia >= 5 && proy > r.ingresos * 1.02) tips.push({ tono: 'ojo', icono: 'gasto', texto: `A este ritmo gastarías unos <b style="font-weight: 500">${F.cop(Math.round(proy / 1000) * 1000)}</b> este mes, más de lo que entró`, href: '#/finanzas/presupuesto' }); }
+  if (esActual && !recs.length && r.ingresos && r.gasto) { const dia = parseISO(hoy()).getDate(), nDias = parseISO(F.finMes(mes)).getDate(); const proy = r.gasto / dia * nDias; if (dia >= 5 && proy > r.ingresos * 1.02) tips.push({ tono: 'ojo', icono: 'gasto', texto: `A este ritmo gastarías unos <b style="font-weight: 500">${F.cop(Math.round(proy / 1000) * 1000)}</b> este mes, más de lo que entró`, href: '#/finanzas/presupuesto' }); }
   { const prev = F.porCategoriaMes(todos, F.sumarMes(mes, -1)); let mejor = null, peor = null;
     for (const [id, v] of Object.entries(r.porCat)) { const a = prev[id] || 0; if (!a || Math.abs(v - a) < 50000) continue; const c = (v - a) / a; if (c > 0.15 && (!peor || c > peor.c)) peor = { id, c }; if (c < -0.15 && (!mejor || c < mejor.c)) mejor = { id, c }; }
     const nom = id => esc(cats.find(c => c.id === id)?.nombre || 'otras cosas');
     if (peor) tips.push({ tono: 'ojo', icono: cats.find(c => c.id === peor.id)?.icono || 'otros', texto: `Gastaste <b style="font-weight: 500">${Math.round(peor.c * 100)}% más</b> en ${nom(peor.id)} que el mes pasado`, href: `#/finanzas/movimientos/${textoMes(mes)}` });
-    if (mejor) tips.push({ tono: 'bien', icono: cats.find(c => c.id === mejor.id)?.icono || 'otros', texto: `Bien: gastaste <b style="font-weight: 500">${Math.round(-mejor.c * 100)}% menos</b> en ${nom(mejor.id)} que el mes pasado`, href: `#/finanzas/movimientos/${textoMes(mes)}` }); }
+    if (mejor && !esActual) tips.push({ tono: 'bien', icono: cats.find(c => c.id === mejor.id)?.icono || 'otros', texto: `Bien: gastaste <b style="font-weight: 500">${Math.round(-mejor.c * 100)}% menos</b> en ${nom(mejor.id)} que el mes pasado`, href: `#/finanzas/movimientos/${textoMes(mes)}` }); }
+  if (esActual && (recs.length)) {
+    if (plan.ocio.disponible < 0) tips.unshift({ tono: 'mal', icono: 'alerta', texto: `Tu plan del mes no alcanza: faltan <b style="font-weight: 500">${F.cop(-plan.ocio.disponible)}</b>`, href: '#/finanzas/plan' });
+    else if (plan.ocio.queda < 0) tips.unshift({ tono: 'mal', icono: 'ocio', texto: `Te pasaste <b style="font-weight: 500">${F.cop(-plan.ocio.queda)}</b> en ocio este mes`, href: '#/finanzas/plan' });
+    else if (plan.diaHoy >= 5 && plan.ocio.ritmo > plan.ocio.disponible * 1.05) tips.push({ tono: 'ojo', icono: 'ocio', texto: `A este ritmo gastarías <b style="font-weight: 500">${F.cop(Math.round(plan.ocio.ritmo / 1000) * 1000)}</b> en ocio; tu plan deja ${F.cop(plan.ocio.disponible)}`, href: '#/finanzas/plan' });
+    for (const x of plan.diaADia.sobreRitmo.slice(0, 2)) tips.push({ tono: 'ojo', icono: x.c.icono || 'otros', texto: `En ${esc(x.c.nombre)} vas a ritmo de <b style="font-weight: 500">${F.cop(Math.round(x.ritmo / 1000) * 1000)}</b>; normalmente son ${F.cop(x.proy)}`, href: '#/finanzas/plan' });
+    const salPend = plan.ingresos.occ.filter(o => !o.mov && o.fecha <= hoy()).length;
+    if (salPend) tips.push({ tono: 'ojo', icono: 'ingreso', texto: `Tienes <b style="font-weight: 500">${salPend} ${salPend === 1 ? 'pago' : 'pagos'}</b> de tu salario sin registrar`, href: '#/finanzas/plan' });
+  }
   for (const { c, deuda } of tarjetas) if (c.cupo && deuda / c.cupo > 0.8) tips.push({ tono: 'ojo', icono: 'tarjeta', texto: `Usas el <b style="font-weight: 500">${Math.round(deuda / c.cupo * 100)}%</b> del cupo de ${esc(c.nombre)}`, href: '#/finanzas' });
   if (r.ingresos) { const a = (r.ingresos - r.gasto) / r.ingresos; if (a >= 0.2) tips.push({ tono: 'bien', icono: 'escudo', texto: `Llevas ahorrado el <b style="font-weight: 500">${Math.round(a * 100)}%</b> de lo que entró este mes`, href: '#/finanzas' }); }
   if (gastoProm > 0) { const m = enCuentas / gastoProm; if (m < 3) tips.push({ tono: 'ojo', icono: 'escudo', texto: `Tu plata en cuentas alcanza para <b style="font-weight: 500">${m.toFixed(1).replace('.', ',')} meses</b> de gastos. Lo ideal son 6`, href: '#/finanzas/inversiones' }); }
@@ -171,18 +190,13 @@ async function resumen(el, mes, refrescar) {
 
     <div class="bento">
       <div class="b-hero">${P.flujo({ r, mes, esActual, disponible, diasQuedan, serie: serie12, vista })}</div>
+      <div class="b-pres">${panelResumen(plan)}</div>
       <div class="b-ind">${P.indicadores({ serie: serie12.slice(-6), patrimonio, deudas })}</div>
       <div class="b-pagos">${P.pagos(proxPagos)}</div>
       <div class="b-tips">${P.recomendaciones(tips)}</div>
       <div class="b-salud">${P.salud(sal_)}</div>
       <div class="b-dona">${P.dona(r.porCat, cats, r.gasto)}</div>
       <div class="b-movs">${P.movimientosPanel(`#/finanzas/movimientos/${textoMes(mes)}`)}</div>
-      <div class="b-pres">${P.panel('Presupuesto', '<a href="#/finanzas/presupuesto" style="font-size: 13px; color: #D3B36A">Ver todo</a>', conTope.length ? `<div style="margin-top: 4px">${conTope.map(({ c, g }, i) => filaCategoria(c, g, i === 0)).join('')}</div>` : `<div style="margin-top: 12px; display: flex; align-items: center; gap: 14px"><div style="flex: 1; font-size: 14px; color: rgba(255,255,255,0.7); line-height: 1.45">Define cuánto quieres gastar al mes en cada categoría.</div><button data-editar-presupuesto style="font-size: 13px; color: #D3B36A">Definir</button></div>`)}
-    ${cuotas.map(q => `<section style="margin-top: 14px; padding: 16px 18px; ${CARD}; border-color: rgba(201,162,74,0.3); display: flex; align-items: center; gap: 14px">
-      <span style="width: 42px; height: 42px; flex: none; border-radius: 14px; background: rgba(201,162,74,0.16); color: #D3B36A; display: grid; place-items: center">${icon('cuotas', 18)}</span>
-      <div style="flex: 1; min-width: 0"><div style="font-size: 15px">${esc(q.mov.descripcion || 'Cuota')} · ${q.numero} de ${q.mov.cuotas}</div><div style="font-size: 12px; color: rgba(255,255,255,0.6)">Se cobra ${cuando(q.fecha) === 'Hoy' || cuando(q.fecha) === 'Mañana' ? cuando(q.fecha).toLowerCase() : 'el ' + fechaCorta(q.fecha).toLowerCase()}</div></div>
-      <div style="font-size: 15px; color: #D3B36A">${F.cop(q.valor)}</div></section>`).join('')}
-      </div>
       <div class="b-patri">
     <section style="margin-top: 0; padding: 22px; ${CARD}; position: relative; isolation: isolate; overflow: hidden">
       <div aria-hidden="true" style="position: absolute; z-index: -1; left: -60px; bottom: -80px; width: 220px; height: 220px; border-radius: 50%; background: ${ORO}; opacity: 0.16; filter: blur(60px)"></div>

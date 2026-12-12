@@ -206,15 +206,31 @@ a.ind:hover, .panel a:hover { filter: brightness(1.08); }
   .grid-ind { grid-template-columns: repeat(4, 1fr); }
   .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .b-hero, .b-ind, .b-movs, .b-pres, .b-patri, .b-deudas { grid-column: span 2; }
-  .b-hero { order: 1 } .b-ind { order: 2 } .b-salud { order: 3 } .b-pagos { order: 4 } .b-tips { order: 5 } .b-dona { order: 6 } .b-movs { order: 7 } .b-pres { order: 8 } .b-patri { order: 9 } .b-deudas { order: 10 }
+  .b-hero { order: 1 } .b-pres { order: 2 } .b-ind { order: 3 } .b-salud { order: 4 } .b-pagos { order: 5 } .b-tips { order: 6 } .b-dona { order: 7 } .b-movs { order: 8 } .b-patri { order: 9 } .b-deudas { order: 10 }
 }
 @media (min-width: 1100px) {
   .screen.fin-res { max-width: 1240px; }
   .bento { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
   .b-hero { grid-column: span 8; } .b-salud { grid-column: span 4; }
   .b-ind { grid-column: span 12; }
-  .b-dona, .b-pagos, .b-tips { grid-column: span 4; }
-  .b-movs { grid-column: span 7; } .b-pres { grid-column: span 5; }
+  .b-pres, .b-pagos, .b-tips { grid-column: span 4; }
+  .b-dona { grid-column: span 5; } .b-movs { grid-column: span 7; }
   .b-patri { grid-column: span 5; } .b-deudas { grid-column: span 7; }
-  .b-hero { order: 1 } .b-salud { order: 2 } .b-ind { order: 3 } .b-dona { order: 4 } .b-pagos { order: 5 } .b-tips { order: 6 }
+  .b-hero { order: 1 } .b-salud { order: 2 } .b-ind { order: 3 } .b-pres { order: 4 } .b-pagos { order: 5 } .b-tips { order: 6 } .b-dona { order: 7 } .b-movs { order: 8 }
 }
+
+/* Finanzas · plan del mes */
+.plan-grid { margin-top: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.plan-grid > section { min-width: 0; }
+.plan-leyenda { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 28px; }
+@media (min-width: 700px) {
+  .plan-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pl-hero { grid-column: span 2; }
+  .plan-leyenda { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1100px) {
+  .plan-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .pl-hero { grid-column: span 7; } .pl-ing { grid-column: span 5; align-self: stretch; }
+  .pl-fijos, .pl-dia, .pl-cuotas, .pl-ocio { grid-column: span 6; }
+}
+.plan-leyenda.uno { grid-template-columns: minmax(0, 1fr) !important; }

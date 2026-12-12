@@ -1,0 +1,235 @@
+// Plan del mes: ingresos fijos (como el salario de cada domingo), gastos fijos y suscripciones,
+// cuotas, ahorro, lo que normalmente gastas en el día a día… y lo que queda libre para ocio.
+import * as db from './db.js';
+import * as F from './finanzas.js';
+import * as C from './creditos.js';
+import { hoy, parseISO, iso, addDays, diffDays } from './util.js';
+
+// [clave, nombre, tipo, ícono]
+export const CLASES = [
+  ['salario', 'Salario', 'ingreso', 'ingreso'],
+  ['ingreso', 'Otro ingreso fijo', 'ingreso', 'ingreso'],
+  ['fijo', 'Gasto fijo', 'gasto', 'hogar'],
+  ['suscripcion', 'Suscripción', 'gasto', 'repeat'],
+];
+export const FRECUENCIAS = [['semanal', 'Cada semana'], ['quincenal', 'Cada quincena'], ['mensual', 'Cada mes'], ['anual', 'Cada año']];
+export const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+export const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+export const iconoClase = r => (CLASES.find(c => c[0] === r.clase) || CLASES[2])[3];
+
+// ---------- datos ----------
+let faltaTabla = false;
+export const sinTabla = () => faltaTabla;
+export async function recurrentes() {
+  try { faltaTabla = false; return await db.select('recurrentes', { order: ['creado_en', 'asc'] }); }
+  catch (e) { faltaTabla = true; return []; }
+}
+export const guardarRecurrente = r => { const { id, ...x } = r; return id ? db.update('recurrentes', id, x) : db.insert('recurrentes', x); };
+export const borrarRecurrente = id => db.remove('recurrentes', id);
+
+// Cuándo se repite en la vida: "Cada domingo", "Cada mes, el 5"…
+export function cadaCuanto(r) {
+  if (r.frecuencia === 'semanal') return `Cada ${DIAS_SEMANA[Number(r.dia) || 0]}`;
+  if (r.frecuencia === 'quincenal') return `Los ${r.dia || 15} y ${r.dia2 || 30} de cada mes`;
+  if (r.frecuencia === 'anual') return `Cada año, el ${r.dia || 1} de ${MESES[(Number(r.mes) || 1) - 1]}`;
+  return `Cada mes, el ${r.dia || 1}`;
+}
+
+// Fechas en que toca dentro de un mes.
+const enMes = (y, m, d) => iso(new Date(y, m, Math.min(d, new Date(y, m + 1, 0).getDate())));
+export function fechasEnMes(r, { y, m }) {
+  const desde = (r.creado_en || '').slice(0, 7);
+  if (desde && `${y}-${String(m + 1).padStart(2, '0')}` < desde) return [];
+  if (r.frecuencia === 'semanal') {
+    const out = [], ult = new Date(y, m + 1, 0).getDate();
+    for (let d = 1; d <= ult; d++) if (new Date(y, m, d).getDay() === (Number(r.dia) || 0)) out.push(enMes(y, m, d));
+    return out;
+  }
+  if (r.frecuencia === 'quincenal') return [...new Set([enMes(y, m, Number(r.dia) || 15), enMes(y, m, Number(r.dia2) || 30)])].sort();
+  if (r.frecuencia === 'anual') return (Number(r.mes) || 1) - 1 === m ? [enMes(y, m, Number(r.dia) || 1)] : [];
+  return [enMes(y, m, Number(r.dia) || 1)];
+}
+// Cuánto pesa al mes en promedio (para hablar de "al mes" y "al año").
+export function alMes(r, t) {
+  const v = Number(r.monto) * F.tasaDe(t, r.moneda);
+  return r.frecuencia === 'semanal' ? v * 52 / 12 : r.frecuencia === 'quincenal' ? v * 2 : r.frecuencia === 'anual' ? v / 12 : v;
+}
+
+// ¿Este movimiento es el pago de este fijo? Por nombre, o por categoría y monto parecido.
+const norm = s => (s || '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+export function coincide(r, m, t) {
+  if (m.tipo !== r.tipo) return false;
+  const a = norm(m.descripcion), b = norm(r.nombre);
+  if (a && b && (a === b || a.startsWith(b + ' ') || a.startsWith(b))) return true;
+  const v = Number(r.monto) * F.tasaDe(t, r.moneda);
+  return !!r.categoria_id && m.categoria_id === r.categoria_id && Math.abs(F.montoCop(m) - v) <= v * 0.03;
+}
+const ventana = r => r.frecuencia === 'semanal' ? [3, 3] : r.frecuencia === 'quincenal' ? [6, 6] : [12, 18];
+
+// Cada fecha del mes con su movimiento (si ya lo registraste). `usados` evita contar un movimiento dos veces.
+export function ocurrencias(r, mes, movs, t, usados = new Set()) {
+  const [antes, despues] = ventana(r);
+  return fechasEnMes(r, mes).map(fecha => {
+    const a = addDays(fecha, -antes), b = addDays(fecha, despues);
+    const cand = movs.filter(m => !usados.has(m.id) && m.fecha >= a && m.fecha <= b && coincide(r, m, t))
+      .sort((x, y) => Math.abs(diffDays(x.fecha, fecha)) - Math.abs(diffDays(y.fecha, fecha)));
+    const mov = cand[0] || null;
+    if (mov) usados.add(mov.id);
+    return { r, fecha, mov, valor: mov ? F.montoCop(mov) : Number(r.monto) * F.tasaDe(t, r.moneda) };
+  });
+}
+
+// Registra el pago (o la llegada del salario) con un toque.
+export async function registrar(r, fecha, t) {
+  const cats = await F.categorias();
+  let categoria_id = r.categoria_id;
+  if (!categoria_id || !cats.some(c => c.id === categoria_id)) categoria_id = (await categoriaPara(r))?.id || null;
+  const ctas = await F.cuentas();
+  const cuenta_id = r.cuenta_id || ctas.find(c => c.tipo === (r.tipo === 'ingreso' ? 'ahorros' : 'ahorros'))?.id || ctas[0]?.id || null;
+  return F.guardarMovimiento({ tipo: r.tipo, monto: Number(r.monto), moneda: r.moneda || 'COP', tasa: F.tasaDe(t, r.moneda || 'COP'), categoria_id, cuenta_id, cuenta_destino_id: null, fecha: fecha > hoy() ? hoy() : fecha, descripcion: r.nombre, cuotas: 1 });
+}
+// Categoría por defecto: Salario para ingresos, Suscripciones para suscripciones (la crea si no existe).
+export async function categoriaPara(r) {
+  const cats = await F.categorias();
+  if (r.tipo === 'ingreso') return cats.find(c => c.tipo === 'ingreso' && /salari/i.test(c.nombre)) || cats.find(c => c.tipo === 'ingreso');
+  if (r.clase === 'suscripcion') {
+    const s = cats.find(c => c.tipo === 'gasto' && /suscrip/i.test(c.nombre));
+    if (s) return s;
+    const nueva = await F.guardarCategoria({ nombre: 'Suscripciones', icono: 'repeat', tipo: 'gasto', orden: cats.length + 1 });
+    F.olvidar(); return nueva;
+  }
+  return cats.find(c => c.tipo === 'gasto' && /hogar|casa/i.test(c.nombre)) || cats.find(c => c.tipo === 'gasto');
+}
+
+// ---------- grupos de categorías ----------
+const PARECE_OCIO = /ocio|salid|entreten|diversi|gusto|rumba|fiesta|restaur|cine|domicil|antoj|juego|hobby/i;
+export const esOcio = c => c.grupo ? c.grupo === 'ocio' : (c.icono === 'ocio' || PARECE_OCIO.test(c.nombre));
+// Categorías que no son del día a día porque ya se cuentan aparte (cuotas de créditos).
+const esDeuda = c => /^cr[eé]ditos$/i.test(c?.nombre || '');
+const esDeudaMov = m => /^(intereses|cuota|abono a capital) /i.test(m.descripcion || '');
+export async function guardarGrupo(c, grupo) {
+  F.olvidar();
+  try { await db.update('categorias', c.id, { grupo }); return true; } catch { return false; }
+}
+
+// ---------- el plan ----------
+// Todo en pesos. `mes` = { y, m }.
+export function calcular({ mes, recs, movs, creds, pagosCred, invs, aportes, cats, t, hoyF = hoy() }) {
+  const ini = F.inicioMes(mes), fin = F.finMes(mes);
+  const diasMes = parseISO(fin).getDate();
+  const esActual = ini <= hoyF && hoyF <= fin;
+  const futuro = ini > hoyF;
+  const diaHoy = esActual ? parseISO(hoyF).getDate() : futuro ? 0 : diasMes;
+  const diasQuedan = esActual ? diasMes - diaHoy + 1 : futuro ? diasMes : 0;
+  const activos = recs.filter(r => r.activo !== false);
+  const usados = new Set();
+
+  // 1. Lo que entra
+  const ingRecs = activos.filter(r => r.tipo === 'ingreso');
+  const ingOcc = ingRecs.flatMap(r => ocurrencias(r, mes, movs, t, usados));
+  const delMes = movs.filter(m => m.fecha >= ini && m.fecha <= fin);
+  const ingresosReales = delMes.filter(m => m.tipo === 'ingreso');
+  const extra = ingresosReales.filter(m => !usados.has(m.id)).reduce((s, m) => s + F.montoCop(m), 0);
+  const esperado = ingOcc.reduce((s, o) => s + o.valor, 0);
+  const llegado = ingOcc.filter(o => o.mov).reduce((s, o) => s + o.valor, 0);
+  // Sin ingresos fijos: el promedio de los últimos 3 meses (o lo que ya entró, si es más).
+  const serie = F.serieMensual(movs, F.sumarMes(mes, -1), 3).filter(x => x.ingresos > 0);
+  const promIng = serie.length ? serie.reduce((s, x) => s + x.ingresos, 0) / serie.length : 0;
+  const base = ingRecs.length ? esperado + extra : Math.max(promIng, extra);
+
+  // 2. Gastos fijos y suscripciones
+  const gasRecs = activos.filter(r => r.tipo === 'gasto');
+  const fijosOcc = gasRecs.flatMap(r => ocurrencias(r, mes, movs, t, usados)).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const fijos = fijosOcc.reduce((s, o) => s + o.valor, 0);
+  const fijosPagado = fijosOcc.filter(o => o.mov).reduce((s, o) => s + o.valor, 0);
+
+  // 3. Cuotas de créditos y de compras a cuotas
+  const cuotasCred = creds.filter(c => !c.cerrado && c.sentido !== 'me_deben' && C.cuota(c) > 0 && c.dia_pago).map(c => {
+    const fecha = enMes(mes.y, mes.m, Number(c.dia_pago));
+    const pagos = pagosCred.filter(p => p.credito_id === c.id && !p.extra && p.fecha >= addDays(fecha, -20) && p.fecha <= addDays(fecha, 10));
+    const valor = Math.min(C.cuota(c), C.saldo(c, pagosCred) * 1.05) * F.tasaDe(t, c.moneda);
+    return { c, fecha, pagada: pagos.length > 0, valor: pagos.length ? pagos.reduce((s, p) => s + Number(p.monto) * F.tasaDe(t, c.moneda), 0) : valor };
+  });
+  const compras = movs.filter(m => m.tipo === 'gasto' && (m.cuotas || 1) > 1).map(m => ({ m, v: F.pesoEnMes(m, mes) })).filter(x => x.v > 0);
+  const cuotasCompras = compras.reduce((s, x) => s + x.v, 0);
+  const cuotas = cuotasCred.reduce((s, x) => s + x.valor, 0) + cuotasCompras;
+
+  // 4. Ahorro e inversión (aportes mensuales)
+  const ahorroItems = invs.filter(i => Number(i.aporte_mensual) > 0).map(i => {
+    const hecho = aportes.filter(a => a.inversion_id === i.id && a.fecha >= ini && a.fecha <= fin);
+    return { i, valor: Number(i.aporte_mensual) * F.tasaDe(t, i.moneda), hecho: hecho.length > 0 };
+  });
+  const ahorro = ahorroItems.reduce((s, x) => s + x.valor, 0);
+
+  // 5. Día a día: lo que normalmente gastas por categoría (sin fijos ni cuotas)
+  const esFijoPasado = m => gasRecs.some(r => coincide(r, m, t));
+  const variable = (m, mesX) => m.tipo === 'gasto' && (m.cuotas || 1) <= 1 && !esDeudaMov(m) && !esDeuda(cats.find(c => c.id === m.categoria_id)) && mesesIguales(m.fecha, mesX);
+  const gastadoCat = {};
+  for (const m of delMes) if (variable(m, mes) && !usados.has(m.id)) gastadoCat[m.categoria_id || 'sin'] = (gastadoCat[m.categoria_id || 'sin'] || 0) + F.montoCop(m);
+  // Historial: los 3 meses anteriores que tengan movimientos
+  const historial = {};
+  let mesesCon = 0;
+  for (let k = 1; k <= 3; k++) {
+    const mx = F.sumarMes(mes, -k), a = F.inicioMes(mx), b = F.finMes(mx);
+    const ms = movs.filter(m => m.fecha >= a && m.fecha <= b && variable(m, mx) && !esFijoPasado(m));
+    if (!movs.some(m => m.fecha >= a && m.fecha <= b)) continue;
+    mesesCon++;
+    for (const m of ms) historial[m.categoria_id || 'sin'] = (historial[m.categoria_id || 'sin'] || 0) + F.montoCop(m);
+  }
+  const catsGasto = cats.filter(c => c.tipo === 'gasto' && !esDeuda(c));
+  const filas = [...catsGasto, ...(gastadoCat.sin || historial.sin ? [{ id: 'sin', nombre: 'Sin categoría', icono: 'otros' }] : [])].map(c => {
+    const normal = mesesCon ? (historial[c.id] || 0) / mesesCon : 0;
+    const tope = Number(c.presupuesto_mensual) || 0;
+    const proy = tope || normal;
+    const gastado = gastadoCat[c.id] || 0;
+    // Ritmo: si sigues así, cuánto gastarías en el mes
+    const ritmo = esActual && diaHoy >= 5 ? gastado / diaHoy * diasMes : gastado;
+    return { c, normal, tope, proy, gastado, ritmo, fuente: tope ? 'tope' : normal ? 'historial' : 'nada', ocio: c.id !== 'sin' && esOcio(c) };
+  }).filter(x => x.proy > 0 || x.gastado > 0);
+  const necesarios = filas.filter(x => !x.ocio).sort((a, b) => Math.max(b.proy, b.gastado) - Math.max(a.proy, a.gastado));
+  const ocioFilas = filas.filter(x => x.ocio).sort((a, b) => b.gastado - a.gastado || b.normal - a.normal);
+  const diaADia = necesarios.reduce((s, x) => s + Math.max(x.proy, x.gastado), 0);
+  const diaADiaGastado = necesarios.reduce((s, x) => s + x.gastado, 0);
+
+  // 6. Lo que queda para ocio
+  const comprometido = fijos + cuotas + ahorro + diaADia;
+  const ocioDisponible = base - comprometido;
+  const ocioGastado = ocioFilas.reduce((s, x) => s + x.gastado, 0);
+  const ocioNormal = ocioFilas.reduce((s, x) => s + x.normal, 0);
+  const ocioQueda = ocioDisponible - ocioGastado;
+  const porDia = diasQuedan ? Math.max(0, Math.floor(ocioQueda / diasQuedan / 100) * 100) : 0;
+  // Si sigues gastando en el día a día a este ritmo, ¿cuánto se come del ocio?
+  const sobreRitmo = necesarios.filter(x => x.proy > 0 && x.ritmo > x.proy * 1.1).map(x => ({ ...x, exceso: x.ritmo - x.proy }));
+  const ocioRitmo = esActual && diaHoy >= 5 ? ocioGastado / diaHoy * diasMes : ocioGastado;
+
+  return {
+    mes, esActual, futuro, diaHoy, diasMes, diasQuedan,
+    ingresos: { esperado, llegado, extra, base, promIng, occ: ingOcc, recs: ingRecs, sinFijos: !ingRecs.length },
+    fijos: { total: fijos, pagado: fijosPagado, occ: fijosOcc, recs: gasRecs },
+    cuotas: { total: cuotas, creditos: cuotasCred, compras: cuotasCompras, nCompras: compras.length },
+    ahorro: { total: ahorro, items: ahorroItems },
+    diaADia: { total: diaADia, gastado: diaADiaGastado, filas: necesarios, sobreRitmo, mesesCon },
+    ocio: { disponible: ocioDisponible, gastado: ocioGastado, queda: ocioQueda, porDia, normal: ocioNormal, filas: ocioFilas, ritmo: ocioRitmo },
+    comprometido,
+  };
+}
+const mesesIguales = (fecha, { y, m }) => { const d = parseISO(fecha); return d.getFullYear() === y && d.getMonth() === m; };
+
+// Fijos y salarios pendientes en los próximos días (y los de la última semana que no has registrado).
+export function pendientes(recs, movs, t, hoyF = hoy(), dias = 30) {
+  const mes = F.mesDe(hoyF), usados = new Set(), out = [];
+  for (const k of [-1, 0, 1]) {
+    const mx = F.sumarMes(mes, k);
+    for (const r of recs.filter(r => r.activo !== false)) for (const o of ocurrencias(r, mx, movs, t, usados)) {
+      const d = diffDays(o.fecha, hoyF);
+      if (!o.mov && d >= -7 && d <= dias) out.push({ ...o, dias: d });
+    }
+  }
+  return out.sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
+
+// Carga todo y calcula el plan del mes (para Inicio y el resumen).
+export async function cargar(mes = F.mesDe()) {
+  const [recs, movs, creds, pagosCred, invs, aportes, cats, t] = await Promise.all([recurrentes(), F.todosMovimientos(), C.creditos(), C.todosPagos(), F.inversiones(), F.todosAportes(), F.categorias(), F.tasas()]);
+  return { recs, movs, t, cats, plan: calcular({ mes, recs, movs, creds, pagosCred, invs, aportes, cats, t }) };
+}
