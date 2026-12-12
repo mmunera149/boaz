@@ -78,7 +78,8 @@ export async function renderInicio(el, refrescar) {
     const { recs, movs, t, plan } = await PL.cargar(mesF);
     if (recs.length) {
       const o = plan.ocio;
-      pres = { pct: o.disponible > 0 ? o.gastado / o.disponible : o.gastado ? 1 : 0, hoy: o.porDia, disponible: o.queda, titulo: 'Plan del mes', etiqueta: 'del ocio usado', hoyTxt: 'Para ocio hoy', dispTxt: 'libre en el mes', href: '#/finanzas/plan' };
+      const tope = plan.caja ? o.gastado + Math.max(0, o.queda) : o.disponible;
+      pres = { pct: tope > 0 ? o.gastado / tope : o.gastado ? 1 : 0, hoy: o.porDia, disponible: o.queda, titulo: 'Plan del mes', etiqueta: 'del ocio usado', hoyTxt: 'Para ocio hoy', dispTxt: plan.caja ? 'libre hasta fin de mes' : 'libre en el mes', href: '#/finanzas/plan' };
       avisos = PL.pendientes(recs, movs, t, h, 2);
     }
   } catch (e) { console.error(e); }

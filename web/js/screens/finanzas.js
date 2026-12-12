@@ -67,7 +67,8 @@ function enlazarMovs(el, movs, refrescar) {
 // ===================== Resumen =====================
 async function resumen(el, mes, refrescar) {
   const [cats, ctas, t, invs, todos, creds, pagosCred, bienes, recs, aportes] = await Promise.all([F.categorias(), F.cuentas(), F.tasas(), F.inversiones(), F.todosMovimientos(), C.creditos(), C.todosPagos(), B.bienes(), PL.recurrentes(), F.todosAportes()]);
-  const plan = PL.calcular({ mes, recs, movs: todos, creds, pagosCred, invs, aportes, cats, t });
+  const salPlan = await F.saldos(ctas, t);
+  const plan = PL.calcular({ mes, recs, movs: todos, creds, pagosCred, invs, aportes, cats, t, ctas, saldos: salPlan });
   const totCred = C.totales(creds, pagosCred, t);
   const totalBienes = B.total(bienes, t);
   const pagosProximos = creds.map(c => ({ c, pp: C.proximoPago(c, pagosCred) })).filter(x => x.pp && !x.pp.pagadaEsteMes && (x.pp.vencida || x.pp.dias <= 7)).sort((a, b) => a.pp.fecha.localeCompare(b.pp.fecha));
@@ -155,7 +156,7 @@ async function resumen(el, mes, refrescar) {
       const ing = o.r.tipo === 'ingreso';
       if (ing && (salario || o.dias < 0)) continue;
       if (ing) salario = true;
-      proxPagos.push({ nombre: ing ? `Llega: ${o.r.nombre}` : o.r.nombre, dias: Math.max(0, o.dias), cuando: o.dias < 0 ? `Tocaba ${o.dias === -1 ? 'ayer' : `hace ${-o.dias} días`} · ¿ya lo pagaste?` : cuando(o.dias), monto: Number(o.r.monto), moneda: o.r.moneda, montoCop: ing ? 0 : o.valor, ingreso: ing, icono: ing ? 'ingreso' : o.r.clase === 'suscripcion' ? 'repeat' : 'hogar', href: '#/finanzas/plan' });
+      proxPagos.push({ nombre: ing ? `Llega: ${o.r.nombre}` : o.r.nombre, dias: Math.max(0, o.dias), cuando: o.pagado && !ing ? `Pagaste ${F.cop(o.pagado)} · falta el resto` : o.dias < 0 ? `Tocaba ${o.dias === -1 ? 'ayer' : `hace ${-o.dias} días`} · ¿ya lo pagaste?` : cuando(o.dias), monto: ing || !o.pagado ? Number(o.r.monto) : o.falta, moneda: ing || !o.pagado ? o.r.moneda : 'COP', montoCop: ing ? 0 : o.falta, ingreso: ing, icono: ing ? 'ingreso' : o.r.clase === 'suscripcion' ? 'repeat' : 'hogar', href: '#/finanzas/plan' });
     } }
   proxPagos.sort((a, b) => a.dias - b.dias);
   const tips = [];
@@ -168,8 +169,9 @@ async function resumen(el, mes, refrescar) {
     if (peor) tips.push({ tono: 'ojo', icono: cats.find(c => c.id === peor.id)?.icono || 'otros', texto: `Gastaste <b style="font-weight: 500">${Math.round(peor.c * 100)}% más</b> en ${nom(peor.id)} que el mes pasado`, href: `#/finanzas/movimientos/${textoMes(mes)}` });
     if (mejor && !esActual) tips.push({ tono: 'bien', icono: cats.find(c => c.id === mejor.id)?.icono || 'otros', texto: `Bien: gastaste <b style="font-weight: 500">${Math.round(-mejor.c * 100)}% menos</b> en ${nom(mejor.id)} que el mes pasado`, href: `#/finanzas/movimientos/${textoMes(mes)}` }); }
   if (esActual && (recs.length)) {
-    if (plan.ocio.disponible < 0) tips.unshift({ tono: 'mal', icono: 'alerta', texto: `Tu plan del mes no alcanza: faltan <b style="font-weight: 500">${F.cop(-plan.ocio.disponible)}</b>`, href: '#/finanzas/plan' });
-    else if (plan.ocio.queda < 0) tips.unshift({ tono: 'mal', icono: 'ocio', texto: `Te pasaste <b style="font-weight: 500">${F.cop(-plan.ocio.queda)}</b> en ocio este mes`, href: '#/finanzas/plan' });
+    if (plan.caja && plan.caja.libre < 0) tips.unshift({ tono: 'mal', icono: 'alerta', texto: `Con la plata que tienes y la que te falta recibir no alcanzas a cubrir lo que falta pagar este mes: faltan <b style="font-weight: 500">${F.cop(-plan.caja.libre)}</b>`, href: '#/finanzas/plan' });
+    else if (plan.ocio.disponible < 0) tips.unshift({ tono: 'mal', icono: 'alerta', texto: `Tu plan del mes no alcanza: faltan <b style="font-weight: 500">${F.cop(-plan.ocio.disponible)}</b>`, href: '#/finanzas/plan' });
+    else if (plan.ocio.quedaMes < 0) tips.unshift({ tono: 'mal', icono: 'ocio', texto: `Te pasaste <b style="font-weight: 500">${F.cop(-plan.ocio.quedaMes)}</b> en ocio este mes`, href: '#/finanzas/plan' });
     else if (plan.diaHoy >= 5 && plan.ocio.ritmo > plan.ocio.disponible * 1.05) tips.push({ tono: 'ojo', icono: 'ocio', texto: `A este ritmo gastarías <b style="font-weight: 500">${F.cop(Math.round(plan.ocio.ritmo / 1000) * 1000)}</b> en ocio; tu plan deja ${F.cop(plan.ocio.disponible)}`, href: '#/finanzas/plan' });
     for (const x of plan.diaADia.sobreRitmo.slice(0, 2)) tips.push({ tono: 'ojo', icono: x.c.icono || 'otros', texto: `En ${esc(x.c.nombre)} vas a ritmo de <b style="font-weight: 500">${F.cop(Math.round(x.ritmo / 1000) * 1000)}</b>; normalmente son ${F.cop(x.proy)}`, href: '#/finanzas/plan' });
     const salPend = plan.ingresos.occ.filter(o => !o.mov && o.fecha <= hoy()).length;

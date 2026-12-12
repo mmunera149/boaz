@@ -49,6 +49,9 @@ export function fechasEnMes(r, { y, m }) {
   if (r.frecuencia === 'anual') return (Number(r.mes) || 1) - 1 === m ? [enMes(y, m, Number(r.dia) || 1)] : [];
   return [enMes(y, m, Number(r.dia) || 1)];
 }
+// Lo que tocaba antes de que lo agregaras ya está reflejado en tus saldos: no se pide ni se cuenta.
+export const desdeDia = r => (r.creado_en || '').slice(0, 10);
+const fechasVivas = (r, mes) => { const d = desdeDia(r); return fechasEnMes(r, mes).filter(f => !d || f >= d); };
 // Cuánto pesa al mes en promedio (para hablar de "al mes" y "al año").
 export function alMes(r, t) {
   const v = Number(r.monto) * F.tasaDe(t, r.moneda);
@@ -66,27 +69,38 @@ export function coincide(r, m, t) {
 }
 const ventana = r => r.frecuencia === 'semanal' ? [3, 3] : r.frecuencia === 'quincenal' ? [6, 6] : [12, 18];
 
-// Cada fecha del mes con su movimiento (si ya lo registraste). `usados` evita contar un movimiento dos veces.
+// Cada fecha del mes con lo que ya registraste. Se puede pagar por partes (300 y luego 200):
+// se suman los pagos hasta completar. `mov` solo existe cuando está completo.
+// `usados` evita contar un movimiento dos veces.
 export function ocurrencias(r, mes, movs, t, usados = new Set()) {
   const [antes, despues] = ventana(r);
-  return fechasEnMes(r, mes).map(fecha => {
-    const a = addDays(fecha, -antes), b = addDays(fecha, despues);
+  const esperado = Number(r.monto) * F.tasaDe(t, r.moneda);
+  return fechasVivas(r, mes).map(fecha => {
+    const a = addDays(fecha, -antes);
+    // Los pagos por partes pueden llegar más tarde en el mismo mes
+    const fm = F.finMes(F.mesDe(fecha)), b0 = addDays(fecha, despues);
+    const b = r.frecuencia === 'mensual' || r.frecuencia === 'anual' ? (fm > b0 ? fm : b0) : b0;
     const cand = movs.filter(m => !usados.has(m.id) && m.fecha >= a && m.fecha <= b && coincide(r, m, t))
       .sort((x, y) => Math.abs(diffDays(x.fecha, fecha)) - Math.abs(diffDays(y.fecha, fecha)));
-    const mov = cand[0] || null;
-    if (mov) usados.add(mov.id);
-    return { r, fecha, mov, valor: mov ? F.montoCop(mov) : Number(r.monto) * F.tasaDe(t, r.moneda) };
+    const pagos = [];
+    let pagado = 0;
+    for (const m of cand) {
+      if (pagado >= esperado * 0.97) break;
+      pagos.push(m); usados.add(m.id); pagado += F.montoCop(m);
+    }
+    const completo = pagos.length > 0 && pagado >= esperado * 0.97;
+    return { r, fecha, pagos, mov: completo ? pagos[0] : null, pagado, falta: completo ? 0 : Math.max(0, esperado - pagado), esperado, valor: completo ? pagado : esperado };
   });
 }
 
 // Registra el pago (o la llegada del salario) con un toque.
-export async function registrar(r, fecha, t) {
+export async function registrar(r, fecha, t, { monto = Number(r.monto), cuenta_id: cta = null } = {}) {
   const cats = await F.categorias();
   let categoria_id = r.categoria_id;
   if (!categoria_id || !cats.some(c => c.id === categoria_id)) categoria_id = (await categoriaPara(r))?.id || null;
   const ctas = await F.cuentas();
-  const cuenta_id = r.cuenta_id || ctas.find(c => c.tipo === (r.tipo === 'ingreso' ? 'ahorros' : 'ahorros'))?.id || ctas[0]?.id || null;
-  return F.guardarMovimiento({ tipo: r.tipo, monto: Number(r.monto), moneda: r.moneda || 'COP', tasa: F.tasaDe(t, r.moneda || 'COP'), categoria_id, cuenta_id, cuenta_destino_id: null, fecha: fecha > hoy() ? hoy() : fecha, descripcion: r.nombre, cuotas: 1 });
+  const cuenta_id = cta || r.cuenta_id || ctas.find(c => c.tipo === (r.tipo === 'ingreso' ? 'ahorros' : 'ahorros'))?.id || ctas[0]?.id || null;
+  return F.guardarMovimiento({ tipo: r.tipo, monto, moneda: r.moneda || 'COP', tasa: F.tasaDe(t, r.moneda || 'COP'), categoria_id, cuenta_id, cuenta_destino_id: null, fecha: fecha > hoy() ? hoy() : fecha, descripcion: r.nombre, cuotas: 1 });
 }
 // Categoría por defecto: Salario para ingresos, Suscripciones para suscripciones (la crea si no existe).
 export async function categoriaPara(r) {
@@ -114,7 +128,7 @@ export async function guardarGrupo(c, grupo) {
 
 // ---------- el plan ----------
 // Todo en pesos. `mes` = { y, m }.
-export function calcular({ mes, recs, movs, creds, pagosCred, invs, aportes, cats, t, hoyF = hoy() }) {
+export function calcular({ mes, recs, movs, creds, pagosCred, invs, aportes, cats, t, ctas = [], saldos = null, hoyF = hoy() }) {
   const ini = F.inicioMes(mes), fin = F.finMes(mes);
   const diasMes = parseISO(fin).getDate();
   const esActual = ini <= hoyF && hoyF <= fin;
@@ -131,7 +145,7 @@ export function calcular({ mes, recs, movs, creds, pagosCred, invs, aportes, cat
   const ingresosReales = delMes.filter(m => m.tipo === 'ingreso');
   const extra = ingresosReales.filter(m => !usados.has(m.id)).reduce((s, m) => s + F.montoCop(m), 0);
   const esperado = ingOcc.reduce((s, o) => s + o.valor, 0);
-  const llegado = ingOcc.filter(o => o.mov).reduce((s, o) => s + o.valor, 0);
+  const llegado = ingOcc.reduce((s, o) => s + o.pagado, 0);
   // Sin ingresos fijos: el promedio de los últimos 3 meses (o lo que ya entró, si es más).
   const serie = F.serieMensual(movs, F.sumarMes(mes, -1), 3).filter(x => x.ingresos > 0);
   const promIng = serie.length ? serie.reduce((s, x) => s + x.ingresos, 0) / serie.length : 0;
@@ -141,7 +155,7 @@ export function calcular({ mes, recs, movs, creds, pagosCred, invs, aportes, cat
   const gasRecs = activos.filter(r => r.tipo === 'gasto');
   const fijosOcc = gasRecs.flatMap(r => ocurrencias(r, mes, movs, t, usados)).sort((a, b) => a.fecha.localeCompare(b.fecha));
   const fijos = fijosOcc.reduce((s, o) => s + o.valor, 0);
-  const fijosPagado = fijosOcc.filter(o => o.mov).reduce((s, o) => s + o.valor, 0);
+  const fijosPagado = fijosOcc.reduce((s, o) => s + o.pagado, 0);
 
   // 3. Cuotas de créditos y de compras a cuotas
   const cuotasCred = creds.filter(c => !c.cerrado && c.sentido !== 'me_deben' && C.cuota(c) > 0 && c.dia_pago).map(c => {
@@ -197,10 +211,31 @@ export function calcular({ mes, recs, movs, creds, pagosCred, invs, aportes, cat
   const ocioGastado = ocioFilas.reduce((s, x) => s + x.gastado, 0);
   const ocioNormal = ocioFilas.reduce((s, x) => s + x.normal, 0);
   const ocioQueda = ocioDisponible - ocioGastado;
-  const porDia = diasQuedan ? Math.max(0, Math.floor(ocioQueda / diasQuedan / 100) * 100) : 0;
   // Si sigues gastando en el día a día a este ritmo, ¿cuánto se come del ocio?
   const sobreRitmo = necesarios.filter(x => x.proy > 0 && x.ritmo > x.proy * 1.1).map(x => ({ ...x, exceso: x.ritmo - x.proy }));
   const ocioRitmo = esActual && diaHoy >= 5 ? ocioGastado / diaHoy * diasMes : ocioGastado;
+
+  // 7. Con lo que cuentas de verdad (solo el mes en curso): la plata que tienes hoy en tus cuentas,
+  // más lo que falta que te llegue, menos lo que falta pagar hasta fin de mes. Lo que sobra es para ocio.
+  let caja = null;
+  const deDinero = ctas.filter(c => c.tipo !== 'tarjeta');
+  if (esActual && saldos && deDinero.length && activos.length) {
+    const tienes = deDinero.reduce((s, c) => s + (saldos[c.id] || 0) * F.tasaDe(t, c.moneda), 0);
+    const porEntrarOcc = ingOcc.filter(o => !o.mov);
+    const porEntrar = porEntrarOcc.reduce((s, o) => s + o.falta, 0);
+    const fijosPend = fijosOcc.filter(o => !o.mov);
+    const porPagarFijos = fijosPend.reduce((s, o) => s + o.falta, 0);
+    const cuotasPend = cuotasCred.filter(x => !x.pagada);
+    const tarjetas = ctas.filter(c => c.tipo === 'tarjeta').map(c => ({ c, e: F.estadoTarjeta(c, movs, t, hoyF) }))
+      .filter(x => x.e && x.e.pago <= fin && x.e.faltaTotal > 0).map(x => ({ ...x, valor: x.e.faltaTotal * F.tasaDe(t, x.c.moneda) }));
+    const porPagarCuotas = cuotasPend.reduce((s, x) => s + x.valor, 0) + tarjetas.reduce((s, x) => s + x.valor, 0);
+    const ahorroPend = ahorroItems.filter(x => !x.hecho).reduce((s, x) => s + x.valor, 0);
+    const diaFalta = necesarios.reduce((s, x) => s + Math.max(0, x.proy - x.gastado), 0);
+    const libre = tienes + porEntrar - porPagarFijos - porPagarCuotas - ahorroPend - diaFalta;
+    caja = { tienes, porEntrar, nEntrar: porEntrarOcc.length, porPagarFijos, nFijos: fijosPend.length, porPagarCuotas, cuotasPend, tarjetas, ahorroPend, diaFalta, libre, cuentas: deDinero.length };
+  }
+  const queda = caja ? caja.libre : ocioQueda;
+  const porDiaF = diasQuedan ? Math.max(0, Math.floor(queda / diasQuedan / 100) * 100) : 0;
 
   return {
     mes, esActual, futuro, diaHoy, diasMes, diasQuedan,
@@ -209,8 +244,8 @@ export function calcular({ mes, recs, movs, creds, pagosCred, invs, aportes, cat
     cuotas: { total: cuotas, creditos: cuotasCred, compras: cuotasCompras, nCompras: compras.length },
     ahorro: { total: ahorro, items: ahorroItems },
     diaADia: { total: diaADia, gastado: diaADiaGastado, filas: necesarios, sobreRitmo, mesesCon },
-    ocio: { disponible: ocioDisponible, gastado: ocioGastado, queda: ocioQueda, porDia, normal: ocioNormal, filas: ocioFilas, ritmo: ocioRitmo },
-    comprometido,
+    ocio: { disponible: ocioDisponible, gastado: ocioGastado, queda, quedaMes: ocioQueda, porDia: porDiaF, normal: ocioNormal, filas: ocioFilas, ritmo: ocioRitmo },
+    comprometido, caja,
   };
 }
 const mesesIguales = (fecha, { y, m }) => { const d = parseISO(fecha); return d.getFullYear() === y && d.getMonth() === m; };
@@ -230,6 +265,7 @@ export function pendientes(recs, movs, t, hoyF = hoy(), dias = 30) {
 
 // Carga todo y calcula el plan del mes (para Inicio y el resumen).
 export async function cargar(mes = F.mesDe()) {
-  const [recs, movs, creds, pagosCred, invs, aportes, cats, t] = await Promise.all([recurrentes(), F.todosMovimientos(), C.creditos(), C.todosPagos(), F.inversiones(), F.todosAportes(), F.categorias(), F.tasas()]);
-  return { recs, movs, t, cats, plan: calcular({ mes, recs, movs, creds, pagosCred, invs, aportes, cats, t }) };
+  const [recs, movs, creds, pagosCred, invs, aportes, cats, t, ctas] = await Promise.all([recurrentes(), F.todosMovimientos(), C.creditos(), C.todosPagos(), F.inversiones(), F.todosAportes(), F.categorias(), F.tasas(), F.cuentas()]);
+  const saldos = await F.saldos(ctas, t);
+  return { recs, movs, t, cats, ctas, plan: calcular({ mes, recs, movs, creds, pagosCred, invs, aportes, cats, t, ctas, saldos }) };
 }

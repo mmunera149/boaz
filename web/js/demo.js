@@ -76,7 +76,8 @@ function seedFinanzas(h, id) {
   for (let k = 3; k >= 0; k--) {
     const ult = new Date(Y, M - k + 1, 0).getDate();
     for (let dd = 1; dd <= ult; dd++) { const f = fm(k, dd); if (f <= h && new Date(Y, M - k, dd).getDay() === 0) movimientos.push(mov('ingreso', 2100000, 'COP', 1, 'k9', 'c1', f, 'Salario')); }
-    for (const [n, v, dd, c, cta] of fijos) { const f = fm(k, dd); if (f < h) movimientos.push(mov('gasto', v, 'COP', 1, c, cta, f, n)); }
+    // La casa de este mes va pagada por partes (300 de 500)
+    for (const [n, v, dd, c, cta] of fijos) { const f = fm(k, dd); if (f < h) movimientos.push(mov('gasto', k === 0 && n === 'Casa' ? 300000 : v, 'COP', 1, c, cta, f, n)); }
     if (k === 0) continue;
     const g = (v, c, _cta, dd, n, cta = _cta === 'c3' ? 'c1' : _cta) => movimientos.push(mov('gasto', v + k * 7000, 'COP', 1, c, cta, fm(k, dd), n));
     g(610000, 'k1', 'c3', 4, 'Mercado'); g(35000, 'k1', 'c2', 8, 'Almuerzo'); g(42000, 'k1', 'c2', 15, 'Almuerzo'); g(38000, 'k1', 'c2', 22, 'Almuerzo'); g(120000, 'k1', 'c3', 26, 'Mercado de la semana');

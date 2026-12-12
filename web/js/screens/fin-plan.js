@@ -36,16 +36,19 @@ export function panelResumen(p) {
     <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px"><h3 style="margin: 0; font-weight: 400; font-size: 17px; letter-spacing: -0.01em">Plan del mes</h3><a href="#/finanzas/plan" style="font-size: 13px; color: #D3B36A">${sinPlan ? 'Armar' : 'Ver plan'}</a></div>
     ${sinPlan ? `<div style="margin-top: 12px; font-size: 14px; line-height: 1.5; color: rgba(255,255,255,0.7)">Agrega tu salario, tus gastos fijos y tus suscripciones. Boaz calcula lo que normalmente gastas y te dice cuánto te queda libre para ocio.</div>
       <a href="#/finanzas/plan" style="margin-top: 14px; display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 19px; background: ${ACC}; color: #10110C; font-size: 13px; font-weight: 600">${icon('plus', 14, 2)}Armar mi plan</a>` : `
-    <div style="margin-top: 14px; ${MONO}">LIBRE PARA OCIO</div>
+    <div style="margin-top: 14px; ${MONO}">${p.caja ? 'LIBRE PARA OCIO · HASTA FIN DE MES' : 'LIBRE PARA OCIO'}</div>
     <div style="margin-top: 4px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap"><span style="font-weight: 300; font-size: 34px; letter-spacing: -0.04em; color: ${q < 0 ? ROJO : '#F2F2EE'}">${F.cop(q)}</span>${p.esActual && q > 0 ? `<span style="font-size: 13px; color: rgba(255,255,255,0.6)">≈ ${F.cop(p.ocio.porDia)} por día</span>` : ''}</div>
     <div style="margin-top: 14px">${distribucion(p, { alto: 10, unaColumna: true })}</div>
     <div style="margin-top: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
-      ${mini('Entra', millones(p.ingresos.base), p.ingresos.recs.length ? `llegó ${pct(p.ingresos.llegado, p.ingresos.esperado)}%` : 'promedio')}
+      ${p.caja ? `${mini('Tienes hoy', millones(p.caja.tienes), p.caja.porEntrar ? `+ ${millones(p.caja.porEntrar)} por llegar` : 'en tus cuentas')}
+      ${mini('Por pagar', millones(p.caja.porPagarFijos + p.caja.porPagarCuotas + p.caja.ahorroPend), 'hasta fin de mes')}
+      ${mini('Día a día', millones(p.caja.diaFalta), 'lo que falta normal')}` : `${mini('Entra', millones(p.ingresos.base), p.ingresos.recs.length ? `llegó ${pct(p.ingresos.llegado, p.ingresos.esperado)}%` : 'promedio')}
       ${mini('Fijos', millones(p.fijos.total + p.cuotas.total), `pagado ${pct(p.fijos.pagado + p.cuotas.creditos.filter(x => x.pagada).reduce((s, x) => s + x.valor, 0) + p.cuotas.compras, p.fijos.total + p.cuotas.total)}%`)}
-      ${mini('Día a día', millones(p.diaADia.gastado), `de ${millones(p.diaADia.total)}`)}
+      ${mini('Día a día', millones(p.diaADia.gastado), `de ${millones(p.diaADia.total)}`)}`}
     </div>`}
   </section>`;
 }
+const cuenta = (l, v, signo, sub, href) => `<${href ? `a href="${href}"` : 'div'} style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 11px 0; color: #F2F2EE; border-top: 1px solid rgba(255,255,255,0.06)" class="pl-cta"><span style="min-width: 0"><span style="display: block; font-size: 13px">${l}</span>${sub ? `<span style="display: block; font-size: 11px; color: rgba(255,255,255,0.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(sub)}</span>` : ''}</span><span style="flex: none; font-size: 14px; color: ${signo === '+' ? UP : 'rgba(255,255,255,0.85)'}">${signo} ${F.cop(Math.abs(v))}</span></${href ? 'a' : 'div'}>`;
 const millones = v => Math.abs(v) >= 1e6 ? `$${(v / 1e6).toLocaleString('es-CO', { maximumFractionDigits: 1 })} M` : F.cop(v);
 const mini = (l, v, s) => `<div style="padding: 10px 12px; border-radius: 16px; background: rgba(255,255,255,0.05); min-width: 0"><div style="font-size: 11px; color: rgba(255,255,255,0.6)">${l}</div><div style="margin-top: 2px; font-size: 15px; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${v}</div><div style="font-size: 10px; color: rgba(255,255,255,0.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${s}</div></div>`;
 
@@ -59,8 +62,12 @@ export async function renderPlan(el, mesTxt, refrescar) {
 
   // ----- Hero -----
   const q = p.ocio.queda;
+  const k = p.caja;
   const usoOcio = p.ocio.disponible > 0 ? p.ocio.gastado / p.ocio.disponible * 100 : p.ocio.gastado ? 100 : 0;
-  const estado = p.ocio.disponible < 0
+  const estado = k ? (q < 0
+      ? `<span style="color: ${ROJO}">No te alcanza: lo que falta pagar supera lo que tienes y lo que te falta recibir por ${F.cop(-q)}.</span>`
+      : `${p.diasQuedan === 1 ? 'Queda 1 día' : `Quedan ${p.diasQuedan} días`}: puedes gastar unos <b style="font-weight: 500; color: #F2F2EE">${F.cop(p.ocio.porDia)}</b> por día en ocio sin descuadrarte.`)
+    : p.ocio.disponible < 0
     ? `<span style="color: ${ROJO}">Tu plan no alcanza: los gastos esperados superan lo que entra por ${F.cop(-p.ocio.disponible)}.</span>`
     : q < 0 ? `<span style="color: ${ROJO}">Te pasaste ${F.cop(-q)} en ocio este mes.</span>`
     : esActual && p.ocio.ritmo > p.ocio.disponible * 1.05 && p.diaHoy >= 5 ? `<span style="color: #D3B36A">A este ritmo gastarías ${F.cop(p.ocio.ritmo)} en ocio, más de lo que tienes.</span>`
@@ -69,12 +76,23 @@ export async function renderPlan(el, mesTxt, refrescar) {
   const nSal = p.ingresos.occ.length;
   const hero = `<section class="pl-hero" style="padding: 24px; ${CARD}; position: relative; isolation: isolate; overflow: hidden">
     <div aria-hidden="true" style="position: absolute; z-index: -1; right: -80px; top: -90px; width: 260px; height: 260px; border-radius: 50%; background: #CDD17E; opacity: 0.12; filter: blur(70px)"></div>
-    <div style="${MONO}">LIBRE PARA OCIO · ${F.nombreMes(mes).toUpperCase()}</div>
+    <div style="${MONO}">LIBRE PARA OCIO · ${k ? `HASTA EL ${p.diasMes} DE ${F.nombreMes(mes).split(' ')[0].toUpperCase()}` : F.nombreMes(mes).toUpperCase()}</div>
     <div style="margin-top: 8px; font-weight: 300; font-size: 52px; line-height: 1; letter-spacing: -0.05em; color: ${q < 0 ? ROJO : '#F2F2EE'}">${F.cop(q)}</div>
+    ${k ? `<div style="margin-top: 12px; font-size: 14px; line-height: 1.5; color: rgba(255,255,255,0.7)">${estado}</div>
+    <div style="margin-top: 16px; padding: 4px 16px; border-radius: 20px; background: rgba(255,255,255,0.04)">
+      ${cuenta('Tienes hoy en tus cuentas', k.tienes, '+', `${k.cuentas} ${k.cuentas === 1 ? 'cuenta' : 'cuentas'} · sin tarjetas de crédito`, '#/finanzas')}
+      ${k.porEntrar ? cuenta('Te falta recibir', k.porEntrar, '+', `${k.nEntrar} ${k.nEntrar === 1 ? 'pago' : 'pagos'} de tu salario este mes`) : ''}
+      ${k.porPagarFijos ? cuenta('Falta pagar de fijos y suscripciones', k.porPagarFijos, '−', `${k.nFijos} ${k.nFijos === 1 ? 'pago' : 'pagos'}`) : ''}
+      ${k.porPagarCuotas ? cuenta('Cuotas y tarjetas que vencen este mes', k.porPagarCuotas, '−', [...k.cuotasPend.map(x => x.c.nombre), ...k.tarjetas.map(x => `Tarjeta ${x.c.nombre}`)].join(', ')) : ''}
+      ${k.ahorroPend ? cuenta('Ahorro que falta', k.ahorroPend, '−', 'aportes del mes') : ''}
+      ${k.diaFalta ? cuenta('Día a día que falta', k.diaFalta, '−', 'comida, transporte… lo normal hasta fin de mes') : ''}
+      <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 12px 0; border-top: 1px solid rgba(255,255,255,0.18)"><span style="font-size: 14px">Queda para ocio</span><span style="font-size: 16px; color: ${q < 0 ? ROJO : '#CDD17E'}">${F.cop(q)}</span></div>
+    </div>
+    <div style="margin-top: 10px; font-size: 12px; line-height: 1.5; color: rgba(255,255,255,0.55)">Si gastas en ocio, baja tu saldo y baja esto. Si gastas de más en lo necesario, también. Lo que tocaba antes de que lo agregaras al plan se da por pagado.</div>` : `
     <div style="margin-top: 8px; font-size: 13px; color: rgba(255,255,255,0.6)">${p.ocio.disponible > 0 ? `de ${F.cop(p.ocio.disponible)} que te deja tu plan · llevas ${F.cop(p.ocio.gastado)}` : 'después de fijos, cuotas, ahorro y el día a día'}</div>
     ${p.ocio.disponible > 0 ? `<div style="margin-top: 12px">${barra(usoOcio, usoOcio > 100 ? ROJO : usoOcio > 80 ? ORO : '#CDD17E')}</div>` : ''}
-    <div style="margin-top: 12px; font-size: 14px; line-height: 1.5; color: rgba(255,255,255,0.7)">${estado}</div>
-    <div style="margin-top: 22px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px"><span style="${MONO}">CÓMO SE REPARTE LO QUE ENTRA</span><span style="font-size: 13px">${F.cop(p.ingresos.base)}</span></div>
+    <div style="margin-top: 12px; font-size: 14px; line-height: 1.5; color: rgba(255,255,255,0.7)">${estado}</div>`}
+    <div style="margin-top: 22px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px"><span style="${MONO}">${k ? 'CÓMO SE REPARTE EL MES COMPLETO' : 'CÓMO SE REPARTE LO QUE ENTRA'}</span><span style="font-size: 13px">${F.cop(p.ingresos.base)}</span></div>
     <div style="margin-top: 10px">${distribucion(p)}</div>
     <div style="margin-top: 12px; font-size: 12px; line-height: 1.5; color: rgba(255,255,255,0.55)">${p.ingresos.recs.length ? `Entra ${F.cop(p.ingresos.esperado)} de tus ingresos fijos${nSal ? ` (${nSal} ${nSal === 1 ? 'pago' : 'pagos'} este mes)` : ''}${p.ingresos.extra ? ` + ${F.cop(p.ingresos.extra)} extra` : ''}.` : p.ingresos.promIng ? `Sin salario registrado: uso tu promedio de ingresos de los últimos meses.` : 'Agrega tu salario para que el plan sea exacto.'} El día a día usa lo que normalmente gastas${p.diaADia.mesesCon ? ` (promedio de ${p.diaADia.mesesCon} ${p.diaADia.mesesCon === 1 ? 'mes' : 'meses'})` : ''} o tu tope si lo definiste.</div>
   </section>`;
@@ -83,6 +101,7 @@ export async function renderPlan(el, mesTxt, refrescar) {
   const pillSalario = o => {
     const d = diffDays(o.fecha, hoyF);
     if (o.mov) return `<span title="Llegó ${F.cop(o.valor)}" style="display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 17px; background: rgba(140,154,85,0.22); border: 1px solid rgba(140,154,85,0.5); font-size: 12px">${icon('check', 13, 2.2)}${corto(o.fecha)}</span>`;
+    if (o.pagado) return `<button data-registrar="${o.r.id}|${o.fecha}" style="display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 17px; border: 1px solid ${ORO}; color: #D3B36A; font-size: 12px">${corto(o.fecha)} · llegó ${millones(o.pagado)}</button>`;
     if (d <= 0) return `<button data-registrar="${o.r.id}|${o.fecha}" style="display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 17px; border: 1px solid ${ORO}; color: #D3B36A; font-size: 12px">${corto(o.fecha)} · ¿Llegó?</button>`;
     return `<span style="display: inline-flex; align-items: center; height: 34px; padding: 0 12px; border-radius: 17px; background: rgba(255,255,255,0.05); color: rgba(255,255,255,0.55); font-size: 12px">${corto(o.fecha)}</span>`;
   };
@@ -110,12 +129,13 @@ export async function renderPlan(el, mesTxt, refrescar) {
     const tono = pend && d < 0 ? ORO : pend && d <= 3 ? ORO : null;
     const sub = !occ.length ? `${PL.cadaCuanto(r)} · no toca este mes`
       : pagado ? `<span style="color: ${UP}">Pagado</span> · ${PL.cadaCuanto(r).toLowerCase()}`
+      : pend.pagado ? `<span style="color: #D3B36A" title="Pagaste ${F.cop(pend.pagado)}">Faltan ${F.cop(pend.falta)}</span>`
       : d < 0 ? `<span style="color: #D3B36A">Tocaba ${cuandoDias(d)} · ¿ya lo pagaste?</span>`
       : `<span style="${tono ? 'color: #D3B36A' : ''}">${d <= 7 ? `Toca ${cuandoDias(d)}` : `Toca el ${corto(pend.fecha).toLowerCase()}`}</span> · ${PL.cadaCuanto(r).toLowerCase()}`;
     return `<div style="display: flex; align-items: center; gap: 12px; padding: 12px 0; ${k ? LINEA : ''}">
       <button data-editar="${r.id}" style="display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; text-align: left; color: #F2F2EE">${chip(pagado ? 'check' : PL.iconoClase(r), 38, 12, pagado ? `color: ${UP}` : tono ? 'color: #D3B36A' : '')}<div style="flex: 1; min-width: 0"><div style="font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(r.nombre)}</div><div style="font-size: 12px; color: rgba(255,255,255,0.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${sub}</div></div></button>
-      <div style="text-align: right; flex: none"><div style="font-size: 15px">${F.dinero(r.monto, r.moneda)}</div>${r.moneda !== 'COP' ? `<div style="font-size: 11px; color: rgba(255,255,255,0.5)">≈ ${F.cop(Number(r.monto) * F.tasaDe(t, r.moneda))}</div>` : ''}</div>
-      ${pend ? `<button data-registrar="${r.id}|${pend.fecha}" style="flex: none; height: 32px; padding: 0 14px; border-radius: 16px; ${tono ? `background: ${ACC}; color: #10110C; font-weight: 600` : 'background: rgba(255,255,255,0.08); color: #F2F2EE'}; font-size: 12px">Pagar</button>` : ''}
+      <div style="text-align: right; flex: none"><div style="font-size: 15px">${F.dinero(r.monto, r.moneda)}</div>${pend?.pagado ? `<div style="margin-top: 5px; width: 64px; margin-left: auto">${barra(pct(pend.pagado, pend.esperado), ACC)}</div>` : r.moneda !== 'COP' ? `<div style="font-size: 11px; color: rgba(255,255,255,0.5)">≈ ${F.cop(Number(r.monto) * F.tasaDe(t, r.moneda))}</div>` : ''}</div>
+      ${pend ? `<button data-registrar="${r.id}|${pend.fecha}" style="flex: none; height: 32px; padding: 0 14px; border-radius: 16px; ${tono ? `background: ${ACC}; color: #10110C; font-weight: 600` : 'background: rgba(255,255,255,0.08); color: #F2F2EE'}; font-size: 12px">${pend.pagado ? 'Abonar' : 'Pagar'}</button>` : ''}
     </div>`;
   };
   const fijosR = p.fijos.recs.filter(r => r.clase !== 'suscripcion');
@@ -184,7 +204,7 @@ export async function renderPlan(el, mesTxt, refrescar) {
     <div class="plan-grid">
       ${hero}${ingresos}${fijos}${cuotas}${diaADia}${ocio}
     </div>
-    ${nota('Un pago fijo se marca como pagado cuando registras un gasto con el mismo nombre (o la misma categoría y un monto parecido) cerca de su fecha. Con “Pagar” lo registras en un toque.')}
+    ${nota('Un pago fijo se marca como pagado cuando registras un gasto con el mismo nombre cerca de su fecha. Con “Pagar” lo registras en un toque, todo o una parte: los abonos se suman hasta completar.')}
   </div>`;
 
   const nuevo = clase => abrirRecurrente({ clase, alGuardar: refrescar });
@@ -193,10 +213,8 @@ export async function renderPlan(el, mesTxt, refrescar) {
   el.querySelectorAll('[data-editar]').forEach(b => b.onclick = () => abrirRecurrente({ rec: recs.find(r => r.id === b.dataset.editar), alGuardar: refrescar }));
   el.querySelectorAll('[data-registrar]').forEach(b => b.onclick = async () => {
     const [id, fecha] = b.dataset.registrar.split('|');
-    const r = recs.find(x => x.id === id);
-    b.disabled = true;
-    try { await PL.registrar(r, fecha, t); toast(r.tipo === 'ingreso' ? `${r.nombre} registrado` : `${r.nombre} pagado`); refrescar(); }
-    catch (e) { console.error(e); toast('No se pudo registrar'); b.disabled = false; }
+    const o = [...p.ingresos.occ, ...p.fijos.occ].find(x => x.r.id === id && x.fecha === fecha);
+    if (o) abrirPago({ o, t, alGuardar: refrescar });
   });
   enlazarCalendario(el, p, hoyF);
   el.querySelector('[data-grupos]')?.addEventListener('click', () => abrirGrupos({ cats, alGuardar: refrescar }));
@@ -238,6 +256,45 @@ function enlazarCalendario(root, p, hoyF) {
   root.querySelectorAll('[data-dia]').forEach(b => b.onclick = () => mostrar(b.dataset.dia));
   const prox = Object.keys(ev).sort().find(f => f >= hoyF);
   mostrar(ev[hoyF] ? hoyF : prox || hoyF);
+}
+
+// ===================== Hoja: pagar (todo o una parte) =====================
+export async function abrirPago({ o, t, alGuardar }) {
+  const r = o.r, ing = r.tipo === 'ingreso';
+  const ctas = await F.cuentas();
+  const tasa = F.tasaDe(t, r.moneda || 'COP');
+  const falta = Math.round(o.falta / tasa * 100) / 100;
+  const def = r.cuenta_id || ctas.find(c => c.tipo === 'ahorros')?.id || ctas[0]?.id || '';
+  const { el, close } = openOverlay(`
+    ${encabezado(ing ? 'REGISTRAR INGRESO' : o.pagado ? 'ABONAR' : 'PAGAR', ing ? 'Registrar' : 'Pagar')}
+    <div style="margin-top: 18px; text-align: center">
+      <div style="font-size: 15px">${esc(r.nombre)}</div>
+      <div style="margin-top: 4px; font-size: 12px; color: rgba(255,255,255,0.55)">${o.pagado ? `${ing ? 'Ya llegó' : 'Ya pagaste'} ${F.cop(o.pagado)} de ${F.cop(o.esperado)} · ${ing ? 'faltan' : 'falta'} ${F.cop(o.falta)}` : `${F.dinero(r.monto, r.moneda)} · ${ing ? 'tocaba' : 'toca'} el ${fechaCorta(o.fecha).toLowerCase()}`}</div>
+    </div>
+    <div style="margin-top: 18px; display: flex; align-items: baseline; justify-content: center; gap: 6px"><span style="font-size: 22px; color: rgba(255,255,255,0.5)">${r.moneda === 'USD' ? 'US$' : r.moneda === 'EUR' ? '€' : '$'}</span><input name="monto" inputmode="decimal" value="${fmtInput(falta)}" style="width: 6ch; max-width: 80%; border: 0; background: transparent; font-size: 40px; font-weight: 300; letter-spacing: -0.04em; text-align: center; outline: none; color: #F2F2EE"></div>
+    <div style="margin-top: 10px; display: flex; justify-content: center; gap: 6px; flex-wrap: wrap">
+      ${[[falta, ing ? 'Todo' : o.pagado ? 'Lo que falta' : 'Todo'], ...(falta >= 20000 ? [[Math.round(falta / 2 / 1000) * 1000, 'La mitad']] : [])].map(([v, n]) => `<button type="button" data-rapido="${v}" style="height: 30px; padding: 0 14px; border-radius: 15px; font-size: 12px; background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.8)">${n} · ${F.dinero(v, r.moneda)}</button>`).join('')}
+    </div>
+    <div class="group mt16">${campo('banco', ing ? 'Llega a' : 'Sale de', sel('cuenta_id', ctas.map(c => [c.id, c.nombre]), def))}</div>
+    <p class="tiny faint" style="margin: 10px 4px 0; line-height: 1.5">${ing ? 'Si te llegó menos (o por partes), escribe lo que llegó: lo que falte queda pendiente.' : 'Puedes pagar una parte ahora y el resto después: Boaz suma los abonos y te sigue recordando lo que falta.'}</p>`);
+  const sheet = el.querySelector('.sheet');
+  const inp = sheet.querySelector('[name=monto]');
+  const ancho = () => { inp.style.width = `${Math.max(2, inp.value.length) * 0.62 + 0.4}em`; };
+  inp.oninput = ancho;
+  inp.onblur = () => { inp.value = fmtInput(inp.value); ancho(); };
+  sheet.querySelectorAll('[data-rapido]').forEach(b => b.onclick = () => { inp.value = fmtInput(b.dataset.rapido); ancho(); });
+  ancho();
+  cerrarCon(sheet, close, async () => {
+    const monto = numero(inp.value);
+    if (!(monto > 0)) return toast('Escribe cuánto');
+    try {
+      await PL.registrar(r, o.fecha, t, { monto, cuenta_id: sheet.querySelector('[name=cuenta_id]').value || null });
+      close();
+      const completo = monto * tasa >= o.falta * 0.97;
+      toast(ing ? `${r.nombre} registrado` : completo ? `${r.nombre} pagado` : `Abonaste ${F.dinero(monto, r.moneda)} a ${r.nombre}`);
+      alGuardar?.();
+    } catch (e) { console.error(e); toast('No se pudo registrar'); }
+  });
 }
 
 // Menú: qué quieres agregar

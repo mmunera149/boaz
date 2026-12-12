@@ -234,3 +234,6 @@ a.ind:hover, .panel a:hover { filter: brightness(1.08); }
   .pl-fijos, .pl-dia, .pl-cuotas, .pl-ocio { grid-column: span 6; }
 }
 .plan-leyenda.uno { grid-template-columns: minmax(0, 1fr) !important; }
+
+/* Plan del mes: cuentas de la caja */
+.pl-cta:first-child { border-top: 0 !important; }
