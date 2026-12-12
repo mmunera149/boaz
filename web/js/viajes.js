@@ -165,6 +165,8 @@ export function codigoDe(texto, PAISES) {
 }
 export const bandera = c => c && c.length === 2 ? String.fromCodePoint(...[...c.toUpperCase()].map(l => 0x1F1A5 + l.charCodeAt(0))) : '';
 // Un país marcado en el mapa sin viaje (lo guardamos como viaje hecho sin fechas cuyo destino es el país)
+// El país donde vives: una marca del mapa con anio_meta = 0
+export const esCasa = v => soloPais(v) && v.anio_meta === 0;
 export const soloPais = v => v.estado === 'hecho' && !v.inicio && norm(v.destino) === norm(v.pais);
 // Qué países has visitado (verde) y cuáles tienes en plan o idea (oro)
 export function mapa(vs, PAISES, h = hoy()) {
@@ -176,11 +178,13 @@ export function mapa(vs, PAISES, h = hoy()) {
     if (!dest.has(c)) dest.set(c, []);
     dest.get(c).push(v);
   }
+  const filaCasa = vs.find(esCasa);
+  const casa = filaCasa ? codigoDe(filaCasa.pais, PAISES) : null;
   for (const c of visitados.keys()) planes.delete(c);
   const info = Object.fromEntries(PAISES.map(p => [p[0], p]));
   const cont = {};
   for (const k of Object.keys(CONTINENTES)) cont[k] = { total: PAISES.filter(p => p[2] === k).length, n: 0 };
   for (const c of visitados.keys()) { const k = info[c]?.[2]; if (cont[k]) cont[k].n++; }
-  return { visitados, planes, info, cont, pct: visitados.size / TOTAL_MUNDO, continentes: Object.values(cont).filter(x => x.n).length };
+  return { casa, filaCasa, visitados, planes, info, cont, pct: visitados.size / TOTAL_MUNDO, continentes: Object.values(cont).filter(x => x.n).length };
 }
 const V_ESTADO = (v, h) => estadoDe(v, h);

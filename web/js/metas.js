@@ -45,7 +45,7 @@ export async function opciones() {
   await Promise.all([
     import('./gym.js').then(async G => { const d = await G.todo(); out.ejercicios = G.principales(d, 40).concat(d.ejercicios).filter((e, i, a) => e && a.indexOf(e) === i); }).catch(() => {}),
     import('./habitos.js').then(async H => { out.habitos = (await H.todo()).habitos; }).catch(() => {}),
-    import('./viajes.js').then(async V => { const ord = { plan: 0, idea: 1, hecho: 2 }; out.viajes = (await V.todos()).sort((x, y) => ord[V.estadoDe(x)] - ord[V.estadoDe(y)]); }).catch(() => {}),
+    import('./viajes.js').then(async V => { const ord = { plan: 0, idea: 1, hecho: 2 }; out.viajes = (await V.todos()).filter(v => !V.soloPais(v)).sort((x, y) => ord[V.estadoDe(x)] - ord[V.estadoDe(y)]); }).catch(() => {}),
     import('./finanzas.js').then(async F => { out.cuentas = (await F.cuentas()).filter(c => c.tipo !== 'tarjeta'); out.ahorros = await F.metasAhorro(); }).catch(() => {}),
   ]);
   return out;

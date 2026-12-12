@@ -259,6 +259,7 @@ function seedViajes(h, id) {
     v(5, 'Guatapé', 'Colombia', `${a}-08-15`, `${a}-08-17`, 'hecho', a),
     v(6, 'Bogotá', 'Colombia', `${a}-10-06`, `${a}-10-08`, 'hecho', a),
     v(7, 'Estados Unidos', 'Estados Unidos', null, null, 'hecho', null),
+    v(10, 'Colombia', 'Colombia', null, null, 'hecho', 0),
     v(8, 'Panamá', 'Panamá', null, null, 'hecho', null),
     v(9, 'México', 'México', null, null, 'hecho', null),
   ];

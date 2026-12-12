@@ -398,9 +398,9 @@ function abrirAhorroNuevo({ v, total, ahorros, alGuardar }) {
 
 // ===================== Mi mapa =====================
 const pctTxt = p => { const x = p * 100; return (x > 0 && x < 1 ? x.toFixed(1).replace('.', ',') : Math.round(x)) + '%'; };
-const COLOR_VISITADO = '#A9B677', COLOR_PLAN = 'rgba(201,162,74,0.75)', COLOR_TIERRA = '#2A2A25';
+const COLOR_CASA = '#E2DD8E', COLOR_VISITADO = '#A9B677', COLOR_PLAN = 'rgba(201,162,74,0.75)', COLOR_TIERRA = '#2A2A25';
 function svgMapa(MD, mp, { interactivo = false } = {}) {
-  const color = c => mp.visitados.has(c) ? COLOR_VISITADO : mp.planes.has(c) ? COLOR_PLAN : COLOR_TIERRA;
+  const color = c => c === mp.casa ? COLOR_CASA : mp.visitados.has(c) ? COLOR_VISITADO : mp.planes.has(c) ? COLOR_PLAN : COLOR_TIERRA;
   const formas = MD.PAISES.map(p => p[3] ? `<path d="${p[3]}" fill="${color(p[0])}" ${interactivo ? `data-pais="${p[0]}"` : ''} stroke="#0B0B09" stroke-width="0.5" vector-effect="non-scaling-stroke"/>` : '').join('');
   // Los países pequeños (islas) se ven como un punto; los grises solo en el mapa grande
   const puntos = MD.PAISES.filter(p => p[6] && (interactivo || color(p[0]) !== COLOR_TIERRA)).map(p => `<circle cx="${p[4]}" cy="${p[5]}" r="${interactivo ? 3 : 4}" fill="${color(p[0]) === COLOR_TIERRA ? '#3A3A33' : color(p[0])}" ${interactivo ? `data-pais="${p[0]}"` : ''}/>`).join('');
@@ -417,7 +417,14 @@ async function pantallaMapa(el) {
   const nombre = c => mp.info[c]?.[1] || c;
   const filaPais = (c, i, sub) => `<button data-pais-fila="${c}" style="width: 100%; text-align: left; display: flex; align-items: center; gap: 12px; padding: 12px 0; ${i ? LINEA : ''}"><span style="font-size: 24px; line-height: 1; width: 30px; text-align: center">${V.bandera(c)}</span><span style="flex: 1; min-width: 0; font-size: 15px">${esc(nombre(c))}</span><span style="font-size: 12px; color: rgba(255,255,255,0.55); text-align: right">${esc(sub)}</span></button>`;
   const subVis = c => { const xs = mp.visitados.get(c).filter(v => !V.soloPais(v)); return xs.length ? xs.map(v => v.destino).filter(d => V.codigoDe(d, MD.PAISES) !== c).slice(0, 2).join(', ') || `${xs.length} ${xs.length === 1 ? 'viaje' : 'viajes'}` : 'marcado'; };
-  const visitados = [...mp.visitados.keys()].sort((a, b) => nombre(a).localeCompare(nombre(b), 'es'));
+  const visitados = [...mp.visitados.keys()].filter(c => c !== mp.casa).sort((a, b) => nombre(a).localeCompare(nombre(b), 'es'));
+  const viajesEn = c => (mp.visitados.get(c) || []).filter(v => !V.soloPais(v));
+  const casaHtml = mp.casa ? `<button data-pais-fila="${mp.casa}" style="margin-top: 18px; width: 100%; text-align: left; padding: 16px 18px; border-radius: 26px; background: linear-gradient(160deg, rgba(226,221,142,0.16), rgba(226,221,142,0.03)); border: 1px solid rgba(226,221,142,0.3); display: flex; align-items: center; gap: 14px">
+      <span style="font-size: 34px; line-height: 1">${V.bandera(mp.casa)}</span>
+      <div style="flex: 1; min-width: 0"><div style="${MONO}; color: ${COLOR_CASA}">VIVES EN</div><div style="margin-top: 2px; font-size: 20px; letter-spacing: -0.02em">${esc(nombre(mp.casa))}</div><div style="font-size: 12px; color: rgba(255,255,255,0.55)">${viajesEn(mp.casa).length ? `${viajesEn(mp.casa).length} ${viajesEn(mp.casa).length === 1 ? 'viaje' : 'viajes'} dentro del país` : 'Tu país de residencia'}</div></div>
+      <span style="color: ${COLOR_CASA}">${icon('inicio', 18)}</span></button>`
+    : `<button data-buscar-casa style="margin-top: 18px; width: 100%; text-align: left; padding: 14px 18px; ${CARD}; border-radius: 22px; display: flex; align-items: center; gap: 12px"><span style="width: 40px; height: 40px; flex: none; border-radius: 13px; background: rgba(226,221,142,0.12); color: ${COLOR_CASA}; display: grid; place-items: center">${icon('inicio', 18)}</span><div style="flex: 1"><div style="font-size: 15px">¿Dónde vives?</div><div style="font-size: 12px; color: rgba(255,255,255,0.55)">Marca tu país de residencia</div></div><span style="opacity: .5">${icon('next', 16)}</span></button>`;
+  const porCont = Object.entries(V.CONTINENTES).map(([k, nm]) => { const xs = visitados.filter(c => mp.info[c]?.[2] === k); return xs.length ? `<div style="margin-top: 20px; display: flex; justify-content: space-between; align-items: baseline"><span style="${MONO}">${nm.toUpperCase()}</span><span style="font-size: 12px; color: rgba(255,255,255,0.5)">${xs.length + (mp.info[mp.casa]?.[2] === k ? 1 : 0)} de ${mp.cont[k].total}</span></div><section style="margin-top: 8px; padding: 2px 18px; ${CARD}">${xs.map((c, i) => filaPais(c, i, subVis(c))).join('')}</section>` : ''; }).join('');
   const planes = [...mp.planes.keys()].sort((a, b) => nombre(a).localeCompare(nombre(b), 'es'));
   const n = mp.visitados.size;
 
@@ -439,14 +446,13 @@ async function pantallaMapa(el) {
           <div data-mapa style="position: relative; border-radius: 18px; overflow: hidden; background: #0B0B09; touch-action: none; cursor: grab">${svgMapa(MD, mp, { interactivo: true })}
             <div style="position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 6px">${[['+', 'Acercar', 'zin'], ['−', 'Alejar', 'zout']].map(([t, l, k]) => `<button data-${k} aria-label="${l}" style="width: 34px; height: 34px; border-radius: 50%; background: rgba(20,20,18,0.85); border: 1px solid rgba(255,255,255,0.14); font-size: 18px; display: grid; place-items: center">${t}</button>`).join('')}</div>
           </div>
-          <div style="margin: 10px 6px 2px; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: rgba(255,255,255,0.6)"><span><span style="color: ${COLOR_VISITADO}">●</span> Visitados</span><span><span style="color: #C9A24A">●</span> En tus planes</span><span style="margin-left: auto">Toca un país para marcarlo</span></div>
+          <div style="margin: 10px 6px 2px; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: rgba(255,255,255,0.6)">${mp.casa ? `<span><span style="color: ${COLOR_CASA}">●</span> Tu casa</span>` : ''}<span><span style="color: ${COLOR_VISITADO}">●</span> Visitados</span><span><span style="color: #C9A24A">●</span> En tus planes</span><span style="margin-left: auto">Toca un país para marcarlo</span></div>
         </section>
-        ${h2('Por continente')}
-        <section style="margin-top: 12px; padding: 8px 18px; ${CARD}">${Object.entries(V.CONTINENTES).map(([k, nm], i) => { const c = mp.cont[k]; return `<div style="padding: 10px 0; ${i ? LINEA : ''}"><div style="display: flex; justify-content: space-between; font-size: 14px"><span>${nm}</span><span style="color: rgba(255,255,255,0.6)">${c.n} de ${c.total}</span></div><div style="margin-top: 7px">${barrita(c.n / c.total, c.n ? ACC : 'transparent', '100%', 5)}</div></div>`; }).join('')}</section>
       </div>
       <div class="vj-m-der">
-        ${h2('Países visitados', `<span style="font-size: 13px; color: rgba(255,255,255,0.6)">${n}</span>`)}
-        <section style="margin-top: 12px; padding: 2px 18px; ${CARD}">${visitados.length ? visitados.map((c, i) => filaPais(c, i, subVis(c))).join('') : `<div style="padding: 16px 0; font-size: 13px; line-height: 1.5; color: rgba(255,255,255,0.6)">Toca en el mapa los países donde ya has estado, o usa el +. Los viajes que marques como hechos también se pintan solos.</div>`}</section>
+        ${casaHtml}
+        ${h2(mp.casa ? 'Otros países' : 'Países visitados', `<span style="font-size: 13px; color: rgba(255,255,255,0.6)">${visitados.length}</span>`)}
+        ${visitados.length ? porCont : `<section style="margin-top: 12px; padding: 2px 18px; ${CARD}">`}${visitados.length ? '' : `<div style="padding: 16px 0; font-size: 13px; line-height: 1.5; color: rgba(255,255,255,0.6)">Toca en el mapa los países donde ya has estado, o usa el +. Los viajes que marques como hechos también se pintan solos.</div></section>`}
         ${planes.length ? `${h2('En tus planes', `<span style="font-size: 13px; color: #D3B36A">${planes.length}</span>`)}<section style="margin-top: 12px; padding: 2px 18px; ${CARD}">${planes.map((c, i) => filaPais(c, i, mp.planes.get(c).map(v => v.destino).filter(d => V.codigoDe(d, MD.PAISES) !== c).slice(0, 2).join(', ') || (mp.planes.get(c).some(v => v.estado === 'plan') ? 'en plan' : 'idea'))).join('')}</section>` : ''}
         ${nota('Se cuentan 195 países en el mundo. Los países se toman del campo "País" de cada viaje.')}
       </div>
@@ -456,6 +462,7 @@ async function pantallaMapa(el) {
   const abrir = c => abrirPais({ c, MD, mp, alCambiar: re });
   el.querySelectorAll('[data-pais-fila]').forEach(b => b.addEventListener('click', () => abrir(b.dataset.paisFila)));
   el.querySelector('[data-buscar]').addEventListener('click', () => abrirBuscar({ MD, mp, alElegir: abrir }));
+  el.querySelector('[data-buscar-casa]')?.addEventListener('click', () => abrirBuscar({ MD, mp, alElegir: abrir, titulo: '¿EN QUÉ PAÍS VIVES?' }));
   activarMapa(el.querySelector('[data-mapa]'), MD, abrir);
 }
 
@@ -506,23 +513,35 @@ function activarMapa(caja, MD, alTocar) {
 function abrirPais({ c, MD, mp, alCambiar }) {
   const p = mp.info[c]; if (!p) return;
   const vis = mp.visitados.get(c) || [], pl = mp.planes.get(c) || [];
-  const reales = vis.filter(v => !V.soloPais(v)), marcas = vis.filter(V.soloPais);
+  const reales = vis.filter(v => !V.soloPais(v)), marcas = vis.filter(V.soloPais), esCasa = mp.casa === c;
   const viajes = [...reales, ...pl];
   const { el, close } = openOverlay(`
     <div style="margin-top: 16px; text-align: center"><div style="font-size: 56px; line-height: 1">${V.bandera(c)}</div>
       <div style="margin-top: 10px; font-weight: 300; font-size: 32px; letter-spacing: -0.04em">${esc(p[1])}</div>
-      <div style="margin-top: 4px; font-size: 13px; color: ${vis.length ? COLOR_VISITADO : pl.length ? '#D3B36A' : 'rgba(255,255,255,0.55)'}">${vis.length ? 'Ya estuviste aquí' : pl.length ? 'Está en tus planes' : esc(V.CONTINENTES[p[2]] || '')}</div></div>
+      <div style="margin-top: 4px; font-size: 13px; color: ${esCasa ? COLOR_CASA : vis.length ? COLOR_VISITADO : pl.length ? '#D3B36A' : 'rgba(255,255,255,0.55)'}">${esCasa ? 'Tu país de residencia' : vis.length ? 'Ya estuviste aquí' : pl.length ? 'Está en tus planes' : esc(V.CONTINENTES[p[2]] || '')}</div></div>
     ${viajes.length ? `<section style="margin-top: 18px; padding: 2px 16px; ${CARD}; border-radius: 22px">${viajes.map((v, i) => `<a href="#/viajes/${v.id}" data-ir style="display: flex; align-items: center; gap: 12px; padding: 12px 0; color: #F2F2EE; ${i ? LINEA : ''}"><span style="flex: 1; min-width: 0; font-size: 15px">${esc(v.destino)}</span><span style="font-size: 12px; color: rgba(255,255,255,0.55)">${esc(V.estadoDe(v) === 'hecho' ? [V.mesDe(v), v.inicio?.slice(0, 4)].filter(Boolean).join(' ') || 'hecho' : v.estado === 'plan' ? 'en plan' : 'idea')}</span><span style="opacity: .5">${icon('next', 14)}</span></a>`).join('')}</section>` : ''}
     <div style="margin-top: 18px; display: flex; flex-direction: column; gap: 10px">
       ${!vis.length ? boton('data-estuve', 'Ya estuve aquí') : ''}
-      ${!reales.length && marcas.length ? `<div style="font-size: 12px; line-height: 1.5; color: rgba(255,255,255,0.5); text-align: center">Lo marcaste en el mapa, sin un viaje.</div>` : ''}
+      ${!reales.length && marcas.length && !esCasa ? `<div style="font-size: 12px; line-height: 1.5; color: rgba(255,255,255,0.5); text-align: center">Lo marcaste en el mapa, sin un viaje.</div>` : ''}
       <button data-planear style="width: 100%; height: 48px; border-radius: 24px; background: rgba(201,162,74,0.16); color: #D3B36A; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 6px">${icon('viaje', 15)}${reales.length ? 'Planear otro viaje aquí' : 'Planear un viaje aquí'}</button>
-      ${marcas.length ? botonSuave('data-quitar', 'Quitar del mapa', 'close') : ''}
+      ${esCasa ? botonSuave('data-nocasa', 'Ya no vivo aquí', 'close') : `<button data-casa style="width: 100%; height: 44px; border-radius: 22px; background: rgba(226,221,142,0.1); color: ${COLOR_CASA}; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 6px">${icon('inicio', 14)}Vivo en ${esc(p[1])}</button>`}
+      ${marcas.length && !esCasa ? botonSuave('data-quitar', 'Quitar del mapa', 'close') : ''}
     </div>`);
   const sh = el.querySelector('.sheet');
   sh.querySelectorAll('[data-ir]').forEach(a => a.addEventListener('click', () => close()));
   sh.querySelector('[data-estuve]')?.addEventListener('click', async () => {
     try { await V.guardar({ destino: p[1], pais: p[1], estado: 'hecho', moneda: 'COP' }); close(); toast(`${p[1]} marcado en tu mapa`); alCambiar(); } catch (e) { console.error(e); toast(errorV(e)); }
+  });
+  sh.querySelector('[data-casa]')?.addEventListener('click', async () => {
+    try {
+      if (mp.filaCasa) await V.guardar({ id: mp.filaCasa.id, anio_meta: null }); // la anterior queda como visitada
+      if (marcas[0]) await V.guardar({ id: marcas[0].id, anio_meta: 0 });
+      else await V.guardar({ destino: p[1], pais: p[1], estado: 'hecho', moneda: 'COP', anio_meta: 0 });
+      close(); toast(`Vives en ${p[1]}`); alCambiar();
+    } catch (e) { console.error(e); toast(errorV(e)); }
+  });
+  sh.querySelector('[data-nocasa]')?.addEventListener('click', async () => {
+    try { await V.guardar({ id: mp.filaCasa.id, anio_meta: null }); close(); toast('Listo, sigue en tu mapa como visitado'); alCambiar(); } catch (e) { console.error(e); toast(errorV(e)); }
   });
   sh.querySelector('[data-quitar]')?.addEventListener('click', async () => {
     try { for (const v of marcas) await V.borrar(v.id); close(); toast(`${p[1]} quitado del mapa`); alCambiar(); } catch (e) { console.error(e); toast(errorV(e)); }
@@ -530,10 +549,10 @@ function abrirPais({ c, MD, mp, alCambiar }) {
   sh.querySelector('[data-planear]').addEventListener('click', () => { close(); abrirViaje({ pre: { pais: p[1] }, alGuardar: (v, nuevo) => { if (nuevo) location.hash = `#/viajes/${v.id}`; else alCambiar(); } }); });
 }
 
-function abrirBuscar({ MD, mp, alElegir }) {
+function abrirBuscar({ MD, mp, alElegir, titulo = 'MARCAR UN PAÍS' }) {
   const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const fila = p => `<button data-c="${p[0]}" style="width: 100%; text-align: left; display: flex; align-items: center; gap: 12px; padding: 11px 4px; border-top: 1px solid rgba(255,255,255,0.07)"><span style="font-size: 22px; width: 28px; text-align: center">${V.bandera(p[0])}</span><span style="flex: 1; font-size: 15px">${esc(p[1])}</span>${mp.visitados.has(p[0]) ? `<span style="color: ${COLOR_VISITADO}">${icon('check', 16, 2)}</span>` : mp.planes.has(p[0]) ? `<span style="font-size: 11px; color: #D3B36A">EN PLANES</span>` : ''}</button>`;
-  const { el, close } = openOverlay(`<div style="margin-top: 12px; ${MONO}; text-align: center">MARCAR UN PAÍS</div>
+  const { el, close } = openOverlay(`<div style="margin-top: 12px; ${MONO}; text-align: center">${titulo}</div>
     <div class="group mt16"><div class="field">${icon('search')}<input name="q" placeholder="Busca un país" autocomplete="off" autofocus style="text-align: left"></div></div>
     <div data-res style="margin-top: 8px; max-height: 52vh; overflow-y: auto"></div>`);
   const sh = el.querySelector('.sheet'), res = sh.querySelector('[data-res]'), q = sh.querySelector('[name=q]');
