@@ -218,7 +218,8 @@ export function calcular({ mes, recs, movs, creds, pagosCred, invs, aportes, cat
   // 7. Con lo que cuentas de verdad (solo el mes en curso): la plata que tienes hoy en tus cuentas,
   // más lo que falta que te llegue, menos lo que falta pagar hasta fin de mes. Lo que sobra es para ocio.
   let caja = null;
-  const deDinero = ctas.filter(c => c.tipo !== 'tarjeta');
+  // Solo la plata para gastar: cuentas y efectivo. No cuentan tarjetas de crédito ni la plata guardada.
+  const deDinero = ctas.filter(c => c.tipo === 'ahorros' || c.tipo === 'efectivo');
   if (esActual && saldos && deDinero.length && activos.length) {
     const tienes = deDinero.reduce((s, c) => s + (saldos[c.id] || 0) * F.tasaDe(t, c.moneda), 0);
     const porEntrarOcc = ingOcc.filter(o => !o.mov);

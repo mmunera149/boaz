@@ -217,7 +217,7 @@ export async function renderPlan(el, mesTxt, refrescar) {
     if (o) abrirPago({ o, t, alGuardar: refrescar });
   });
   enlazarCalendario(el, p, hoyF);
-  el.querySelector('[data-cuadrar]')?.addEventListener('click', async () => { const ctas = await F.cuentas(); abrirCuadrar({ ctas, saldos: await F.saldos(ctas, t), alGuardar: refrescar }); });
+  el.querySelector('[data-cuadrar]')?.addEventListener('click', async () => { const ctas = await F.cuentas(); abrirCuadrar({ ctas, saldos: await F.saldos(ctas, t), t, alGuardar: refrescar }); });
   el.querySelector('[data-grupos]')?.addEventListener('click', () => abrirGrupos({ cats, alGuardar: refrescar }));
 }
 
@@ -300,24 +300,45 @@ export async function abrirPago({ o, t, alGuardar }) {
 
 // ===================== Hoja: cuadrar saldos con la realidad =====================
 // Escribes cuánto tienes de verdad en cada cuenta y Boaz ajusta el saldo inicial; los movimientos no se tocan.
-export function abrirCuadrar({ ctas, saldos, alGuardar }) {
+export function abrirCuadrar({ ctas, saldos, t = {}, alGuardar }) {
   const lista = ctas.filter(c => c.tipo !== 'tarjeta');
-  const { el, close } = openOverlay(`
-    ${encabezado('¿CUÁNTO TIENES HOY?')}
-    <p style="margin: 16px 4px 0; font-size: 13px; line-height: 1.5; color: rgba(255,255,255,0.65)">Escribe lo que tienes de verdad en cada cuenta y en efectivo. Boaz ajusta el saldo sin borrar tus movimientos. Las tarjetas de crédito no cuentan aquí.</p>
-    <div style="margin-top: 14px; display: grid; gap: 8px">${lista.map(c => `<label style="display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 18px; background: rgba(255,255,255,0.05)">${chip(c.tipo === 'efectivo' ? 'efectivo' : 'banco', 34, 11)}<span style="flex: 1; min-width: 0"><span style="display: block; font-size: 14px">${esc(c.nombre)}</span><span style="display: block; font-size: 11px; color: rgba(255,255,255,0.5)">Boaz tiene ${F.dinero(saldos[c.id] || 0, c.moneda)}</span></span><input data-cta="${c.id}" inputmode="decimal" value="${fmtInput(Math.round((saldos[c.id] || 0) * 100) / 100)}" placeholder="0" style="width: 130px; border: 0; background: transparent; text-align: right; font-size: 17px; outline: none; color: #F2F2EE"></label>`).join('')}</div>`);
+  const tipo = Object.fromEntries(lista.map(c => [c.id, c.tipo]));
+  const valor = Object.fromEntries(lista.map(c => [c.id, fmtInput(Math.round((saldos[c.id] || 0) * 100) / 100) || '0']));
+  const fila = c => {
+    const guardada = tipo[c.id] === 'inversion';
+    return `<div style="padding: 12px 14px; border-radius: 18px; background: rgba(255,255,255,0.05); ${guardada ? 'opacity: .75' : ''}">
+      <div style="display: flex; align-items: center; gap: 12px">${chip(c.tipo === 'efectivo' ? 'efectivo' : guardada ? 'escudo' : 'banco', 34, 11)}<span style="flex: 1; min-width: 0"><span style="display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(c.nombre)}</span><span style="display: block; font-size: 11px; color: rgba(255,255,255,0.5)">Boaz tiene ${F.dinero(saldos[c.id] || 0, c.moneda)}</span></span><input data-cta="${c.id}" inputmode="decimal" value="${esc(valor[c.id])}" placeholder="0" aria-label="Saldo real de ${esc(c.nombre)}" style="width: 130px; border: 0; background: transparent; text-align: right; font-size: 17px; outline: none; color: #F2F2EE"></div>
+      ${c.tipo === 'efectivo' ? '' : `<div class="seg" style="margin: 10px 0 0; font-size: 12px">${[['ahorros', 'Para gastar'], ['inversion', 'Guardada, no la cuento']].map(([k, n]) => `<button type="button" data-tipo="${c.id}|${k}" class="${tipo[c.id] === k ? 'on' : ''}">${n}</button>`).join('')}</div>`}
+    </div>`;
+  };
+  const html = () => `${encabezado('¿CON CUÁNTO CUENTAS HOY?')}
+    <p style="margin: 16px 4px 0; font-size: 13px; line-height: 1.5; color: rgba(255,255,255,0.65)">Escribe lo que tienes de verdad en cada cuenta. Si una cuenta es plata guardada (un bolsillo, ahorro programado, CDT…), márcala como <b style="font-weight: 500; color: #F2F2EE">guardada</b> y no se suma a lo que tienes para gastar. Las tarjetas de crédito nunca cuentan.</p>
+    <div style="margin-top: 14px; display: grid; gap: 8px">${lista.map(fila).join('')}</div>
+    <div data-total style="margin-top: 12px; padding: 0 4px; display: flex; justify-content: space-between; font-size: 14px"></div>`;
+  const { el, close } = openOverlay(html());
   const sheet = el.querySelector('.sheet');
-  sheet.querySelectorAll('[data-cta]').forEach(i => { i.onfocus = () => i.select(); i.onblur = () => { i.value = fmtInput(i.value); }; });
-  cerrarCon(sheet, close, async () => {
+  const total = () => {
+    const v = lista.filter(c => tipo[c.id] !== 'inversion').reduce((s, c) => s + numero(valor[c.id]) * (F.tasaDe(t, c.moneda) || 0), 0);
+    sheet.querySelector('[data-total]').innerHTML = `<span style="color: rgba(255,255,255,0.6)">Para gastar hoy</span><b style="font-weight: 500">${F.cop(v)}</b>`;
+  };
+  const enlazar = () => {
+    cerrarCon(sheet, close, guardar);
+    sheet.querySelectorAll('[data-cta]').forEach(i => { i.onfocus = () => i.select(); i.oninput = () => { valor[i.dataset.cta] = i.value; total(); }; i.onblur = () => { i.value = valor[i.dataset.cta] = fmtInput(i.value) || '0'; }; });
+    sheet.querySelectorAll('[data-tipo]').forEach(b => b.onclick = () => { const [id, k] = b.dataset.tipo.split('|'); tipo[id] = k; sheet.innerHTML = '<span class="handle" aria-hidden="true"></span>' + html(); enlazar(); });
+    total();
+  };
+  const guardar = async () => {
     try {
-      for (const i of sheet.querySelectorAll('[data-cta]')) {
-        const c = lista.find(x => x.id === i.dataset.cta), real = numero(i.value), antes = saldos[c.id] || 0;
-        if (Math.abs(real - antes) < 0.005) continue;
-        await F.guardarCuenta({ id: c.id, saldo_inicial: Math.round(((Number(c.saldo_inicial) || 0) + real - antes) * 100) / 100 });
+      for (const c of lista) {
+        const real = numero(valor[c.id]), antes = saldos[c.id] || 0, cambio = {};
+        if (Math.abs(real - antes) >= 0.005) cambio.saldo_inicial = Math.round(((Number(c.saldo_inicial) || 0) + real - antes) * 100) / 100;
+        if (tipo[c.id] !== c.tipo) cambio.tipo = tipo[c.id];
+        if (Object.keys(cambio).length) await F.guardarCuenta({ id: c.id, ...cambio });
       }
-      close(); toast('Saldos ajustados'); alGuardar?.();
+      close(); toast('Listo, cuadrado'); alGuardar?.();
     } catch (e) { console.error(e); toast('No se pudo guardar'); }
-  });
+  };
+  enlazar();
 }
 
 // Menú: qué quieres agregar

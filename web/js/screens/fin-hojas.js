@@ -85,7 +85,7 @@ export async function abrirMovimiento({ mov = null, tipo = 'gasto', alGuardar } 
 }
 
 // ===================== Cuenta =====================
-const TIPOS_CUENTA = [['ahorros', 'Ahorros / banco'], ['efectivo', 'Efectivo'], ['tarjeta', 'Tarjeta de crédito']];
+const TIPOS_CUENTA = [['ahorros', 'Ahorros / banco'], ['efectivo', 'Efectivo'], ['inversion', 'Plata guardada (no para gastar)'], ['tarjeta', 'Tarjeta de crédito']];
 export async function abrirCuenta({ cuenta = null, alGuardar } = {}) {
   const c = cuenta ? { ...cuenta } : { nombre: '', tipo: 'ahorros', moneda: 'COP', saldo_inicial: 0 };
   const dias = [['', '—'], ...Array.from({ length: 31 }, (_, i) => [i + 1, `Día ${i + 1}`])];
