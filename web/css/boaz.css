@@ -259,3 +259,16 @@ a.ind:hover, .panel a:hover { filter: brightness(1.08); }
   .gym-prog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
   .gp-rm { grid-column: span 1; } .gp-stats { grid-column: 1; } .gp-cal { grid-column: 2; grid-row: 1 / span 3; margin-top: 0; } .gp-mus { grid-column: 1; }
 }
+
+/* Hábitos */
+.screen.hab, .screen.hab-mes { max-width: 1100px; }
+.hab-top { margin-top: 16px; display: grid; gap: 12px; }
+.hab-top > *, .hab-momentos > * { min-width: 0; }
+.hab-mes-grid > * { min-width: 0; }
+@media (min-width: 900px) {
+  .hab-top { grid-template-columns: 1.1fr 1fr; gap: 16px; align-items: stretch; }
+  .hab-sem { display: flex; flex-direction: column; justify-content: center; }
+  .hab-momentos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; align-items: start; }
+  .hab-mes-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+  .hab-cada-t { margin-top: 16px !important; }
+}

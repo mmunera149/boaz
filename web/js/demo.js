@@ -37,7 +37,7 @@ export function seedDemo() {
     { id: id('s2'), user_id: 'demo', tarea_id: id('t3'), titulo: 'Armar diapositivas', hecha: false, orden: 2 },
     { id: id('s3'), user_id: 'demo', tarea_id: id('t3'), titulo: 'Ensayar', hecha: false, orden: 3 },
   ];
-  return { areas, tareas, subtareas, ...seedFinanzas(h, id), ...seedGym(h, id) };
+  return { areas, tareas, subtareas, ...seedFinanzas(h, id), ...seedGym(h, id), ...seedHabitos(h, id, P) };
 }
 
 // Finanzas de ejemplo: cuentas, presupuesto, movimientos en varias monedas, una compra a cuotas e inversiones.
@@ -138,6 +138,39 @@ function seedFinanzas(h, id) {
 }
 
 // Gym de ejemplo: 4 rutinas, 8 semanas de entrenos con progreso y el peso corporal.
+// Hábitos con ~10 semanas de historia; el de Gym se marca solo con los entrenos.
+function seedHabitos(h, id, area) {
+  const U = { user_id: 'demo', activo: true };
+  const L = [
+    ['Leer la Biblia', 'biblia', 'cantidad', 1, 'capítulo', 'manana', '06:30', null, 0.97],
+    ['Orar', 'orar', 'tiempo', 10, 'min', 'manana', null, null, 0.96],
+    ['Sin celular antes de las 9', 'sincel', 'si_no', 1, null, 'manana', null, null, 0.75],
+    ['Tomar agua', 'agua', 'cantidad', 8, 'vasos', 'dia', null, null, 0.8],
+    ['Gym', 'gym', 'si_no', 1, null, 'dia', null, 'gym', 0],
+    ['Practicar inglés', 'idioma', 'tiempo', 15, 'min', 'dia', null, null, 0.5],
+    ['Leer 20 minutos', 'leer', 'si_no', 1, null, 'noche', '21:30', null, 0.82],
+    ['Dormir antes de las 11', 'luna', 'si_no', 1, null, 'noche', null, null, 0.5],
+  ];
+  const habitos = [], habito_registros = [];
+  let k = 0, sem = 7;
+  const azar = () => { sem = (sem * 9301 + 49297) % 233280; return sem / 233280; };
+  L.forEach(([nombre, icono, tipo, meta, unidad, momento, recordatorio, automatico, p], i) => {
+    const x = { id: id('hb' + i), ...U, nombre, icono, tipo, meta, unidad, momento, recordatorio, automatico, area_id: i < 2 ? area : null, dias: automatico ? [1, 2, 4, 5] : [1, 2, 3, 4, 5, 6, 7], orden: i, creado_en: addDays(h, -75) + 'T08:00:00Z' };
+    habitos.push(x);
+    if (automatico) return;
+    for (let dd = 75; dd >= 0; dd--) {
+      const f = addDays(h, -dd);
+      if (dd === 0 && momento !== 'manana') continue; // hoy: solo los de la mañana van hechos
+      const r = azar();
+      if (r < p) habito_registros.push({ id: id('hr' + (k++)), user_id: 'demo', habito_id: x.id, fecha: f, valor: meta });
+      else if (tipo === 'cantidad' && meta > 1 && r < p + 0.12) habito_registros.push({ id: id('hr' + (k++)), user_id: 'demo', habito_id: x.id, fecha: f, valor: Math.max(1, Math.round(meta * 0.6)) });
+    }
+  });
+  // Agua de hoy a medias
+  habito_registros.push({ id: id('hr' + (k++)), user_id: 'demo', habito_id: habitos[3].id, fecha: h, valor: 5 });
+  return { habitos, habito_registros };
+}
+
 function seedGym(h, id) {
   const U = { user_id: 'demo' };
   const R = [

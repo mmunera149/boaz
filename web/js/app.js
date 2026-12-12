@@ -8,6 +8,7 @@ import { renderPronto, renderMas } from './screens/otros.js';
 import { abrirRapido } from './screens/rapido.js';
 import { renderFinanzas } from './screens/finanzas.js';
 import { renderGym } from './screens/gym.js';
+import { renderHabitos } from './screens/habitos.js';
 
 const app = document.getElementById('app');
 
@@ -60,7 +61,7 @@ async function route() {
     else if (seccion === 'mas') await renderMas(app, route);
     else if (seccion === 'finanzas') await renderFinanzas(app, resto, route);
     else if (seccion === 'gym') await renderGym(app, resto, route);
-    else if (seccion === 'habitos') renderPronto(app, 'Hábitos', 'habito');
+    else if (seccion === 'habitos') await renderHabitos(app, resto, route);
     else if (seccion === 'journal') renderPronto(app, 'Journal', 'journal');
     else if (seccion === 'metas') renderPronto(app, 'Metas', 'meta');
     else if (seccion === 'viajes') renderPronto(app, 'Viajes', 'viaje');
