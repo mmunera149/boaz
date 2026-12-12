@@ -37,7 +37,7 @@ export function seedDemo() {
     { id: id('s2'), user_id: 'demo', tarea_id: id('t3'), titulo: 'Armar diapositivas', hecha: false, orden: 2 },
     { id: id('s3'), user_id: 'demo', tarea_id: id('t3'), titulo: 'Ensayar', hecha: false, orden: 3 },
   ];
-  return { areas, tareas, subtareas, ...seedFinanzas(h, id), ...seedGym(h, id), ...seedHabitos(h, id, P), ...seedJournal(h, id), ...seedMetas(h, id), ...seedViajes(h, id) };
+  return { areas, tareas, subtareas, ...seedFinanzas(h, id), ...seedGym(h, id), ...seedHabitos(h, id, P), ...seedJournal(h, id), ...seedMetas(h, id), ...seedViajes(h, id), ...seedCosas(h, id) };
 }
 
 // Finanzas de ejemplo: cuentas, presupuesto, movimientos en varias monedas, una compra a cuotas e inversiones.
@@ -190,7 +190,7 @@ function seedJournal(h, id) {
 function seedMetas(h, id) {
   const a = +h.slice(0, 4), U = { user_id: 'demo' };
   const M = [
-    ['Leer 12 libros', 'Crecer', null, null, 9, 12, 'libros'],
+    ['Leer 12 libros', 'Crecer', 'lecturas', null, 0, 12, 'libros'],
     ['Inglés nivel B2', 'Crecer', null, null, 6, 10, 'módulos'],
     ['Press banca 100 kg', 'Cuerpo', 'gym_1rm', 'ge1', 0, 100, null],
     ['Bajar a 72 kg', 'Cuerpo', 'peso', null, 76, 72, null],
@@ -281,4 +281,43 @@ function seedViajes(h, id) {
     it('pendiente', 'Tren a Toledo', { detalle: 'Reservas' }),
   ];
   return { viajes, viaje_items };
+}
+
+function seedCosas(h, id) {
+  const a = h.slice(0, 4), U = { user_id: 'demo', etiquetas: [], fijada: false, eliminada_en: null };
+  let n = 0;
+  const c = (tipo, titulo, x = {}) => ({ id: id('co' + (++n)), ...U, tipo, titulo, texto: null, fecha: null, fecha2: null, numero: null, numero2: null, estado: null, creado_en: new Date(Date.now() - n * 36e5).toISOString(), ...x });
+  const mesDia = (dias) => addDays(h, dias).slice(4); // -MM-DD
+  const cosas = [
+    c('nota', 'Ideas para el negocio', { texto: 'Café de especialidad con tienda online\nAsesorías de finanzas personales\nCurso corto de hábitos', fijada: true }),
+    c('nota', 'Regalos de Navidad', { texto: 'Mamá: libro de cocina\nPapá: reloj\nSofi: audífonos' }),
+    c('nota', '', { texto: 'Llamar al contador antes del 20 para la declaración de renta.' }),
+    c('libro', 'Hábitos atómicos', { texto: 'James Clear', estado: 'leyendo', numero: 180, numero2: 320 }),
+    c('libro', 'El hombre en busca de sentido', { texto: 'Viktor Frankl', estado: 'leido', fecha: addDays(h, -40) }),
+    c('libro', 'Mero cristianismo', { texto: 'C. S. Lewis', estado: 'leido', fecha: addDays(h, -100) }),
+    c('libro', 'La psicología del dinero', { texto: 'Morgan Housel', estado: 'por_leer' }),
+    c('curso', 'Inglés B2', { texto: 'Academia online', estado: 'en_curso', numero: 60, fecha: `${+a + 1}-06-01` }),
+    c('curso', 'Excel avanzado', { texto: 'Platzi', estado: 'terminado', numero: 100, fecha2: addDays(h, -20) }),
+    c('logro', 'Primera media maratón', { texto: '21 km en 2 h 05', fecha: addDays(h, -75) }),
+    c('persona', 'Mamá', { estado: 'Familia', fecha: `1962${mesDia(5)}`, texto: 'Le gustan las orquídeas y el café.' }),
+    c('persona', 'Andrés', { estado: 'Amigos', fecha: `1904${mesDia(19)}` }),
+    c('persona', 'Pastor Juan', { estado: 'Iglesia', fecha: `1975${mesDia(80)}` }),
+    c('persona', 'Sofi', { estado: 'Familia', fecha: `1998${mesDia(140)}`, texto: 'Talla S. Le encanta leer.' }),
+    c('documento', 'Pasaporte', { estado: 'Identidad', fecha: addDays(h, 700), numero: 90, texto: 'Cajón del escritorio' }),
+    c('documento', 'SOAT del carro', { estado: 'Vehículo', fecha: addDays(h, 18), numero: 30 }),
+    c('documento', 'Licencia de conducción', { estado: 'Identidad', fecha: addDays(h, 1500), numero: 60 }),
+    c('hogar', 'Energía', { estado: 'pago', numero: 180000, numero2: Math.min(28, +h.slice(8) + 3) }),
+    c('hogar', 'Administración', { estado: 'pago', numero: 320000, numero2: 5, fecha: h.slice(0, 8) + '05' <= h ? h.slice(0, 8) + '05' : null }),
+    c('hogar', 'Internet', { estado: 'pago', numero: 95000, numero2: 15 }),
+    c('hogar', 'Cambiar filtro del agua', { estado: 'mantenimiento', numero2: 6, fecha: addDays(h, 4) }),
+    c('cita', 'Odontólogo', { fecha: addDays(h, 6), estado: '15:30', texto: 'Clínica del centro' }),
+    c('cita', 'Control general', { fecha: addDays(h, -45), estado: '08:00' }),
+    ...[7.5, 6.75, 7, 8, 6.5, 7.25, 8.25, 7, 6.5, 7.75, 7, 8, 6.75, 7.5].map((n2, i) => c('sueno', 'Sueño', { fecha: addDays(h, -i), numero: n2, numero2: n2 >= 7.5 ? 4 : n2 >= 7 ? 3 : 2 })),
+    c('comida', 'Avena con banano', { estado: 'desayuno', numero: 350, fecha: h }),
+    c('comida', 'Pollo, arroz y ensalada', { estado: 'almuerzo', numero: 650, fecha: h }),
+    c('comida', 'Café con pan', { estado: 'algo', numero: 220, fecha: h }),
+    c('comida', 'Avena con banano', { estado: 'desayuno', numero: 350, fecha: addDays(h, -1) }),
+    c('comida', 'Bandeja paisa', { estado: 'almuerzo', numero: 1100, fecha: addDays(h, -1) }),
+  ];
+  return { cosas };
 }

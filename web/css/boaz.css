@@ -313,3 +313,17 @@ a.ind:hover, .panel a:hover { filter: brightness(1.08); }
   .vj-m-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px; align-items: start; }
   .vj-m-der > div:first-child { margin-top: 18px !important; }
 }
+
+/* Más y sus secciones */
+.screen.vd, .screen.mas { max-width: 1100px; }
+.vd-cols { display: grid; }
+.vd-cols > * { min-width: 0; }
+.vd-notas { margin-top: 14px; display: grid; gap: 10px; }
+.mas-grupos > * { min-width: 0; }
+@media (min-width: 900px) {
+  .vd-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .vd-cols > div > :first-child { margin-top: 18px !important; }
+  .vd-notas { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+  .mas-grupos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+  .mas-config { max-width: 540px; }
+}

@@ -4,7 +4,10 @@ import { pasarPendientes } from './tareas.js';
 import { renderInicio } from './screens/inicio.js';
 import { renderAgenda } from './screens/agenda.js';
 import { renderLogin, renderNuevaClave } from './screens/login.js';
-import { renderPronto, renderMas } from './screens/otros.js';
+import { renderMas, renderBuscar, renderPapelera, renderAjustes, MODULOS } from './screens/mas.js';
+import * as VD from './screens/vida.js';
+import * as VD2 from './screens/vida2.js';
+import { ajustesLocal, ajustes } from './cosas.js';
 import { abrirRapido } from './screens/rapido.js';
 import { renderFinanzas } from './screens/finanzas.js';
 import { renderGym } from './screens/gym.js';
@@ -28,7 +31,8 @@ function shell(activa) {
   document.querySelector('.side')?.remove();
   const nav = document.createElement('nav');
   nav.className = 'nav'; nav.setAttribute('aria-label', 'Menú');
-  nav.innerHTML = NAV.map(([k, n, h]) => `<a href="${h}" aria-label="${n}" class="${k === activa ? 'on' : ''}" ${k === activa ? 'aria-current="page"' : ''}>${icon(k, 22)}</a>`).join('');
+  const enMas = !NAV.some(n => n[0] === activa) && activa !== 'habitos';
+  nav.innerHTML = NAV.map(([k, n, h]) => { const on = k === activa || (k === 'mas' && enMas); return `<a href="${h}" aria-label="${n}" class="${on ? 'on' : ''}" ${on ? 'aria-current="page"' : ''}>${icon(k, 22)}</a>`; }).join('');
   const side = document.createElement('aside');
   side.className = 'side';
   const link = ([k, n, h, ic]) => `<a href="${h}" class="${k === activa ? 'on' : ''}" ${k === activa ? 'aria-current="page"' : ''}>${icon(ic || k, 18)}${n}</a>`;
@@ -37,11 +41,18 @@ function shell(activa) {
     <button class="btn primary sm" data-rapido style="margin-top:22px;justify-content:space-between;height:44px;border-radius:22px;padding:0 14px"><span class="row" style="gap:8px">${icon('plus', 16, 2)}Agregar</span><span class="mono" style="color:#0A0A08;opacity:.7;font-size:11px;letter-spacing:0;text-transform:none">⌘K</span></button>
     <nav aria-label="Menú">${[...NAV.slice(0, 4), ['habitos', 'Hábitos', '#/habitos', 'habito']].map(link).join('')}</nav>
     <div class="mono sep">Accesos</div>
-    <nav aria-label="Accesos" style="margin-top:0">${[['journal', 'Journal', '#/journal'], ['metas', 'Metas', '#/metas', 'meta'], ['viajes', 'Viajes', '#/viajes', 'viaje'], ['mas', 'Todo lo demás', '#/mas']].map(link).join('')}</nav>
+    <nav aria-label="Accesos" style="margin-top:0">${[...(ajustesLocal().accesos || []).map(k => MODULOS.find(m => m[0] === k)).filter(Boolean).map(([k, n, h, ic]) => [k, n, h, ic]), ['mas', 'Todo lo demás', '#/mas']].map(link).join('')}</nav>
     <a class="perfil" href="#/mas"><span class="av">${icon('user', 16)}</span><span class="grow">${db.DEMO ? 'Modo de prueba' : 'Mi perfil'}</span>${icon('mas', 16)}</a>`;
   side.querySelector('[data-rapido]').onclick = () => abrirRapido(route);
   document.body.append(nav, side);
 }
+
+const PANTALLAS = {
+  notas: VD.renderNotas, versiculos: VD.renderVersiculos, lecturas: VD.renderLecturas, estudios: VD.renderEstudios, logros: VD.renderLogros,
+  personas: VD2.renderPersonas, documentos: VD2.renderDocumentos, hogar: VD2.renderHogar, salud: VD2.renderSalud, sueno: VD2.renderSueno, nutricion: VD2.renderNutricion,
+  buscar: renderBuscar, papelera: renderPapelera, ajustes: renderAjustes,
+};
+window.addEventListener('boaz-accesos', () => shell((location.hash.split('/')[1]) || 'inicio'));
 
 async function route() {
   closeOverlay();
@@ -62,6 +73,7 @@ async function route() {
     if (seccion === 'inicio') await renderInicio(app, route);
     else if (seccion === 'agenda') await renderAgenda(app, resto, route);
     else if (seccion === 'mas') await renderMas(app, route);
+    else if (PANTALLAS[seccion]) await PANTALLAS[seccion](app, resto, route);
     else if (seccion === 'finanzas') await renderFinanzas(app, resto, route);
     else if (seccion === 'gym') await renderGym(app, resto, route);
     else if (seccion === 'habitos') await renderHabitos(app, resto, route);
@@ -81,6 +93,9 @@ async function start() {
       const n = await pasarPendientes();
       if (n) toast(n === 1 ? '1 tarea pendiente pasó a hoy' : `${n} tareas pendientes pasaron a hoy`);
     } catch (e) { console.error(e); }
+    // Trae los ajustes de tu cuenta (accesos del menú, metas diarias) y redibuja el menú si cambiaron
+    const antes = JSON.stringify(ajustesLocal());
+    ajustes().then(a => { const { _id, ...x } = a; if (JSON.stringify({ ...ajustesLocal(), ...x }) !== antes) window.dispatchEvent(new Event('boaz-accesos')); }).catch(() => {});
   }
   route();
 }

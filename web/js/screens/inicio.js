@@ -14,6 +14,7 @@ import * as G from '../gym.js';
 import * as J from '../journal.js';
 import * as MT from '../metas.js';
 import * as V from '../viajes.js';
+import * as CS from '../cosas.js';
 
 const ACC = '#8C9A55';
 const CARD = 'border-radius: 30px; background: linear-gradient(160deg, rgba(255,255,255,0.09), rgba(255,255,255,0.025)); border: 1px solid rgba(255,255,255,0.1); box-shadow: inset 0 1px 0 rgba(255,255,255,0.1)';
@@ -84,6 +85,21 @@ export async function renderInicio(el, refrescar) {
     const vs = await V.todos(), px = V.proximo(vs, h);
     if (px) { const [its, ahs] = await Promise.all([V.itemsDe(px.id), F.metasAhorro().catch(() => [])]); viaje = { v: px, c: V.cuenta(px, h), pct: V.pctAhorro(px, its, ahs), ahorro: !!V.ahorroDe(px, ahs) }; }
   } catch (e) { console.error(e); }
+  // Lo que se viene en Más: cumpleaños, documentos por vencer, citas y pagos de la casa
+  let proximos = [];
+  try {
+    const cs = await CS.todas(), aj = CS.ajustesLocal();
+    for (const p of cs.filter(x => x.tipo === 'persona')) { const c = CS.cumple(p, h); if (c && c.dias <= (Number(aj.avisoCumple) || 7)) proximos.push({ d: c.dias, txt: c.dias === 0 ? `Hoy cumple ${p.titulo}` : `Cumpleaños de ${p.titulo}`, href: '#/personas', color: '#C9A24A' }); }
+    for (const x of cs.filter(x => x.tipo === 'documento')) { const v = CS.vence(x, h); if (v.estado === 'vencido' || v.estado === 'pronto') proximos.push({ d: v.dias, txt: v.estado === 'vencido' ? `${x.titulo} está vencido` : `Vence ${x.titulo}`, href: '#/documentos', color: v.estado === 'vencido' ? '#D2694F' : '#C9A24A' }); }
+    for (const x of cs.filter(x => x.tipo === 'cita' && x.fecha >= h)) { const d = diffDays(x.fecha, h); if (d <= 3) proximos.push({ d, txt: `${x.titulo}${x.estado ? ' · ' + x.estado : ''}`, href: '#/salud', color: '#A9B677' }); }
+    for (const x of cs.filter(x => x.tipo === 'hogar')) { const p = CS.pagoHogar(x, h); if (p.toca) proximos.push({ d: p.dias ?? 0, txt: x.estado === 'mantenimiento' ? x.titulo : `Pagar ${x.titulo.toLowerCase()}`, href: '#/hogar', color: '#8C9A55' }); }
+    proximos.sort((a, b) => a.d - b.d);
+  } catch (e) { console.error(e); }
+  const cuandoD = d => d < 0 ? (d === -1 ? 'ayer' : `hace ${-d} días`) : d === 0 ? 'hoy' : d === 1 ? 'mañana' : `en ${d} días`;
+  const proximosHtml = proximos.length ? `<a href="${proximos[0].href}" style="${CARD}; padding: 14px 16px; display: block; color: #F2F2EE">
+      <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 14px; font-weight: 500">Se viene ›</span><span style="font-size: 11px; ${MUTE}">${proximos.length}</span></div>
+      ${proximos.slice(0, 4).map(o => `<div style="margin-top: 10px; display: flex; align-items: center; gap: 10px; font-size: 13px"><span style="width: 8px; height: 8px; flex: none; border-radius: 50%; background: ${o.color}"></span><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(o.txt)}</span><span style="${MUTE}">${cuandoD(o.d)}</span></div>`).join('')}
+    </a>` : '';
   const frase = fraseDelDia(h, misFrases);
   try { const dh = await HB.todo(); if (dh.activos.length) hab = { xs: HB.delDia(dh, h).map(x => ({ x, ok: HB.hecho(dh, x, h) })), d: dh }; } catch (e) { console.error(e); }
   try { G.olvidar(); const dg = await G.todo(); if (dg.rutinas.length) { const t = G.hoyToca(dg, h), s = G.semana(dg, h); gym = { t, s, curso: G.enCurso(dg) }; } } catch (e) { console.error(e); }
@@ -225,6 +241,7 @@ export async function renderInicio(el, refrescar) {
     </div>
 
     ${avisosHtml ? `<div style="margin-top: 12px">${avisosHtml}</div>` : ''}
+    ${proximosHtml ? `<div style="margin-top: 12px">${proximosHtml}</div>` : ''}
     <div style="margin-top: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
       <a href="${pres.href || '#/finanzas'}" style="grid-row: span 2; ${CARD}; padding: 16px; display: flex; flex-direction: column; color: #F2F2EE">
         <div style="display: flex; justify-content: space-between; align-items: center">
@@ -294,6 +311,7 @@ export async function renderInicio(el, refrescar) {
       </div>
       <div style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
         ${avisosHtml}
+        ${proximosHtml}
         <a href="${pres.href || '#/finanzas'}" style="${CARD}; padding: 20px; display: block; color: #F2F2EE">
           ${headMac(svg('<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/>', 17, 1.7), `${pres.titulo} ›`, `<span style="font-size: 11px; ${MUTE}">${mes}</span>`, pres.href || '#/finanzas')}
           <div style="margin-top: 10px; position: relative; display: flex; justify-content: center"><svg width="150" height="84" viewBox="0 0 150 84" aria-hidden="true">${medidor(Math.min(pres.pct, 1), 30, 54, 66, 78)}</svg><span style="position: absolute; bottom: 0; font-size: 26px; font-weight: 500; letter-spacing: -0.03em">${Math.round(pres.pct * 100)}%</span></div>

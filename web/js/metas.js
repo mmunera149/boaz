@@ -16,8 +16,9 @@ export const FUENTES = [
   ['ahorro', 'Una meta de ahorro (Finanzas)'],
   ['journal', 'Entradas del journal'],
   ['viaje', 'Un viaje (Viajes)'],
+  ['lecturas', 'Libros leídos (Lecturas)'],
 ];
-export const DESDE = { gym_1rm: 'Gym', peso: 'Gym', entrenos: 'Gym', habito: 'Hábitos', cuenta: 'Finanzas', ahorro: 'Finanzas', journal: 'Journal', viaje: 'Viajes' };
+export const DESDE = { gym_1rm: 'Gym', peso: 'Gym', entrenos: 'Gym', habito: 'Hábitos', cuenta: 'Finanzas', ahorro: 'Finanzas', journal: 'Journal', viaje: 'Viajes', lecturas: 'Lecturas' };
 
 export const todas = () => db.select('metas', { order: ['titulo', 'asc'] });
 export const guardar = m => { const { id, _p, ...x } = m; return id ? db.update('metas', id, x) : db.insert('metas', x); };
@@ -35,6 +36,7 @@ export async function fuentes(ms) {
   if (usa('cuenta')) tareas.push(import('./finanzas.js').then(async F => { const [cs, t] = await Promise.all([F.cuentas(), F.tasas()]); out.cuentas = cs; out.saldos = await F.saldos(cs, t); }));
   if (usa('ahorro')) tareas.push(import('./finanzas.js').then(async F => { out.ahorros = await F.metasAhorro(); }));
   if (usa('viaje')) tareas.push(import('./viajes.js').then(async V => { const [vs, its, ahs] = await Promise.all([V.todos(), V.todosItems(), import('./finanzas.js').then(F => F.metasAhorro()).catch(() => [])]); out.V = V; out.viajes = vs; out.vitems = its; out.vahorros = ahs; }));
+  if (usa('lecturas')) tareas.push(import('./cosas.js').then(async C => { out.libros = await C.deTipo('libro'); }));
   if (usa('journal')) tareas.push(import('./journal.js').then(async J => { out.journal = await J.todas(); }));
   await Promise.all(tareas.map(t => t.catch(e => console.error(e))));
   return out;
@@ -110,6 +112,7 @@ export function progreso(m, src, h = hoy()) {
       const partes = hecho ? ['¡viaje hecho!'] : [`${Math.round(V.pctAhorro(v, its, src.vahorros) * 100)}% ${V.ahorroDe(v, src.vahorros) ? 'ahorrado' : 'pagado'}`, pe.total ? `${pe.hechos}/${pe.total} pendientes` : '', c?.tipo === 'falta' ? `faltan ${c.n} días` : v.estado === 'idea' ? 'aún es una idea' : ''];
       return fin(m, { actual: hecho ? 1 : 0, objetivo: 1, pct: V.avance(v, its, src.vahorros, h), txt: partes.filter(Boolean).join(' · ') }, h);
     }
+    case 'lecturas': act = (src.libros || []).filter(x => x.estado === 'leido' && x.fecha && enAnio(x.fecha)).length; txt = `${fmt(act)} de ${fmt(obj)} libros`; break;
     case 'journal': act = (src.journal || []).filter(e => enAnio(iso(new Date(e.creado_en)))).length; txt = `${fmt(act)} de ${fmt(obj)} entradas`; break;
     default: txt = `${fmt(act, 1)} de ${fmt(obj, 1)}${m.unidad ? ' ' + m.unidad : ''}`;
   }
