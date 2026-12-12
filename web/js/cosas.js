@@ -97,8 +97,15 @@ export const kcalDia = (xs, f = hoy()) => xs.filter(x => x.fecha === f).reduce((
 
 // ---------- ajustes (se guardan en la misma tabla, así sirven en todos tus equipos) ----------
 const LS_AJ = 'boaz-ajustes';
-export const AJUSTES_BASE = { kcal: 2000, sueno: 8, avisoCumple: 7, accesos: ['journal', 'metas', 'viajes'] };
+// Tarjetas de Inicio, en el orden por defecto
+export const TARJETAS_INICIO = [
+  ['versiculo', 'Versículo del día'], ['puntaje', 'Puntaje del día'], ['pagos', 'Pagos de estos días'], ['proximos', 'Se viene (cumpleaños, documentos, citas)'],
+  ['resumen', 'Finanzas, hábitos y gym'], ['agenda', 'Agenda de hoy'], ['metas', 'Metas del año'], ['viaje', 'Próximo viaje'], ['journal', 'Pregunta del journal'],
+];
+export const AJUSTES_BASE = { kcal: 2000, sueno: 8, avisoCumple: 7, accesos: ['journal', 'metas', 'viajes'], inicio: TARJETAS_INICIO.map(t => t[0]) };
 export const ajustesLocal = () => { try { return { ...AJUSTES_BASE, ...JSON.parse(localStorage.getItem(LS_AJ) || '{}') }; } catch { return { ...AJUSTES_BASE }; } };
+// Las que se ven en Inicio, en tu orden (ignora nombres viejos o repetidos)
+export const ordenInicio = () => { const xs = ajustesLocal().inicio; return Array.isArray(xs) ? [...new Set(xs)].filter(k => TARJETAS_INICIO.some(t => t[0] === k)) : AJUSTES_BASE.inicio; };
 export async function ajustes() {
   try {
     const r = (await db.select('cosas', { where: [['tipo', 'eq', 'ajustes']] }))[0];

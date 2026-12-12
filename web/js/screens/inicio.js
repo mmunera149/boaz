@@ -210,21 +210,22 @@ export async function renderInicio(el, refrescar) {
     </div>`;
 
   // ===================== iPhone (Grano4) =====================
-  k = 0;
-  const movil = `<div class="solo-movil">
-    <div style="display: flex; justify-content: space-between; align-items: center">
-      <a href="#/mas" aria-label="Perfil" style="width: 44px; height: 44px; box-sizing: border-box; border-radius: 50%; background: rgba(140,154,85,0.22); border: 1px solid ${ACC}; color: #C6D08F; display: flex; align-items: center; justify-content: center">${svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>', 18)}</a>
-      <div style="display: flex; gap: 8px">
-        <button data-pronto="Buscar" aria-label="Buscar" style="width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); display: flex; align-items: center; justify-content: center">${svg(I.buscar, 18, 1.7)}</button>
-        <button data-rapido aria-label="Agregar" style="width: 44px; height: 44px; border-radius: 50%; background: ${ACC}; color: #0A0A08; display: flex; align-items: center; justify-content: center">${svg('<path d="M12 5v14M5 12h14"/>', 18, 2)}</button>
-      </div>
-    </div>
-    <h1 style="margin: 28px 0 0; font-weight: 300; font-size: 44px; line-height: 1.05; letter-spacing: -0.04em">${saludo()}</h1>
-    <div style="margin-top: 6px; font-size: 14px; color: rgba(255,255,255,0.7)">${fechaLarga(h)}</div>
-
-    <div style="margin-top: 20px">${versiculo(220, 21)}</div>
-
-    <div style="margin-top: 12px; ${CARD}; padding: 18px">
+  // Tarjetas de Inicio: tú eliges cuáles ver y en qué orden (Ajustes › Inicio)
+  const headMac = (ic, titulo, derecha, href) => `<div style="display: flex; align-items: center; gap: 10px"><span style="width: 36px; height: 36px; border-radius: 12px; background: rgba(255,255,255,0.08); display: grid; place-items: center">${ic}</span><span style="flex: 1; font-size: 15px; font-weight: 500; color: #F2F2EE">${titulo}</span>${derecha}</div>`;
+  const metasCard = `<a href="#/metas" style="${CARD}; padding: 20px; display: block; color: #F2F2EE">
+          ${headMac(svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/>', 17, 1.7), `Metas ${anio} ›`, palabraAnio ? `<span style="${MONO}; font-size: 11px; color: #D3B36A">${esc(palabraAnio.palabra.toUpperCase())}</span>` : '', '#/metas')}
+          <div style="margin-top: 16px; display: flex; flex-direction: column; gap: 12px">${metasTop.length ? metasTop.map(({ m, p }) => `<div><div style="display: flex; justify-content: space-between; gap: 8px; font-size: 13px"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">${esc(m.titulo)}</span><span>${Math.round(p.pct * 100)}%</span></div><div style="margin-top: 6px; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.08)"><div style="width: ${Math.round(p.pct * 100)}%; height: 100%; border-radius: 3px; background: ${p.cumplida ? '#A9B677' : p.lento ? '#C9A24A' : ACC}"></div></div></div>`).join('') : ['Tu primera meta', 'Tu segunda meta'].map(n => `<div><div style="display: flex; justify-content: space-between; font-size: 13px; color: rgba(255,255,255,0.45)"><span>${n}</span><span>0%</span></div><div style="margin-top: 6px; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.08)"></div></div>`).join('')}</div>
+        </a>`;
+  const journalCard = `<section style="${CARD}; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; gap: 18px">
+        ${headMac(svg('<path d="M6 3h11a2 2 0 012 2v16H8a2 2 0 01-2-2zM6 17a2 2 0 012-2h11"/>', 17, 1.7), 'Journal ›', `<span style="font-size: 12px; ${MUTE}">pregunta de hoy</span>`, '#/journal')}
+        <div style="font-weight: 300; font-size: 30px; letter-spacing: -0.03em; line-height: 1.15">${esc(J.preguntaDe(h))}</div>
+        <div style="display: flex; gap: 8px"><a href="#/journal/nueva" style="height: 44px; padding: 0 22px; border-radius: 22px; background: ${ACC}; color: #0A0A08; font-size: 14px; font-weight: 600; display: grid; place-items: center">${jrHoy ? 'Escribir otra' : 'Escribir'}</a><a href="#/journal" style="height: 44px; padding: 0 18px; border-radius: 22px; background: rgba(255,255,255,0.07); font-size: 14px; color: #F2F2EE; display: grid; place-items: center">Ver entradas</a>${jrHoy ? `<span style="align-self: center; font-size: 12px; color: #A9B677">Ya escribiste hoy</span>` : ''}</div>
+      </section>`;
+  const ordenIni = CS.ordenInicio();
+  const on = k => ordenIni.includes(k);
+  const BLOQUES = {
+    versiculo: versiculo(220, 21),
+    puntaje: `<div style="${CARD}; padding: 18px">
       <div style="display: flex; align-items: center; gap: 10px">
         <span style="width: 38px; height: 38px; border-radius: 12px; background: rgba(255,255,255,0.1); box-shadow: inset 0 1px 0 rgba(255,255,255,0.15); display: flex; align-items: center; justify-content: center">${svg('<path d="M13 3L5 13h6l-1 8 8-10h-6z"/>', 18, 1.7)}</span>
         <span style="flex: 1; font-size: 15px; font-weight: 500">Puntaje del día</span>
@@ -238,11 +239,10 @@ export async function renderInicio(el, refrescar) {
       </div>
       <svg width="100%" height="54" viewBox="0 0 322 54" preserveAspectRatio="none" aria-hidden="true" style="margin-top: 16px; display: block">${onda((hoyPts ?? 0) / 100)}</svg>
       <div style="margin-top: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">${stats}</div>
-    </div>
-
-    ${avisosHtml ? `<div style="margin-top: 12px">${avisosHtml}</div>` : ''}
-    ${proximosHtml ? `<div style="margin-top: 12px">${proximosHtml}</div>` : ''}
-    <div style="margin-top: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+    </div>`,
+    pagos: avisosHtml,
+    proximos: proximosHtml,
+    resumen: `<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
       <a href="${pres.href || '#/finanzas'}" style="grid-row: span 2; ${CARD}; padding: 16px; display: flex; flex-direction: column; color: #F2F2EE">
         <div style="display: flex; justify-content: space-between; align-items: center">
           <span style="width: 36px; height: 36px; border-radius: 12px; background: rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: center">${svg('<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/>', 17, 1.7)}</span>
@@ -270,49 +270,61 @@ export async function renderInicio(el, refrescar) {
         <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px">${celdas(18)}</div>
         <span style="font-size: 11px; color: rgba(255,255,255,0.75)">${gymSub}</span>
       </a>
-    </div>
-
-    <div style="margin-top: 12px; ${CARD}; padding: 18px">
+    </div>`,
+    agenda: `<div style="${CARD}; padding: 18px">
       ${encabezadoAgenda(38)}
       ${avisoEstancada}
       ${delDia.length ? `<div data-lista style="margin-top: 16px; display: grid; grid-template-columns: 44px minmax(0, 1fr); row-gap: 10px; align-items: center">${conLinea(filaMovil, lineaMovil)}</div>${leyenda}` : sinTareas}
+    </div>`,
+    metas: metasCard,
+    viaje: viajeCard(14, 40, 18),
+    journal: journalCard,
+  };
+  const bloquesMovil = ordenIni.map(k => BLOQUES[k]).filter(Boolean).map((b, i) => `<div style="margin-top: ${i ? 12 : 20}px">${b}</div>`).join('');
+  k = 0;
+  const movil = `<div class="solo-movil">
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <a href="#/mas" aria-label="Perfil" style="width: 44px; height: 44px; box-sizing: border-box; border-radius: 50%; background: rgba(140,154,85,0.22); border: 1px solid ${ACC}; color: #C6D08F; display: flex; align-items: center; justify-content: center">${svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>', 18)}</a>
+      <div style="display: flex; gap: 8px">
+        <a href="#/buscar" aria-label="Buscar" style="width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); display: flex; align-items: center; justify-content: center">${svg(I.buscar, 18, 1.7)}</a>
+        <button data-rapido aria-label="Agregar" style="width: 44px; height: 44px; border-radius: 50%; background: ${ACC}; color: #0A0A08; display: flex; align-items: center; justify-content: center">${svg('<path d="M12 5v14M5 12h14"/>', 18, 2)}</button>
+      </div>
     </div>
+    <h1 style="margin: 28px 0 0; font-weight: 300; font-size: 44px; line-height: 1.05; letter-spacing: -0.04em">${saludo()}</h1>
+    <div style="margin-top: 6px; font-size: 14px; color: rgba(255,255,255,0.7)">${fechaLarga(h)}</div>
 
-    ${viajeCard(14, 40, 18)}
+    ${bloquesMovil}
+    <a href="#/ajustes/inicio" style="margin-top: 18px; display: flex; justify-content: center; align-items: center; gap: 6px; height: 40px; font-size: 13px; color: rgba(255,255,255,0.5)">${svg('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>', 15, 1.7)}Organizar Inicio</a>
   </div>`;
 
   // ===================== Mac (InicioMac) =====================
-  const headMac = (ic, titulo, derecha, href) => `<div style="display: flex; align-items: center; gap: 10px"><span style="width: 36px; height: 36px; border-radius: 12px; background: rgba(255,255,255,0.08); display: grid; place-items: center">${ic}</span><span style="flex: 1; font-size: 15px; font-weight: 500; color: #F2F2EE">${titulo}</span>${derecha}</div>`;
   const mac = `<div class="solo-mac">
     <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 20px">
       <div><h1 style="margin: 0; font-weight: 300; font-size: 48px; letter-spacing: -0.045em">${saludo()}</h1><div style="margin-top: 6px; font-size: 15px; color: rgba(255,255,255,0.7)">${fechaLarga(h)}</div></div>
-      <button data-pronto="Buscar" style="width: 360px; height: 46px; box-sizing: border-box; border-radius: 23px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; gap: 10px; padding: 0 16px; color: rgba(255,255,255,0.55); font-size: 14px">${svg(I.buscar, 17, 1.7)}<span style="flex: 1; text-align: left">Buscar en Boaz</span><span style="${MONO}; font-size: 11px">⌘F</span></button>
+      <a href="#/buscar" style="width: 360px; height: 46px; box-sizing: border-box; border-radius: 23px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; gap: 10px; padding: 0 16px; color: rgba(255,255,255,0.55); font-size: 14px">${svg(I.buscar, 17, 1.7)}<span style="flex: 1; text-align: left">Buscar en Boaz</span><span style="${MONO}; font-size: 11px">⌘F</span></a>
     </div>
     <div style="margin-top: 26px; display: grid; grid-template-columns: 1.15fr 1fr 0.9fr; gap: 16px; align-items: start">
       <div style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
-        ${versiculo(250, 24)}
-        <section style="${CARD}; padding: 20px">
+        ${on('versiculo') ? versiculo(250, 24) : ''}
+        ${on('puntaje') ? `<section style="${CARD}; padding: 20px">
           ${headMac(svg('<path d="M13 3L5 13h6l-1 8 8-10h-6z"/>', 17, 1.7), 'Puntaje del día', '<span style="font-size: 11px; padding: 5px 10px; border-radius: 12px; background: rgba(255,255,255,0.08)">Hoy</span>', '#/agenda')}
           <div style="margin-top: 14px; display: flex; align-items: flex-end; justify-content: space-between"><div><div style="font-size: 56px; line-height: .9; letter-spacing: -0.05em">${hoyPts ?? 0}</div><div style="margin-top: 6px; font-size: 13px; ${MUTE}">${etiqueta}</div></div>${badge}</div>
           <div style="margin-top: 16px; height: 44px; display: flex; align-items: flex-end; gap: 3px" aria-hidden="true">${BARRAS.map((v, i) => `<span style="flex: 1; height: ${v}%; border-radius: 3px; background: ${i < Math.round(24 * (hoyPts ?? 0) / 100) ? ACC : 'rgba(255,255,255,0.18)'}"></span>`).join('')}</div>
           <div style="margin-top: 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px">${stats}</div>
-        </section>
+        </section>` : ''}
       </div>
       <div style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
-        <section style="${CARD}; padding: 20px; display: flex; flex-direction: column">
+        ${on('agenda') ? `<section style="${CARD}; padding: 20px; display: flex; flex-direction: column">
           ${encabezadoAgenda(36)}
           ${avisoEstancada}
           ${delDia.length ? `<div data-lista style="margin-top: 18px; display: flex; flex-direction: column; gap: 10px">${conLinea(filaMac, lineaMac)}</div>${leyenda}` : sinTareas}
-        </section>
-        <a href="#/metas" style="${CARD}; padding: 20px; display: block; color: #F2F2EE">
-          ${headMac(svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8"/>', 17, 1.7), `Metas ${anio} ›`, palabraAnio ? `<span style="${MONO}; font-size: 11px; color: #D3B36A">${esc(palabraAnio.palabra.toUpperCase())}</span>` : '', '#/metas')}
-          <div style="margin-top: 16px; display: flex; flex-direction: column; gap: 12px">${metasTop.length ? metasTop.map(({ m, p }) => `<div><div style="display: flex; justify-content: space-between; gap: 8px; font-size: 13px"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">${esc(m.titulo)}</span><span>${Math.round(p.pct * 100)}%</span></div><div style="margin-top: 6px; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.08)"><div style="width: ${Math.round(p.pct * 100)}%; height: 100%; border-radius: 3px; background: ${p.cumplida ? '#A9B677' : p.lento ? '#C9A24A' : ACC}"></div></div></div>`).join('') : ['Tu primera meta', 'Tu segunda meta'].map(n => `<div><div style="display: flex; justify-content: space-between; font-size: 13px; color: rgba(255,255,255,0.45)"><span>${n}</span><span>0%</span></div><div style="margin-top: 6px; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.08)"></div></div>`).join('')}</div>
-        </a>
+        </section>` : ''}
+        ${on('metas') ? metasCard : ''}
       </div>
       <div style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
-        ${avisosHtml}
-        ${proximosHtml}
-        <a href="${pres.href || '#/finanzas'}" style="${CARD}; padding: 20px; display: block; color: #F2F2EE">
+        ${on('pagos') ? avisosHtml : ''}
+        ${on('proximos') ? proximosHtml : ''}
+        ${on('resumen') ? `        <a href="${pres.href || '#/finanzas'}" style="${CARD}; padding: 20px; display: block; color: #F2F2EE">
           ${headMac(svg('<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/>', 17, 1.7), `${pres.titulo} ›`, `<span style="font-size: 11px; ${MUTE}">${mes}</span>`, pres.href || '#/finanzas')}
           <div style="margin-top: 10px; position: relative; display: flex; justify-content: center"><svg width="150" height="84" viewBox="0 0 150 84" aria-hidden="true">${medidor(Math.min(pres.pct, 1), 30, 54, 66, 78)}</svg><span style="position: absolute; bottom: 0; font-size: 26px; font-weight: 500; letter-spacing: -0.03em">${Math.round(pres.pct * 100)}%</span></div>
           <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: space-between; align-items: flex-end"><div><div style="font-size: 24px; font-weight: 500; letter-spacing: -0.03em">${F.cop(pres.hoy)}</div><div style="font-size: 12px; ${MUTE}">${pres.hoyTxt}</div></div><div style="text-align: right"><div style="font-size: 15px">${F.cop(pres.disponible)}</div><div style="font-size: 11px; ${MUTE}">${pres.dispTxt}</div></div></div>
@@ -328,16 +340,13 @@ export async function renderInicio(el, refrescar) {
           <div style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px">${celdas(18)}</div>
           <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 12px; color: rgba(255,255,255,0.75)">${gymSub}</span><span style="height: 32px; padding: 0 12px; border-radius: 16px; background: ${ACC}; color: #0A0A08; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600">${svg(I.play, 12)}${gym?.curso ? 'Seguir' : 'Empezar'}</span></div>
         </a>
+` : ''}
       </div>
     </div>
-    <div style="margin-top: 16px; display: grid; grid-template-columns: 1.15fr 1.9fr; gap: 16px">
-      ${viajeCard(15, 44, 20)}
-      <section style="${CARD}; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; gap: 18px">
-        ${headMac(svg('<path d="M6 3h11a2 2 0 012 2v16H8a2 2 0 01-2-2zM6 17a2 2 0 012-2h11"/>', 17, 1.7), 'Journal ›', `<span style="font-size: 12px; ${MUTE}">pregunta de hoy</span>`, '#/journal')}
-        <div style="font-weight: 300; font-size: 30px; letter-spacing: -0.03em; line-height: 1.15">${esc(J.preguntaDe(h))}</div>
-        <div style="display: flex; gap: 8px"><a href="#/journal/nueva" style="height: 44px; padding: 0 22px; border-radius: 22px; background: ${ACC}; color: #0A0A08; font-size: 14px; font-weight: 600; display: grid; place-items: center">${jrHoy ? 'Escribir otra' : 'Escribir'}</a><a href="#/journal" style="height: 44px; padding: 0 18px; border-radius: 22px; background: rgba(255,255,255,0.07); font-size: 14px; color: #F2F2EE; display: grid; place-items: center">Ver entradas</a>${jrHoy ? `<span style="align-self: center; font-size: 12px; color: #A9B677">Ya escribiste hoy</span>` : ''}</div>
-      </section>
-    </div>
+    ${on('viaje') || on('journal') ? `<div style="margin-top: 16px; display: grid; grid-template-columns: ${on('viaje') && on('journal') ? '1.15fr 1.9fr' : '1fr'}; gap: 16px">
+      ${on('viaje') ? viajeCard(15, 44, 20) : ''}
+      ${on('journal') ? journalCard : ''}
+    </div>` : ''}
   </div>`;
 
   function viajeCard(tt, grande, pad) {
@@ -347,7 +356,7 @@ export async function renderInicio(el, refrescar) {
     const pct = vx ? Math.round(viaje.pct * 100) : 0;
     const izq = vx ? (viaje.c ? (viaje.c.tipo === 'falta' ? `Faltan ${viaje.c.n} ${viaje.c.n === 1 ? 'día' : 'días'}` : viaje.c.tipo === 'en' ? `Día ${viaje.c.n} del viaje` : '') : 'Sin fecha aún') : 'Elige tu próximo destino';
     const der = vx ? (viaje.ahorro ? 'ahorrado' : 'pagado') : 'y empieza a ahorrar';
-    return `<a href="${vx ? '#/viajes/' + vx.id : '#/viajes'}" style="margin-top: ${tt === 14 ? 12 : 0}px; ${CARD}; position: relative; isolation: isolate; overflow: hidden; padding: ${pad}px; display: flex; flex-direction: column; gap: 14px; color: #F2F2EE">
+    return `<a href="${vx ? '#/viajes/' + vx.id : '#/viajes'}" style="${CARD}; position: relative; isolation: isolate; overflow: hidden; padding: ${pad}px; display: flex; flex-direction: column; gap: 14px; color: #F2F2EE">
       <div aria-hidden="true" style="position: absolute; right: -70px; top: -70px; z-index: -1; width: 240px; height: 240px; border-radius: 50%; background: #B8923A; opacity: 0.28; filter: blur(60px)"></div>
       <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: ${tt}px; font-weight: 500">${titulo}</span><span style="width: 36px; height: 36px; border-radius: 50%; background: ${ACC}; color: #0A0A08; display: flex; align-items: center; justify-content: center">${svg(I.flecha, 16)}</span></div>
       <div style="display: flex; align-items: center; gap: 10px; ${MONO}; font-size: 11px; color: rgba(255,255,255,0.65)"><span>MDE</span><span style="flex: 1; border-top: 1px dashed rgba(255,255,255,0.3)"></span>${svg(I.avion, 16, 1.7)}<span style="flex: 1; border-top: 1px dashed rgba(255,255,255,0.3)"></span><span>${esc(cod || '???')}</span></div>

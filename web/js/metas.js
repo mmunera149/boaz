@@ -124,7 +124,8 @@ function fin(m, p, h) {
   if (m.anio !== LARGO && m.fuente !== 'viaje' && String(m.anio) === h.slice(0, 4) && !p.cumplida) {
     const ini = `${m.anio}-01-01`, dias = diffDays(`${m.anio}-12-31`, ini) + 1;
     const esperado = (diffDays(h, ini) + 1) / dias;
-    p.lento = esperado > 0.15 && p.pct < esperado - 0.15;
+    // Solo avisa si de verdad va muy atrás: menos del 60% de lo esperado a esta altura
+    p.lento = esperado > 0.25 && p.pct < esperado * 0.6;
     p.esperado = esperado;
   }
   return p;

@@ -42,13 +42,13 @@ export async function renderMetas(el, resto, refrescar) {
   const fila = (m, i) => {
     const p = ps[m.id];
     const color = p.cumplida ? UP : p.lento ? ORO : ACC;
-    const tag = p.cumplida ? TAGM('CUMPLIDA', UP) : p.lento ? TAGM('VA LENTO', '#D3B36A') : '';
+    const tag = p.cumplida ? TAGM('CUMPLIDA', UP) : '';
     return `<button data-meta="${m.id}" style="width: 100%; text-align: left; display: block; padding: 14px 0; ${i ? LINEA : ''}">
       <div style="display: flex; align-items: center; gap: 12px"><span style="width: 40px; height: 40px; flex: none; border-radius: 13px; ${p.cumplida ? 'background: rgba(140,154,85,0.25); color: #C6D08F' : 'background: rgba(255,255,255,0.07)'}; display: grid; place-items: center">${icon(p.cumplida ? 'check' : M.icoGrupo(m.grupo), 18)}</span>
         <div style="flex: 1; min-width: 0"><div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><span style="font-size: 15px">${esc(m.titulo)}</span>${tag}</div><div style="font-size: 12px; color: rgba(255,255,255,0.55)">${esc(p.txt)}</div></div>
         <span style="font-size: 18px; letter-spacing: -0.02em">${Math.round(p.pct * 100)}%</span></div>
       <div style="margin-top: 10px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.08)"><div style="width: ${Math.round(p.pct * 100)}%; height: 100%; border-radius: 3px; background: ${color}"></div></div>
-      ${m.fuente ? `<div style="margin-top: 6px; font-size: 11px; color: rgba(255,255,255,0.45)">Se actualiza sola desde ${M.DESDE[m.fuente]}</div>` : ''}
+      ${m.fuente || p.lento ? `<div style="margin-top: 6px; font-size: 11px; color: rgba(255,255,255,0.45)">${[p.lento ? `<span style="color: #D3B36A">Para ir al día: ${Math.round(p.esperado * 100)}%</span>` : '', m.fuente ? `Se actualiza sola desde ${M.DESDE[m.fuente]}` : ''].filter(Boolean).join(' · ')}</div>` : ''}
     </button>`;
   };
   const grupos = [...M.GRUPOS.map(g => g[0]), ...new Set(delAnio.map(m => m.grupo).filter(g => g && !M.GRUPOS.some(x => x[0] === g)))];
@@ -88,7 +88,7 @@ function abrirDetalle(m, p, alCambiar) {
   const paso = Number(m.objetivo) >= 1000 ? Math.round(Number(m.objetivo) / 20 / 1000) * 1000 || 1000 : Number(m.objetivo) >= 50 ? 5 : 1;
   const { el, close } = openOverlay(`
     <div style="margin-top: 12px; display: flex; align-items: center; gap: 12px"><span style="width: 46px; height: 46px; flex: none; border-radius: 15px; background: rgba(140,154,85,0.25); color: #C6D08F; display: grid; place-items: center">${icon(M.icoGrupo(m.grupo), 20)}</span><div style="flex: 1; min-width: 0"><div style="font-size: 19px">${esc(m.titulo)}</div><div style="margin-top: 2px; font-size: 12px; color: rgba(255,255,255,0.55)">${esc([m.grupo, m.anio === M.LARGO ? 'Largo plazo' : m.anio, m.fuente ? 'desde ' + M.DESDE[m.fuente] : 'la actualizas tú'].filter(Boolean).join(' · '))}</div></div><button data-editar style="font-size: 14px; color: #D3B36A">Editar</button></div>
-    <div style="margin-top: 18px; display: flex; align-items: center; gap: 16px"><div style="position: relative; width: 84px; height: 84px; flex: none">${anillo(p.pct, 84, 35, 8, p.cumplida ? UP : p.lento ? ORO : ACC)}<div style="position: absolute; inset: 0; display: grid; place-items: center; font-size: 20px">${Math.round(p.pct * 100)}%</div></div><div style="font-size: 14px; line-height: 1.5; color: rgba(255,255,255,0.75)">${esc(p.txt)}${p.cumplida ? '<br><span style="color: #A9B677">¡Cumplida! Bien hecho.</span>' : p.lento ? `<br><span style="color: #D3B36A">Va un poco lenta para lo que va del año.</span>` : ''}</div></div>
+    <div style="margin-top: 18px; display: flex; align-items: center; gap: 16px"><div style="position: relative; width: 84px; height: 84px; flex: none">${anillo(p.pct, 84, 35, 8, p.cumplida ? UP : p.lento ? ORO : ACC)}<div style="position: absolute; inset: 0; display: grid; place-items: center; font-size: 20px">${Math.round(p.pct * 100)}%</div></div><div style="font-size: 14px; line-height: 1.5; color: rgba(255,255,255,0.75)">${esc(p.txt)}${p.cumplida ? '<br><span style="color: #A9B677">¡Cumplida! Bien hecho.</span>' : p.lento ? `<br><span style="color: #D3B36A">Va atrás: para ir al día llevarías ${Math.round(p.esperado * 100)}%. Todavía hay tiempo.</span>` : ''}</div></div>
     ${manual ? `<div style="margin-top: 20px; ${MONO}; text-align: center">CUÁNTO LLEVAS</div>
       <div style="margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 14px">
         <button data-paso="-1" aria-label="Menos" style="width: 48px; height: 48px; border-radius: 50%; background: rgba(255,255,255,0.08); font-size: 22px">−</button>
