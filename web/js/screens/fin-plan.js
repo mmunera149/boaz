@@ -4,7 +4,7 @@ import * as F from '../finanzas.js';
 import * as PL from '../plan.js';
 import { esc, icon, hoy, toast, confirmar, openOverlay, fechaCorta, diffDays, parseISO } from '../util.js';
 import { ACC, ORO, ROJO, UP, CARD, MONO, LINEA, h1, h2, volver, mas, chip, barra, nota, linkOro } from './estilo.js';
-import { numero, fmtInput, encabezado, campo, sel, cerrarCon } from './fin-hojas.js';
+import { numero, fmtInput, encabezado, campo, sel, cerrarCon, abrirMovimiento } from './fin-hojas.js';
 
 export const COLORES = { fijos: ORO, cuotas: '#8A7434', ahorro: '#5E6B3A', diaADia: ACC, ocio: '#CDD17E' };
 const textoMes = ({ y, m }) => `${y}-${String(m + 1).padStart(2, '0')}`;
@@ -128,7 +128,9 @@ export async function renderPlan(el, mesTxt, refrescar) {
     const pagado = occ.length && !pend;
     const d = pend ? diffDays(pend.fecha, hoyF) : null;
     const tono = pend && d < 0 ? ORO : pend && d <= 3 ? ORO : null;
-    const sub = !occ.length ? `${PL.cadaCuanto(r)} · no toca este mes`
+    const antesPlan = !occ.length && esActual ? PL.fechasEnMes(r, p.mes).filter(f => f < PL.desdeDia(r)) : [];
+    const sub = antesPlan.length ? `Tocaba el ${corto(antesPlan[0]).toLowerCase()}, antes de agregarlo · <span style="color: ${UP}">se dio por pagado</span>`
+      : !occ.length ? `${PL.cadaCuanto(r)} · no toca este mes`
       : pagado ? `<span style="color: ${UP}">Pagado</span> · ${PL.cadaCuanto(r).toLowerCase()}`
       : pend.anterior && d >= 0 ? `<span style="color: #D3B36A">Toca ${cuandoDias(d)}</span> · se cubre con la plata del mes anterior`
       : pend.pagado ? `<span style="color: #D3B36A" title="Pagaste ${F.cop(pend.pagado)}">Faltan ${F.cop(pend.falta)}</span>`
@@ -137,6 +139,7 @@ export async function renderPlan(el, mesTxt, refrescar) {
     return `<div style="display: flex; align-items: center; gap: 12px; padding: 12px 0; ${k ? LINEA : ''}">
       <button data-editar="${r.id}" style="display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; text-align: left; color: #F2F2EE">${chip(pagado ? 'check' : PL.iconoClase(r), 38, 12, pagado ? `color: ${UP}` : tono ? 'color: #D3B36A' : '')}<div style="flex: 1; min-width: 0"><div style="font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(r.nombre)}</div><div style="font-size: 12px; color: rgba(255,255,255,0.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${sub}</div></div></button>
       <div style="text-align: right; flex: none"><div style="font-size: 15px">${F.dinero(r.monto, r.moneda)}</div>${pend?.pagado ? `<div style="margin-top: 5px; width: 64px; margin-left: auto">${barra(pct(pend.pagado, pend.esperado), ACC)}</div>` : r.moneda !== 'COP' ? `<div style="font-size: 11px; color: rgba(255,255,255,0.5)">≈ ${F.cop(Number(r.monto) * F.tasaDe(t, r.moneda))}</div>` : ''}</div>
+      ${antesPlan.length ? `<button data-nopague="${r.id}|${antesPlan[0]}" style="flex: none; height: 32px; padding: 0 12px; border-radius: 16px; background: rgba(255,255,255,0.08); color: #F2F2EE; font-size: 12px">No lo he pagado</button>` : ''}
       ${pend ? `<button data-registrar="${r.id}|${pend.fecha}" style="flex: none; height: 32px; padding: 0 14px; border-radius: 16px; ${tono ? `background: ${ACC}; color: #10110C; font-weight: 600` : 'background: rgba(255,255,255,0.08); color: #F2F2EE'}; font-size: 12px">${pend.pagado ? 'Abonar' : 'Pagar'}</button>` : ''}
     </div>`;
   };
@@ -213,7 +216,14 @@ export async function renderPlan(el, mesTxt, refrescar) {
   const nuevo = clase => abrirRecurrente({ clase, alGuardar: refrescar });
   el.querySelectorAll('[data-nuevo]').forEach(b => b.onclick = () => nuevo(b.dataset.nuevo));
   el.querySelector('[data-nuevo-menu]').onclick = () => elegirClase(nuevo);
-  el.querySelectorAll('[data-editar]').forEach(b => b.onclick = () => abrirRecurrente({ rec: recs.find(r => r.id === b.dataset.editar), alGuardar: refrescar }));
+  el.querySelectorAll('[data-editar]').forEach(b => b.onclick = () => abrirRecurrente({ rec: recs.find(r => r.id === b.dataset.editar), occ: p.fijos.occ.filter(o => o.r.id === b.dataset.editar), alGuardar: refrescar }));
+  // Algo que tocaba antes de armar el plan y que en realidad no has pagado: el plan lo empieza a contar desde esa fecha
+  el.querySelectorAll('[data-nopague]').forEach(b => b.onclick = async () => {
+    const [id, fecha] = b.dataset.nopague.split('|');
+    b.disabled = true;
+    try { await PL.guardarRecurrente({ id, creado_en: `${fecha}T00:00:00Z` }); toast('Listo: queda pendiente'); refrescar(); }
+    catch (e) { console.error(e); toast('No se pudo cambiar'); b.disabled = false; }
+  });
   el.querySelectorAll('[data-registrar]').forEach(b => b.onclick = async () => {
     const [id, fecha] = b.dataset.registrar.split('|');
     const o = [...p.ingresos.occ, ...p.fijos.occ].find(x => x.r.id === id && x.fecha === fecha);
@@ -275,9 +285,10 @@ export async function abrirPago({ o, t, alGuardar }) {
       <div style="font-size: 15px">${esc(r.nombre)}</div>
       <div style="margin-top: 4px; font-size: 12px; color: rgba(255,255,255,0.55)">${o.pagado ? `${ing ? 'Ya llegó' : 'Ya pagaste'} ${F.cop(o.pagado)} de ${F.cop(o.esperado)} · ${ing ? 'faltan' : 'falta'} ${F.cop(o.falta)}` : `${F.dinero(r.monto, r.moneda)} · ${ing ? 'tocaba' : 'toca'} el ${fechaCorta(o.fecha).toLowerCase()}`}</div>
     </div>
-    <div style="margin-top: 18px; display: flex; align-items: baseline; justify-content: center; gap: 6px"><span style="font-size: 22px; color: rgba(255,255,255,0.5)">${r.moneda === 'USD' ? 'US$' : r.moneda === 'EUR' ? '€' : '$'}</span><input name="monto" inputmode="decimal" value="${fmtInput(falta)}" style="width: 6ch; max-width: 80%; border: 0; background: transparent; font-size: 40px; font-weight: 300; letter-spacing: -0.04em; text-align: center; outline: none; color: #F2F2EE"></div>
-    <div style="margin-top: 10px; display: flex; justify-content: center; gap: 6px; flex-wrap: wrap">
-      ${[[falta, ing ? 'Todo' : o.pagado ? 'Lo que falta' : 'Todo'], ...(falta >= 20000 ? [[Math.round(falta / 2 / 1000) * 1000, 'La mitad']] : [])].map(([v, n]) => `<button type="button" data-rapido="${v}" style="height: 30px; padding: 0 14px; border-radius: 15px; font-size: 12px; background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.8)">${n} · ${F.dinero(v, r.moneda)}</button>`).join('')}
+    <div style="margin-top: 16px; text-align: center; font-size: 12px; color: rgba(255,255,255,0.55)">Escribe cuánto vas a ${ing ? 'registrar' : 'pagar'}, o elige un valor</div>
+    <label style="margin: 8px auto 0; max-width: 320px; display: flex; align-items: baseline; justify-content: center; gap: 6px; padding: 6px 16px; border-radius: 20px; border: 1px solid rgba(201,162,74,0.45); background: rgba(255,255,255,0.04); cursor: text"><span style="font-size: 22px; color: rgba(255,255,255,0.5)">${r.moneda === 'USD' ? 'US$' : r.moneda === 'EUR' ? '€' : '$'}</span><input name="monto" inputmode="decimal" value="${fmtInput(falta)}" style="width: 6ch; max-width: 80%; border: 0; background: transparent; font-size: 40px; font-weight: 300; letter-spacing: -0.04em; text-align: center; outline: none; color: #F2F2EE"></label>
+    <div style="margin-top: 12px; display: flex; justify-content: center; gap: 6px; flex-wrap: wrap">
+      ${[[falta, ing ? 'Todo' : o.pagado ? 'Lo que falta' : 'Todo'], ...(r.moneda === 'COP' ? [20000, 50000, 100000, 200000, 300000].filter(v => v < falta * 0.9).slice(-3).map(v => [v, '']) : [])].map(([v, n]) => `<button type="button" data-rapido="${v}" style="height: 30px; padding: 0 14px; border-radius: 15px; font-size: 12px; background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.8)">${n ? `${n} · ` : ''}${F.dinero(v, r.moneda)}</button>`).join('')}
     </div>
     <div class="group mt16">${campo('banco', ing ? 'Llega a' : 'Sale de', sel('cuenta_id', ctas.map(c => [c.id, c.nombre]), def))}</div>
     <p class="tiny faint" style="margin: 10px 4px 0; line-height: 1.5">${ing ? 'Si te llegó menos (o por partes), escribe lo que llegó: lo que falte queda pendiente.' : 'Puedes pagar una parte ahora y el resto después: Boaz suma los abonos y te sigue recordando lo que falta.'}</p>`);
@@ -286,6 +297,8 @@ export async function abrirPago({ o, t, alGuardar }) {
   const ancho = () => { inp.style.width = `${Math.max(2, inp.value.length) * 0.62 + 0.4}em`; };
   inp.oninput = ancho;
   inp.onblur = () => { inp.value = fmtInput(inp.value); ancho(); };
+  inp.onfocus = () => inp.select();
+  if (matchMedia('(pointer: fine)').matches) setTimeout(() => { inp.focus(); inp.select(); }, 60);
   sheet.querySelectorAll('[data-rapido]').forEach(b => b.onclick = () => { inp.value = fmtInput(b.dataset.rapido); ancho(); });
   ancho();
   cerrarCon(sheet, close, async () => {
@@ -361,7 +374,8 @@ function elegirClase(alElegir) {
 
 // ===================== Hoja: ingreso o gasto fijo =====================
 const DIAS_MES = Array.from({ length: 31 }, (_, i) => [i + 1, String(i + 1)]);
-export async function abrirRecurrente({ rec = null, clase = 'fijo', alGuardar } = {}) {
+export async function abrirRecurrente({ rec = null, clase = 'fijo', occ = [], alGuardar } = {}) {
+  const pagosMes = occ.flatMap(o => o.pagos || []);
   const [cats, ctas] = await Promise.all([F.categorias(), F.cuentas()]);
   const def = { salario: { nombre: 'Salario', frecuencia: 'semanal', dia: 0 }, ingreso: { frecuencia: 'mensual', dia: 1 }, fijo: { frecuencia: 'mensual', dia: 1 }, suscripcion: { frecuencia: 'mensual', dia: Number(hoy().slice(8)) } };
   const r = rec ? { ...rec, monto: fmtInput(rec.monto) } : { clase, moneda: 'COP', monto: '', nombre: '', categoria_id: '', cuenta_id: '', ...def[clase] };
@@ -389,6 +403,9 @@ export async function abrirRecurrente({ rec = null, clase = 'fijo', alGuardar } 
       ${campo('banco', tipo === 'ingreso' ? 'Llega a' : 'Sale de', sel('cuenta_id', [['', 'La principal'], ...ctas.map(c => [c.id, c.nombre])], r.cuenta_id))}
     </div>
     <p class="tiny faint" style="margin:10px 4px 0;line-height:1.5">${r.clase === 'salario' ? 'Si te pagan cada semana, Boaz cuenta cuántos de ese día trae cada mes (hay meses con 5 domingos). Cuando llegue, márcalo con un toque.' : tipo === 'gasto' ? 'Te lo recuerda unos días antes en Finanzas y en Inicio. Cuando lo pagues, tócalo y queda registrado.' : 'Cuando llegue, márcalo con un toque y queda registrado.'}</p>
+    ${rec && pagosMes.length ? `<div style="margin-top: 18px; ${MONO}; font-size: 11px; padding: 0 4px">PAGOS REGISTRADOS ESTE MES</div>
+    <div class="group mt8">${pagosMes.map(m => `<button type="button" data-mov="${m.id}" class="field" style="width: 100%; text-align: left">${icon('gasto')}<label class="lbl">${esc(m.descripcion || r.nombre)} · ${fechaCorta(m.fecha).toLowerCase()}</label><span style="font-size: 15px">${F.dinero(m.monto, m.moneda)}</span></button>`).join('')}</div>
+    <p class="tiny faint" style="margin: 8px 4px 0; line-height: 1.5">¿Uno de estos no era el pago? Tócalo para cambiarle el nombre o eliminarlo.</p>` : ''}
     ${rec ? `<button class="btn glass block mt16" data-pausar style="color:var(--text-2)">${icon(rec.activo === false ? 'repeat' : 'clock', 16)} ${rec.activo === false ? 'Volver a activar' : 'Pausar (ya no lo pago)'}</button>
     <button class="btn glass block mt8" data-borrar style="color:var(--text-2)">${icon('trash', 16)} Eliminar</button>` : ''}`;
   };
@@ -421,6 +438,7 @@ export async function abrirRecurrente({ rec = null, clase = 'fijo', alGuardar } 
     sheet.querySelector('[name=frecuencia]').onchange = repintar;
     const m = sheet.querySelector('[name=monto]'); m.onblur = () => { m.value = fmtInput(m.value); };
     sheet.querySelector('[data-pausar]')?.addEventListener('click', async () => { await PL.guardarRecurrente({ id: rec.id, activo: rec.activo === false }); close(); toast(rec.activo === false ? 'Activado' : 'Pausado'); alGuardar?.(); });
+    sheet.querySelectorAll('[data-mov]').forEach(b => b.onclick = () => { const mov = pagosMes.find(m => m.id === b.dataset.mov); close(); abrirMovimiento({ mov, alGuardar }); });
     sheet.querySelector('[data-borrar]')?.addEventListener('click', async () => {
       if (await confirmar(`¿Eliminar “${rec.nombre}” de tu plan? Los movimientos que ya registraste se conservan.`, 'Eliminar')) { await PL.borrarRecurrente(rec.id); close(); toast('Eliminado'); alGuardar?.(); }
     });
