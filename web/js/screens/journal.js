@@ -23,21 +23,23 @@ export async function renderJournal(el, resto, refrescar) {
   let xs;
   try { xs = await J.todas(); } catch (e) { console.error(e); el.innerHTML = `<div class="screen">${h1('Journal')}${nota(errorJ(e) + '. Escríbeme y lo revisamos.')}</div>`; return; }
   if (resto[0]) { busca = ''; }
-  if (resto[0] === 'nueva') return renderEditor(el, xs, null, resto[1] === 'dictar');
+  if (resto[0] === 'nueva') return renderEditor(el, xs, null, resto[1] === 'dictar', J.TIPOS[resto[1]] ? resto[1] : 'diario');
   if (resto[0]) { const e = xs.find(x => x.id === resto[0]); if (e) return renderEditor(el, xs, e); }
   return renderInicioJ(el, xs);
 }
 
 // ===================== Inicio =====================
-let filtro = 'Todo', busca = '', cuantas = 15;
+let filtro = 'Todo', busca = '', cuantas = 15, tipoF = 'todo';
 function renderInicioJ(el, xs) {
   const h = hoy();
   const preg = J.preguntaDe(h);
-  const hoyXs = J.delDia(xs, h);
+  const hoyXs = J.delDia(xs, h).filter(e => J.tipoDe(e) === 'diario');
   const sem = J.semana(xs, h);
   const rch = J.racha(xs, h);
   const rec = J.recuerdo(xs, h);
-  const tags = J.etiquetasUsadas(xs);
+  const xsT = tipoF === 'todo' ? xs : xs.filter(e => J.tipoDe(e) === tipoF);
+  const tags = J.etiquetasUsadas(xsT);
+  const cuenta = t => xs.filter(e => J.tipoDe(e) === t).length;
   if (filtro !== 'Todo' && !tags.includes(filtro)) filtro = 'Todo';
 
   const pregunta = `<section style="${CARD}; padding: 22px; position: relative; isolation: isolate; overflow: hidden">
@@ -59,25 +61,28 @@ function renderInicioJ(el, xs) {
       <p style="margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: rgba(255,255,255,0.8)">“${esc(recorte(rec.e.texto, 160))}”</p></a>` : '';
 
   const q = busca.trim().toLowerCase();
-  const vis = xs.filter(e => (filtro === 'Todo' || (e.etiquetas || []).includes(filtro)) && (!q || (e.texto + ' ' + (e.pregunta || '') + ' ' + (e.etiquetas || []).join(' ')).toLowerCase().includes(q)));
-  const tarjeta = (e, i) => { const a = J.animo(e.animo); return `<a href="${ruta(e.id)}" style="display: block; color: #F2F2EE; padding: 18px; margin-top: ${i ? 10 : 0}px; ${CARD}; border-radius: 24px">
-      <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px"><span style="font-size: 13px; color: rgba(255,255,255,0.6)">${esc(cuandoTxt(e))}</span>${a ? `<span style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: rgba(255,255,255,0.7)"><span style="width: 10px; height: 10px; border-radius: 50%; background: ${a[2]}"></span>${a[1]}</span>` : ''}</div>
+  const vis = xsT.filter(e => (filtro === 'Todo' || (e.etiquetas || []).includes(filtro)) && (!q || (e.texto + ' ' + (e.pregunta || '') + ' ' + (e.etiquetas || []).join(' ')).toLowerCase().includes(q)));
+  const tarjeta = (e, i) => { const a = J.animo(e.animo), tp = J.tipoDe(e); if (tp === 'frase') return tarjetaFrase(e, i); return `<a href="${ruta(e.id)}" style="display: block; color: #F2F2EE; padding: 18px; margin-top: ${i ? 10 : 0}px; ${CARD}; border-radius: 24px">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px"><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: rgba(255,255,255,0.6)">${tp === 'sueno' ? `<span style="color: #C6D08F">${icon('luna', 14)}</span>Sueño · ` : ''}${esc(cuandoTxt(e))}</span>${a ? `<span style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: rgba(255,255,255,0.7)"><span style="width: 10px; height: 10px; border-radius: 50%; background: ${a[2]}"></span>${a[1]}</span>` : ''}</div>
       ${e.pregunta ? `<div style="margin-top: 8px; font-size: 13px; color: #D3B36A">${esc(e.pregunta)}</div>` : ''}
       <p style="margin: ${e.pregunta ? 6 : 10}px 0 0; font-size: 15px; line-height: 1.5; white-space: pre-line">${esc(recorte(e.texto, 220))}</p>
-      ${(e.etiquetas || []).length || e.versiculo ? `<div style="margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px">${(e.etiquetas || []).map(TAGM).join('')}${e.versiculo ? `<span style="height: 24px; padding: 0 9px; border-radius: 12px; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: rgba(255,255,255,0.6); background: rgba(255,255,255,0.04)">${icon('journal', 12)}${esc((e.versiculo.split('—')[1] || 'Versículo').trim())}</span>` : ''}</div>` : ''}
+      ${J.etiquetasDe(e).length || e.versiculo ? `<div style="margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px">${J.etiquetasDe(e).map(TAGM).join('')}${e.versiculo ? `<span style="height: 24px; padding: 0 9px; border-radius: 12px; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: rgba(255,255,255,0.6); background: rgba(255,255,255,0.04)">${icon('journal', 12)}${esc((e.versiculo.split('—')[1] || 'Versículo').trim())}</span>` : ''}</div>` : ''}
     </a>`; };
   const lista = !xs.length
     ? `<div style="${CARD}; border-radius: 24px; padding: 22px; font-size: 14px; line-height: 1.5; color: rgba(255,255,255,0.7)">Aquí van a quedar tus entradas. No tiene que ser largo: dos o tres líneas de cómo estuvo tu día ya cuentan.</div>`
     : vis.length ? vis.slice(0, cuantas).map(tarjeta).join('') + (vis.length > cuantas ? `<button data-mas style="margin-top: 12px; width: 100%; height: 46px; border-radius: 23px; background: rgba(255,255,255,0.06); font-size: 14px">Ver más (${vis.length - cuantas})</button>` : '')
-    : nota(q ? `Nada con “${esc(busca)}”.` : 'No hay entradas con esa etiqueta.');
-  const chips = tags.length ? `<div class="jr-chips" style="display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px">${['Todo', ...tags].map(t => `<button data-filtro="${esc(t)}" style="height: 32px; padding: 0 14px; flex: none; white-space: nowrap; border-radius: 16px; display: inline-flex; align-items: center; font-size: 13px; ${t === filtro ? `background: rgba(140,154,85,0.3); border: 1px solid ${ACC}` : 'background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.75); border: 1px solid transparent'}">${esc(t)}</button>`).join('')}</div>` : '';
+    : nota(q ? `Nada con “${esc(busca)}”.` : filtro !== 'Todo' ? 'No hay entradas con esa etiqueta.' : tipoF === 'sueno' ? 'Aún no has anotado sueños. Cuando te despiertes con uno, escríbelo rápido.' : tipoF === 'frase' ? 'Aún no has guardado frases.' : 'Aún no hay entradas aquí.');
+  const chips = tags.length ? `<div class="jr-chips" style="display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px">${['Todo', ...tags].map(t => `<button data-filtro="${esc(t)}" style="height: 32px; padding: 0 14px; flex: none; white-space: nowrap; border-radius: 16px; display: inline-flex; align-items: center; font-size: 13px; ${t === filtro ? `background: rgba(140,154,85,0.3); border: 1px solid ${ACC}` : 'background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.75); border: 1px solid transparent'}">${t === 'Todo' ? 'Todas las etiquetas' : esc(t)}</button>`).join('')}</div>` : '';
 
   el.innerHTML = `<div class="screen jr">
     <div style="display: flex; align-items: center; gap: 12px">${volver('#/')}${h1('Journal')}${xs.length ? redondo('data-buscar', 'search', 'Buscar') : ''}</div>
     <div class="jr-grid">
-      <div class="jr-izq">${pregunta}${animo}${recuerdo}</div>
+      <div class="jr-izq">${pregunta}
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">${[['sueno', 'Anotar un sueño', 'Antes de que se olvide'], ['frase', 'Guardar una frase', 'Algo que viste o leíste']].map(([t, n, s]) => `<a href="${ruta('nueva', t)}" style="${CARD}; border-radius: 24px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; color: #F2F2EE"><span style="width: 36px; height: 36px; border-radius: 12px; background: ${t === 'sueno' ? 'rgba(140,154,85,0.22); color: #C6D08F' : 'rgba(201,162,74,0.18); color: #D3B36A'}; display: grid; place-items: center">${icon(J.TIPOS[t].ic, 18)}</span><span><span style="display: block; font-size: 14px; font-weight: 500">${n}</span><span style="font-size: 11px; color: rgba(255,255,255,0.55)">${s}</span></span></a>`).join('')}</div>
+        ${animo}${recuerdo}</div>
       <div class="jr-der">
         <div data-caja-buscar style="display: ${busca ? 'block' : 'none'}"><input data-q value="${esc(busca)}" placeholder="Buscar en lo que has escrito" style="width: 100%; box-sizing: border-box; height: 46px; padding: 0 18px; border-radius: 23px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: #F2F2EE; font-size: 15px; outline: none"></div>
+        ${xs.length ? `<div class="seg" style="margin: 0; font-size: 13px">${[['todo', 'Todo'], ['diario', 'Diario'], ['sueno', 'Sueños'], ['frase', 'Frases']].map(([k, n]) => `<button data-tipo="${k}" class="${tipoF === k ? 'on' : ''}" style="font-size: 13px; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 4px">${n}${k !== 'todo' && cuenta(k) ? ` <span style="opacity: .55">${cuenta(k)}</span>` : ''}</button>`).join('')}</div>` : ''}
         ${chips}
         <div data-lista>${lista}</div>
         ${xs.length ? nota(`${xs.length} ${xs.length === 1 ? 'entrada' : 'entradas'}. Todo lo que escribes es privado: solo tú lo ves con tu cuenta.`) : ''}
@@ -85,35 +90,45 @@ function renderInicioJ(el, xs) {
     </div>
   </div>`;
   const re = () => { const y = window.scrollY; renderInicioJ(el, xs); window.scrollTo(0, y); };
+  el.querySelectorAll('[data-tipo]').forEach(b => b.addEventListener('click', () => { tipoF = b.dataset.tipo; filtro = 'Todo'; cuantas = 15; re(); }));
   el.querySelectorAll('[data-filtro]').forEach(b => b.addEventListener('click', () => { filtro = b.dataset.filtro; cuantas = 15; re(); }));
   el.querySelector('[data-mas]')?.addEventListener('click', () => { cuantas += 30; re(); });
   el.querySelector('[data-buscar]')?.addEventListener('click', () => { const c = el.querySelector('[data-caja-buscar]'); const ab = c.style.display === 'none'; c.style.display = ab ? 'block' : 'none'; if (ab) c.querySelector('input').focus(); else if (busca) { busca = ''; re(); } });
   const inp = el.querySelector('[data-q]');
   let t; inp?.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { busca = inp.value; const pos = inp.selectionStart; re(); const n = el.querySelector('[data-q]'); n.focus(); n.setSelectionRange(pos, pos); }, 250); });
 }
+const tarjetaFrase = (e, i) => `<a href="${ruta(e.id)}" style="display: block; color: #F2F2EE; padding: 20px 20px 18px; margin-top: ${i ? 10 : 0}px; border-radius: 24px; background: linear-gradient(160deg, rgba(201,162,74,0.12), rgba(255,255,255,0.02)); border: 1px solid rgba(201,162,74,0.25)">
+    <div style="color: #D3B36A">${icon('comillas', 20)}</div>
+    <p style="margin: 8px 0 0; font-weight: 300; font-size: 20px; line-height: 1.35; letter-spacing: -0.015em; white-space: pre-line">${esc(recorte(e.texto, 280))}</p>
+    <div style="margin-top: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap"><span style="font-size: 13px; color: #D3B36A">${e.pregunta ? '— ' + esc(e.pregunta) : ''}</span><span style="font-size: 12px; color: rgba(255,255,255,0.45)">${esc(cuandoTxt(e).split(' · ')[0])}</span></div>
+    ${J.etiquetasDe(e).length ? `<div style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px">${J.etiquetasDe(e).map(TAGM).join('')}</div>` : ''}
+  </a>`;
 const recorte = (s, n) => { s = String(s || '').trim(); return s.length > n ? s.slice(0, n).replace(/\s+\S*$/, '') + '…' : s; };
 
 // ===================== Escribir / editar =====================
-function renderEditor(el, xs, e, dictarYa = false) {
+function renderEditor(el, xs, e, dictarYa = false, tipo = 'diario') {
+  if (e) tipo = J.tipoDe(e);
+  const esFrase = tipo === 'frase', esSueno = tipo === 'sueno';
   const h = hoy();
-  const b = !e ? J.borrador() : null;
-  const st = e ? { animo: e.animo, pregunta: e.pregunta, texto: e.texto, etiquetas: [...(e.etiquetas || [])], versiculo: e.versiculo }
-    : b && b.fecha === h ? b : { animo: null, pregunta: J.preguntaDe(h), texto: '', etiquetas: [], versiculo: null, fecha: h };
+  const b = !e ? J.borrador(tipo) : null;
+  const st = e ? { animo: e.animo, pregunta: e.pregunta, texto: e.texto, etiquetas: J.etiquetasDe(e), versiculo: e.versiculo }
+    : b && (b.fecha === h || tipo === 'frase') ? b : { animo: null, pregunta: tipo === 'diario' ? J.preguntaDe(h) : null, texto: '', etiquetas: [], versiculo: null, fecha: h };
   const fr = fraseDelDia(h);
   const versoHoy = `${fr.texto} — ${fr.cita.replace(' · NVI', '')}`;
   const cuando = e ? new Date(e.creado_en) : new Date();
   const cab = cuando.toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '').toUpperCase() + ' · ' + hhmm(cuando);
-  const sugeridas = [...new Set([...J.etiquetasUsadas(xs), ...J.ETIQUETAS_BASE])];
+  const sugeridas = [...new Set([...J.etiquetasUsadas(xs.filter(x => J.tipoDe(x) === tipo)), ...(J.BASE_TIPO[tipo] || J.ETIQUETAS_BASE)])];
   let rec = null;
   const PuedeDictar = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
 
   const pintar = () => {
     el.innerHTML = `<div class="screen jr-ed">
-      <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px"><a href="${ruta()}" data-cancelar style="font-size: 15px; color: rgba(255,255,255,0.75)">Cancelar</a><span style="${MONO}; font-size: 11px">${esc(cab)}</span><button data-guardar style="height: 36px; padding: 0 16px; border-radius: 18px; background: ${ACC}; color: #0A0A08; font-size: 14px; font-weight: 600">Guardar</button></div>
-      <div style="margin-top: 22px; ${MONO}">¿CÓMO TE SIENTES?</div>
-      <div style="margin-top: 10px; display: flex; gap: 6px">${J.ANIMOS.map(([n, nom, c]) => `<button data-animo="${n}" aria-pressed="${st.animo === n}" style="flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; border-radius: 16px; ${st.animo === n ? `background: rgba(140,154,85,0.25); border: 1px solid ${ACC}` : 'background: rgba(255,255,255,0.04); border: 1px solid transparent'}"><span style="width: 18px; height: 18px; border-radius: 50%; background: ${c}"></span><span style="font-size: 11px; color: rgba(255,255,255,0.8)">${nom}</span></button>`).join('')}</div>
-      ${st.pregunta ? `<div style="margin-top: 22px; display: flex; align-items: flex-start; gap: 10px"><div style="flex: 1; font-size: 15px; color: #D3B36A">${esc(st.pregunta)}</div><button data-otra-preg aria-label="Otra pregunta" title="Otra pregunta" style="color: rgba(255,255,255,0.5)">${icon('repeat', 15)}</button><button data-sin-preg aria-label="Escribir sin pregunta" title="Sin pregunta" style="color: rgba(255,255,255,0.5)">${icon('close', 15)}</button></div>` : `<button data-otra-preg style="margin-top: 22px; font-size: 13px; color: rgba(255,255,255,0.5)">+ Usar una pregunta</button>`}
-      <textarea data-texto placeholder="Escribe lo que quieras…" style="margin-top: 10px; width: 100%; box-sizing: border-box; min-height: 180px; resize: none; overflow: hidden; border: 0; background: transparent; color: #F2F2EE; font: inherit; font-size: 18px; line-height: 1.55; letter-spacing: -0.005em; outline: none; caret-color: #A9B677">${esc(st.texto)}</textarea>
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px"><a href="${ruta()}" data-cancelar style="font-size: 15px; color: rgba(255,255,255,0.75)">Cancelar</a><span style="${MONO}; font-size: 11px; text-align: center">${tipo !== 'diario' ? J.TIPOS[tipo].n.toUpperCase() + ' · ' : ''}${esc(esFrase ? cab.split(' · ')[0] : cab)}</span><button data-guardar style="height: 36px; padding: 0 16px; border-radius: 18px; background: ${ACC}; color: #0A0A08; font-size: 14px; font-weight: 600">Guardar</button></div>
+      ${esFrase ? '' : `<div style="margin-top: 22px; ${MONO}">${esSueno ? '¿CÓMO TE DESPERTASTE?' : '¿CÓMO TE SIENTES?'}</div>
+      <div style="margin-top: 10px; display: flex; gap: 6px">${J.ANIMOS.map(([n, nom, c]) => `<button data-animo="${n}" aria-pressed="${st.animo === n}" style="flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; border-radius: 16px; ${st.animo === n ? `background: rgba(140,154,85,0.25); border: 1px solid ${ACC}` : 'background: rgba(255,255,255,0.04); border: 1px solid transparent'}"><span style="width: 18px; height: 18px; border-radius: 50%; background: ${c}"></span><span style="font-size: 11px; color: rgba(255,255,255,0.8)">${nom}</span></button>`).join('')}</div>`}
+      ${tipo !== 'diario' ? '' : st.pregunta ? `<div style="margin-top: 22px; display: flex; align-items: flex-start; gap: 10px"><div style="flex: 1; font-size: 15px; color: #D3B36A">${esc(st.pregunta)}</div><button data-otra-preg aria-label="Otra pregunta" title="Otra pregunta" style="color: rgba(255,255,255,0.5)">${icon('repeat', 15)}</button><button data-sin-preg aria-label="Escribir sin pregunta" title="Sin pregunta" style="color: rgba(255,255,255,0.5)">${icon('close', 15)}</button></div>` : `<button data-otra-preg style="margin-top: 22px; font-size: 13px; color: rgba(255,255,255,0.5)">+ Usar una pregunta</button>`}
+      ${esFrase ? `<div style="margin-top: 24px; color: #D3B36A">${icon('comillas', 26)}</div>` : ''}<textarea data-texto placeholder="${esFrase ? 'Escribe la frase…' : esSueno ? '¿Qué soñaste? Escríbelo apenas te despiertes, antes de que se olvide…' : 'Escribe lo que quieras…'}" style="margin-top: ${esSueno ? 22 : 10}px;${esFrase ? ' font-weight: 300 !important; font-size: 24px !important; line-height: 1.35 !important; min-height: 120px !important;' : ''} width: 100%; box-sizing: border-box; min-height: 180px; resize: none; overflow: hidden; border: 0; background: transparent; color: #F2F2EE; font: inherit; font-size: 18px; line-height: 1.55; letter-spacing: -0.005em; outline: none; caret-color: #A9B677">${esc(st.texto)}</textarea>
+      ${esFrase ? `<input data-fuente value="${esc(st.pregunta || '')}" placeholder="¿De quién es o dónde la viste?" style="margin-top: 6px; width: 100%; box-sizing: border-box; height: 46px; padding: 0 16px; border-radius: 23px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #D3B36A; font-size: 15px; outline: none">` : ''}
       ${st.versiculo ? `<section style="margin-top: 12px; padding: 14px 16px; border-radius: 20px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08)">
         <div style="display: flex; align-items: center; gap: 8px; ${MONO}">${icon('journal', 13)}<span style="flex: 1">VERSÍCULO ${st.versiculo === versoHoy ? 'DE HOY · ' : ''}ADJUNTO</span><button data-verso aria-label="Quitar versículo" style="color: rgba(255,255,255,0.5)">${icon('close', 14)}</button></div>
         <div style="margin-top: 8px; font-size: 14px; line-height: 1.5; color: rgba(255,255,255,0.8)">“${esc(st.versiculo.split(' — ')[0])}” <span style="color: rgba(255,255,255,0.5)">${esc(st.versiculo.split(' — ')[1] || '')}</span></div></section>` : ''}
@@ -131,12 +146,13 @@ function renderEditor(el, xs, e, dictarYa = false) {
     enlazar();
   };
   const ta = () => el.querySelector('[data-texto]');
-  const crecer = () => { const t = ta(); t.style.height = 'auto'; t.style.height = Math.max(180, t.scrollHeight) + 'px'; };
-  const leer = () => { st.texto = ta().value; if (!e) J.guardarBorrador({ ...st, fecha: h }); };
+  const crecer = () => { const t = ta(); t.style.height = 'auto'; t.style.height = Math.max(esFrase ? 90 : 180, t.scrollHeight) + 'px'; };
+  const leer = () => { st.texto = ta().value; const f = el.querySelector('[data-fuente]'); if (f) st.pregunta = f.value.trim() || null; if (!e) J.guardarBorrador({ ...st, fecha: h }, tipo); };
   const repintar = (foco = false) => { leer(); const y = window.scrollY; pintar(); window.scrollTo(0, y); crecer(); if (foco) ta().focus(); };
   function enlazar() {
     const t = ta();
     t.addEventListener('input', () => { crecer(); leer(); });
+    el.querySelector('[data-fuente]')?.addEventListener('input', leer);
     el.querySelectorAll('[data-animo]').forEach(b => b.addEventListener('click', () => { const n = +b.dataset.animo; st.animo = st.animo === n ? null : n; repintar(); }));
     el.querySelector('[data-otra-preg]')?.addEventListener('click', () => { const i = J.PREGUNTAS.indexOf(st.pregunta); st.pregunta = J.PREGUNTAS[(i + 1) % J.PREGUNTAS.length]; repintar(); });
     el.querySelector('[data-sin-preg]')?.addEventListener('click', () => { st.pregunta = null; repintar(true); });
@@ -152,7 +168,7 @@ function renderEditor(el, xs, e, dictarYa = false) {
     });
     el.querySelector('[data-dictar]').addEventListener('click', dictar);
     el.querySelector('[data-guardar]').addEventListener('click', guardar);
-    el.querySelector('[data-cancelar]').addEventListener('click', ev => { parar(); if (!e && !st.texto.trim()) J.guardarBorrador(null); });
+    el.querySelector('[data-cancelar]').addEventListener('click', ev => { parar(); if (!e && !st.texto.trim()) J.guardarBorrador(null, tipo); });
     el.querySelector('[data-borrar]')?.addEventListener('click', async () => {
       if (!await confirmar('¿Borrar esta entrada? No se puede recuperar.', 'Borrar')) return;
       try { await J.borrar(e.id); toast('Entrada borrada'); location.hash = ruta(); } catch (er) { console.error(er); toast(errorJ(er)); }
@@ -179,12 +195,12 @@ function renderEditor(el, xs, e, dictarYa = false) {
     leer(); parar();
     const texto = st.texto.trim();
     if (!texto) { toast('Escribe algo primero'); ta().focus(); return; }
-    const fila = { animo: st.animo || null, pregunta: st.pregunta || null, texto, etiquetas: st.etiquetas, versiculo: st.versiculo || null };
+    const fila = { animo: esFrase ? null : st.animo || null, pregunta: st.pregunta || null, texto, etiquetas: [...(J.TIPOS[tipo].tag ? [J.TIPOS[tipo].tag] : []), ...st.etiquetas.filter(t => !['Sueño', 'Frase'].includes(t))], versiculo: st.versiculo || null };
     const btn = el.querySelector('[data-guardar]'); btn.disabled = true;
     try {
       await J.guardar(e ? { id: e.id, ...fila } : fila);
-      if (!e) J.guardarBorrador(null);
-      toast(e ? 'Entrada actualizada' : 'Guardado en tu journal');
+      if (!e) J.guardarBorrador(null, tipo);
+      toast(e ? 'Entrada actualizada' : esFrase ? 'Frase guardada' : esSueno ? 'Sueño anotado' : 'Guardado en tu journal');
       location.hash = ruta();
     } catch (er) { console.error(er); toast(errorJ(er)); btn.disabled = false; }
   }

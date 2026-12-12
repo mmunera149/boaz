@@ -107,6 +107,7 @@ const P = {
   cama: '<path d="M3 18V7M3 13h18v5M21 18v-3a3 3 0 00-3-3h-7v1M7 11.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3z"/>',
   musica: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
   atardecer: '<path d="M3 18h18M7 18a5 5 0 0110 0M12 6v3M5.6 10.6l1.8 1.4M18.4 10.6l-1.8 1.4"/>',
+  comillas: '<path d="M10 7H6.5A2.5 2.5 0 004 9.5V13h5v-3H6.5M20 7h-3.5A2.5 2.5 0 0014 9.5V13h5v-3h-2.5M9 13c0 2.5-1.5 4-4 4.5M19 13c0 2.5-1.5 4-4 4.5"/>',
   candado: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 018 0v3"/>',
   pausa: '<path d="M9 5v14M15 5v14"/>',
   play: '<path d="M8 5.5v13l10-6.5z"/>',

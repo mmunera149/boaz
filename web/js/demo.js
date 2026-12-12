@@ -179,6 +179,9 @@ function seedJournal(h, id) {
     [4, '06:50', 5, '¿Dónde viste a Dios hoy?', 'En una conversación larga con mi familia. Hace rato no nos reíamos así.', ['Familia', 'Fe'], null],
     [6, '20:30', 4, null, 'Planeando el viaje del próximo año. Quiero ir sin afán, caminar mucho y conocer con calma.', ['Viajes'], null],
     [9, '22:05', 3, '¿Qué harías distinto mañana?', 'Dormir más temprano. Me acosté tarde viendo videos y lo sentí todo el día.', [], null],
+    [2, '06:20', 3, null, 'Soñé que estaba en una estación de tren enorme y no encontraba el andén. Al final aparecía mi papá con los tiquetes y nos reíamos.', ['Sueño', 'Familia'], null],
+    [5, '12:00', null, 'Charles Spurgeon', 'No es tu agarre de Cristo lo que te salva, es Cristo.', ['Frase', 'Fe'], null],
+    [8, '18:30', null, 'Un libro de hábitos', 'No subes al nivel de tus metas, caes al nivel de tus sistemas.', ['Frase', 'Motivación'], null],
     [33, '21:00', 4, null, 'Primer mes con el plan de finanzas. Cuesta, pero se siente bien saber a dónde va la plata.', ['Finanzas', 'Gratitud'], null],
   ];
   return { journal: E.map(([d, hr, animo, pregunta, texto, etiquetas, versiculo], i) => ({ id: id('jr' + i), user_id: 'demo', creado_en: new Date(`${addDays(h, -d)}T${hr}:00`).toISOString(), animo, pregunta, texto, etiquetas, versiculo })) };
