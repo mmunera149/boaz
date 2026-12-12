@@ -37,7 +37,7 @@ export function seedDemo() {
     { id: id('s2'), user_id: 'demo', tarea_id: id('t3'), titulo: 'Armar diapositivas', hecha: false, orden: 2 },
     { id: id('s3'), user_id: 'demo', tarea_id: id('t3'), titulo: 'Ensayar', hecha: false, orden: 3 },
   ];
-  return { areas, tareas, subtareas, ...seedFinanzas(h, id), ...seedGym(h, id), ...seedHabitos(h, id, P) };
+  return { areas, tareas, subtareas, ...seedFinanzas(h, id), ...seedGym(h, id), ...seedHabitos(h, id, P), ...seedJournal(h, id) };
 }
 
 // Finanzas de ejemplo: cuentas, presupuesto, movimientos en varias monedas, una compra a cuotas e inversiones.
@@ -169,6 +169,19 @@ function seedHabitos(h, id, area) {
   // Agua de hoy a medias
   habito_registros.push({ id: id('hr' + (k++)), user_id: 'demo', habito_id: habitos[3].id, fecha: h, valor: 5 });
   return { habitos, habito_registros };
+}
+
+function seedJournal(h, id) {
+  const E = [
+    [0, '07:10', 4, '¿Por qué estás agradecido hoy?', 'Empecé el día leyendo el Salmo 42. Hay una paz distinta cuando lo primero que hago no es mirar el celular.\n\nAgradezco por la salud y por el entreno de ayer.', ['Gratitud', 'Fe'], 'Cual ciervo jadeante en busca del agua, así te busca, oh Dios, todo mi ser. — Salmo 42:1'],
+    [1, '22:40', 2, null, 'Semana pesada en el trabajo, pero el entreno de pierna salió muy bien. Récord en sentadilla.', ['Gym', 'Trabajo'], null],
+    [3, '21:15', 3, '¿Qué aprendiste hoy?', 'Que organizar las finanzas con tiempo me quita mucho estrés. Ya sé cuánto tengo libre hasta fin de mes.', ['Finanzas'], null],
+    [4, '06:50', 5, '¿Dónde viste a Dios hoy?', 'En una conversación larga con mi familia. Hace rato no nos reíamos así.', ['Familia', 'Fe'], null],
+    [6, '20:30', 4, null, 'Planeando el viaje del próximo año. Quiero ir sin afán, caminar mucho y conocer con calma.', ['Viajes'], null],
+    [9, '22:05', 3, '¿Qué harías distinto mañana?', 'Dormir más temprano. Me acosté tarde viendo videos y lo sentí todo el día.', [], null],
+    [33, '21:00', 4, null, 'Primer mes con el plan de finanzas. Cuesta, pero se siente bien saber a dónde va la plata.', ['Finanzas', 'Gratitud'], null],
+  ];
+  return { journal: E.map(([d, hr, animo, pregunta, texto, etiquetas, versiculo], i) => ({ id: id('jr' + i), user_id: 'demo', creado_en: new Date(`${addDays(h, -d)}T${hr}:00`).toISOString(), animo, pregunta, texto, etiquetas, versiculo })) };
 }
 
 function seedGym(h, id) {

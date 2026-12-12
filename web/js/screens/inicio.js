@@ -11,6 +11,7 @@ import * as PL from '../plan.js';
 import { diffDays } from '../util.js';
 import * as HB from '../habitos.js';
 import * as G from '../gym.js';
+import * as J from '../journal.js';
 
 const ACC = '#8C9A55';
 const CARD = 'border-radius: 30px; background: linear-gradient(160deg, rgba(255,255,255,0.09), rgba(255,255,255,0.025)); border: 1px solid rgba(255,255,255,0.1); box-shadow: inset 0 1px 0 rgba(255,255,255,0.1)';
@@ -34,7 +35,6 @@ const I = {
 // Hábitos sugeridos (se mostrarán pendientes hasta que exista el módulo de hábitos)
 const HABITOS = [['agua', 'Agua'], ['orar', 'Orar'], ['leer', 'Leer'], ['dormir', 'Dormir'], ['caminar', 'Caminar'], ['escribir', 'Journal'], ['gym', 'Gym'], ['idioma', 'Inglés']];
 const BARRAS = [30, 45, 38, 60, 52, 70, 64, 48, 72, 80, 58, 66, 74, 62, 85, 78, 70, 40, 35, 50, 30, 42, 38, 28];
-const PREGUNTAS = ['¿Por qué estás agradecido hoy?', '¿Qué te dio paz hoy?', '¿Dónde viste a Dios hoy?', '¿Qué aprendiste hoy?', '¿Qué harías distinto mañana?', '¿A quién quieres agradecerle algo?', '¿Qué te dio fuerza hoy?'];
 
 const ahoraHHMM = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const puntaje = ts => ts.length ? Math.round(ts.filter(t => t.hecha).length / ts.length * 100) : null;
@@ -65,7 +65,8 @@ export async function renderInicio(el, refrescar) {
   const [areas, delDia, ultimos, estancadas] = await Promise.all([T.areas(), T.delDia(h), T.entre(desde, h), T.estancadas()]);
   const frase = fraseDelDia(h);
   // Hábitos y gym de hoy (si fallan, las tarjetas quedan en cero)
-  let hab = null, gym = null;
+  let hab = null, gym = null, jrHoy = 0;
+  try { jrHoy = J.delDia(await J.todas(), h).length; } catch (e) { console.error(e); }
   try { const dh = await HB.todo(); if (dh.activos.length) hab = { xs: HB.delDia(dh, h).map(x => ({ x, ok: HB.hecho(dh, x, h) })), d: dh }; } catch (e) { console.error(e); }
   try { G.olvidar(); const dg = await G.todo(); if (dg.rutinas.length) { const t = G.hoyToca(dg, h), s = G.semana(dg, h); gym = { t, s, curso: G.enCurso(dg) }; } } catch (e) { console.error(e); }
   // Presupuesto del mes (si falla, la tarjeta queda en cero)
@@ -296,8 +297,8 @@ export async function renderInicio(el, refrescar) {
       ${viajeCard(15, 44, 20)}
       <section style="${CARD}; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; gap: 18px">
         ${headMac(svg('<path d="M6 3h11a2 2 0 012 2v16H8a2 2 0 01-2-2zM6 17a2 2 0 012-2h11"/>', 17, 1.7), 'Journal ›', `<span style="font-size: 12px; ${MUTE}">pregunta de hoy</span>`, '#/journal')}
-        <div style="font-weight: 300; font-size: 30px; letter-spacing: -0.03em; line-height: 1.15">${PREGUNTAS[Number(h.slice(-2)) % PREGUNTAS.length]}</div>
-        <div style="display: flex; gap: 8px"><button data-pronto="Journal" style="height: 44px; padding: 0 22px; border-radius: 22px; background: ${ACC}; color: #0A0A08; font-size: 14px; font-weight: 600">Escribir</button><button data-pronto="Journal" style="height: 44px; padding: 0 18px; border-radius: 22px; background: rgba(255,255,255,0.07); font-size: 14px">Ver entradas</button></div>
+        <div style="font-weight: 300; font-size: 30px; letter-spacing: -0.03em; line-height: 1.15">${esc(J.preguntaDe(h))}</div>
+        <div style="display: flex; gap: 8px"><a href="#/journal/nueva" style="height: 44px; padding: 0 22px; border-radius: 22px; background: ${ACC}; color: #0A0A08; font-size: 14px; font-weight: 600; display: grid; place-items: center">${jrHoy ? 'Escribir otra' : 'Escribir'}</a><a href="#/journal" style="height: 44px; padding: 0 18px; border-radius: 22px; background: rgba(255,255,255,0.07); font-size: 14px; color: #F2F2EE; display: grid; place-items: center">Ver entradas</a>${jrHoy ? `<span style="align-self: center; font-size: 12px; color: #A9B677">Ya escribiste hoy</span>` : ''}</div>
       </section>
     </div>
   </div>`;

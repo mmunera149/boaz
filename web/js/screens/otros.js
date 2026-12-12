@@ -1,5 +1,6 @@
 import * as db from '../db.js';
 import { icon, esc, confirmar, toast } from '../util.js';
+const LISTOS = { 'Hábitos': '#/habitos', Journal: '#/journal' };
 
 export function renderPronto(el, titulo, ico) {
   el.innerHTML = `<div class="screen">
@@ -23,7 +24,7 @@ export function renderMas(el, refrescar) {
   el.innerHTML = `<div class="screen">
     <h1 class="title">Más</h1>
     ${GRUPOS.map(([g, items]) => `<div class="mono mt24">${g}</div>
-      <div class="card tight list mt8">${items.map(([i, n]) => `<button class="field" data-pronto="${n}" style="width:100%;text-align:left"><span class="chip-ico">${icon(i, 18)}</span><span class="lbl">${n}</span><span class="tag">Pronto</span></button>`).join('')}</div>`).join('')}
+      <div class="card tight list mt8">${items.map(([i, n]) => LISTOS[n] ? `<a class="field" href="${LISTOS[n]}" style="color:inherit"><span class="chip-ico">${icon(i, 18)}</span><span class="lbl">${n}</span>${icon('next', 16)}</a>` : `<button class="field" data-pronto="${n}" style="width:100%;text-align:left"><span class="chip-ico">${icon(i, 18)}</span><span class="lbl">${n}</span><span class="tag">Pronto</span></button>`).join('')}</div>`).join('')}
     <div class="mono mt24">Configuración</div>
     <div class="card tight list mt8">
       <a class="field" href="#/agenda/algun-dia" style="color:inherit"><span class="chip-ico">${icon('box', 18)}</span><span class="lbl">Algún día</span>${icon('next', 16)}</a>

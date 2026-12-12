@@ -272,3 +272,16 @@ a.ind:hover, .panel a:hover { filter: brightness(1.08); }
   .hab-mes-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
   .hab-cada-t { margin-top: 16px !important; }
 }
+
+/* Journal */
+.screen.jr { max-width: 1100px; }
+.screen.jr-ed { max-width: 680px; }
+.jr-grid { margin-top: 18px; display: grid; gap: 12px; }
+.jr-grid > * { min-width: 0; }
+.jr-izq, .jr-der { display: flex; flex-direction: column; gap: 12px; }
+.jr-chips::-webkit-scrollbar { display: none; }
+@media (min-width: 900px) {
+  .jr-grid { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 20px; align-items: start; }
+  .jr-izq { position: sticky; top: 30px; }
+  .jr-chips { margin: 0 !important; padding: 0 !important; flex-wrap: wrap; }
+}
