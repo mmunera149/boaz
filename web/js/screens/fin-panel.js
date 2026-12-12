@@ -27,7 +27,7 @@ function curva(pts) {
 
 // ===================== Flujo de dinero (hero) =====================
 // vista: 'sem' (semanas del mes), '6' o '12' (meses)
-export function flujo({ r, mes, esActual, disponible, diasQuedan, serie, vista, tienes = null, caja = null }) {
+export function flujo({ r, mes, esActual, disponible, diasQuedan, serie, vista, tienes = null, caja = null, detalle = [] }) {
   // Mes en curso: lo que cuenta es la plata que tienes de verdad (cuentas y efectivo, sin tarjetas de crédito).
   const hoyReal = esActual && tienes !== null;
   const sub = hoyReal ? (caja ? (caja.libre >= 0 ? `Libre para ocio hasta fin de mes: <b style="font-weight: 500; color: #F2F2EE">${F.cop(caja.libre)}</b> · unos ${F.cop(Math.floor(caja.libre / Math.max(1, diasQuedan) / 100) * 100)} por día` : `<span style="color: ${ROJO}">Te faltan ${F.cop(-caja.libre)} para cubrir lo que queda del mes</span>`) : 'En tus cuentas y efectivo, sin contar tarjetas de crédito')
@@ -39,6 +39,7 @@ export function flujo({ r, mes, esActual, disponible, diasQuedan, serie, vista, 
         <div style="${MONO}">${hoyReal ? 'TIENES HOY' : `DISPONIBLE ${esActual ? 'ESTE MES' : 'EN ' + F.nombreMes(mes).toUpperCase()}`}</div>
         <div style="margin-top: 8px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap"><span style="font-weight: 300; font-size: 48px; line-height: 1; letter-spacing: -0.045em; color: ${(hoyReal ? tienes : disponible) < 0 ? ROJO : '#F2F2EE'}; white-space: nowrap">${F.cop(hoyReal ? tienes : disponible)}</span>${hoyReal ? `<button data-cuadrar style="font-size: 13px; color: #D3B36A">¿No cuadra? Ajustar</button>` : ''}</div>
         <div style="margin-top: 8px; font-size: 13px; color: rgba(255,255,255,0.65)">${sub}</div>
+        ${hoyReal && detalle.length ? `<div style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px">${detalle.map(x => `<button data-cuadrar style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 14px; font-size: 12px; ${x.guardada ? 'border: 1px dashed rgba(255,255,255,0.2); color: rgba(255,255,255,0.45)' : 'background: rgba(255,255,255,0.07); color: rgba(255,255,255,0.85)'}">${esc(x.c.nombre)} ${F.cop(x.v)}${x.guardada ? ' · guardada' : ''}</button>`).join('')}</div>` : ''}
       </div>
       ${pestañas('data-vista', [['sem', 'Semanas'], ['6', '6 meses'], ['12', '1 año']], vista)}
     </div>

@@ -41,7 +41,7 @@ export function panelResumen(p) {
     <div style="margin-top: 14px">${distribucion(p, { alto: 10, unaColumna: true })}</div>
     <div style="margin-top: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
       ${p.caja ? `${mini('Tienes hoy', millones(p.caja.tienes), p.caja.porEntrar ? `+ ${millones(p.caja.porEntrar)} por llegar` : 'en tus cuentas')}
-      ${mini('Por pagar', millones(p.caja.porPagarFijos + p.caja.porPagarCuotas + p.caja.ahorroPend), 'hasta fin de mes')}
+      ${mini('Por pagar', millones(p.caja.porPagarFijos + p.caja.porPagarCuotas + p.caja.ahorroPend + p.caja.reserva), 'hasta fin de mes')}
       ${mini('Día a día', millones(p.caja.diaFalta), 'lo que falta normal')}` : `${mini('Entra', millones(p.ingresos.base), p.ingresos.recs.length ? `llegó ${pct(p.ingresos.llegado, p.ingresos.esperado)}%` : 'promedio')}
       ${mini('Fijos', millones(p.fijos.total + p.cuotas.total), `pagado ${pct(p.fijos.pagado + p.cuotas.creditos.filter(x => x.pagada).reduce((s, x) => s + x.valor, 0) + p.cuotas.compras, p.fijos.total + p.cuotas.total)}%`)}
       ${mini('Día a día', millones(p.diaADia.gastado), `de ${millones(p.diaADia.total)}`)}`}
@@ -80,10 +80,11 @@ export async function renderPlan(el, mesTxt, refrescar) {
     <div style="margin-top: 8px; font-weight: 300; font-size: 52px; line-height: 1; letter-spacing: -0.05em; color: ${q < 0 ? ROJO : '#F2F2EE'}">${F.cop(q)}</div>
     ${k ? `<div style="margin-top: 12px; font-size: 14px; line-height: 1.5; color: rgba(255,255,255,0.7)">${estado}</div>
     <div style="margin-top: 16px; padding: 4px 16px; border-radius: 20px; background: rgba(255,255,255,0.04)">
-      ${cuenta('Tienes hoy en tus cuentas', k.tienes, '+', `${k.nombres.join(' + ')} · toca para ajustar`, 'cuadrar')}
+      ${cuenta('Tienes hoy para gastar', k.tienes, '+', `${k.detalle.map(x => `${x.c.nombre} ${F.cop(x.v)}`).join(' + ')}${k.guardadas.length ? ` · no cuento lo guardado (${F.cop(k.guardadas.reduce((s, x) => s + x.v, 0))})` : ''}`, 'cuadrar')}
       ${k.porEntrar ? cuenta('Te falta recibir', k.porEntrar, '+', `${k.nEntrar} ${k.nEntrar === 1 ? 'pago' : 'pagos'} de tu salario este mes`) : ''}
       ${k.porPagarFijos ? cuenta('Falta pagar de fijos y suscripciones', k.porPagarFijos, '−', `${k.nFijos} ${k.nFijos === 1 ? 'pago' : 'pagos'}`) : ''}
       ${k.porPagarCuotas ? cuenta('Cuotas y tarjetas que vencen este mes', k.porPagarCuotas, '−', [...k.cuotasPend.map(x => x.c.nombre), ...k.tarjetas.map(x => `Tarjeta ${x.c.nombre}`)].join(', ')) : ''}
+      ${k.reserva ? cuenta(`Guardar para el inicio de ${PL.MESES[p.sig.m]}`, k.reserva, '−', `${k.reservaItems.map(x => `${x.nombre} (${corto(x.fecha).toLowerCase()})`).join(', ')} · antes de tu primer salario${k.primerSig ? ` del ${corto(k.primerSig).toLowerCase()}` : ''}`) : ''}
       ${k.ahorroPend ? cuenta('Ahorro que falta', k.ahorroPend, '−', 'aportes del mes') : ''}
       ${k.diaFalta ? cuenta('Día a día que falta', k.diaFalta, '−', 'comida, transporte… lo normal hasta fin de mes') : ''}
       <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 12px 0; border-top: 1px solid rgba(255,255,255,0.18)"><span style="font-size: 14px">Queda para ocio</span><span style="font-size: 16px; color: ${q < 0 ? ROJO : '#CDD17E'}">${F.cop(q)}</span></div>
@@ -129,6 +130,7 @@ export async function renderPlan(el, mesTxt, refrescar) {
     const tono = pend && d < 0 ? ORO : pend && d <= 3 ? ORO : null;
     const sub = !occ.length ? `${PL.cadaCuanto(r)} · no toca este mes`
       : pagado ? `<span style="color: ${UP}">Pagado</span> · ${PL.cadaCuanto(r).toLowerCase()}`
+      : pend.anterior && d >= 0 ? `<span style="color: #D3B36A">Toca ${cuandoDias(d)}</span> · se cubre con la plata del mes anterior`
       : pend.pagado ? `<span style="color: #D3B36A" title="Pagaste ${F.cop(pend.pagado)}">Faltan ${F.cop(pend.falta)}</span>`
       : d < 0 ? `<span style="color: #D3B36A">Tocaba ${cuandoDias(d)} · ¿ya lo pagaste?</span>`
       : `<span style="${tono ? 'color: #D3B36A' : ''}">${d <= 7 ? `Toca ${cuandoDias(d)}` : `Toca el ${corto(pend.fecha).toLowerCase()}`}</span> · ${PL.cadaCuanto(r).toLowerCase()}`;
@@ -152,8 +154,9 @@ export async function renderPlan(el, mesTxt, refrescar) {
 
   // ----- Cuotas y ahorro -----
   const cuotasHtml = [
-    ...p.cuotas.creditos.map(x => `<a href="#/finanzas/credito/${x.c.id}" style="display: flex; align-items: center; gap: 12px; padding: 12px 0; color: #F2F2EE">${chip(x.pagada ? 'check' : 'banco', 36, 12, x.pagada ? `color: ${UP}` : '')}<div style="flex: 1; min-width: 0"><div style="font-size: 14px">Cuota ${esc(x.c.nombre)}</div><div style="font-size: 12px; color: ${x.pagada ? UP : 'rgba(255,255,255,0.55)'}">${x.pagada ? 'Pagada' : `Toca el ${corto(x.fecha).toLowerCase()}`}</div></div><span style="font-size: 14px">${F.cop(x.valor)}</span></a>`),
+    ...p.cuotas.creditos.map(x => `<a href="#/finanzas/credito/${x.c.id}" style="display: flex; align-items: center; gap: 12px; padding: 12px 0; color: #F2F2EE">${chip(x.pagada ? 'check' : 'banco', 36, 12, x.pagada ? `color: ${UP}` : '')}<div style="flex: 1; min-width: 0"><div style="font-size: 14px">Cuota ${esc(x.c.nombre)}</div><div style="font-size: 12px; color: ${x.pagada ? UP : 'rgba(255,255,255,0.55)'}">${x.pagada ? 'Pagada' : `Toca el ${corto(x.fecha).toLowerCase()}`}${x.anterior ? ' · sale de la plata del mes anterior' : ''}</div></div><span style="font-size: 14px">${F.cop(x.valor)}</span></a>`),
     ...(p.cuotas.compras ? [`<div style="display: flex; align-items: center; gap: 12px; padding: 12px 0">${chip('cuotas', 36, 12)}<div style="flex: 1; min-width: 0"><div style="font-size: 14px">Compras a cuotas</div><div style="font-size: 12px; color: rgba(255,255,255,0.55)">${p.cuotas.nCompras} ${p.cuotas.nCompras === 1 ? 'compra' : 'compras'} con tarjeta</div></div><span style="font-size: 14px">${F.cop(p.cuotas.compras)}</span></div>`] : []),
+    ...(p.fijos.reserva.length || p.cuotas.reserva.length ? [`<div style="padding: 12px 0"><div style="${MONO}">PARA EL INICIO DE ${PL.MESES[p.sig.m].toUpperCase()}</div><div style="margin-top: 4px; font-size: 12px; line-height: 1.45; color: rgba(255,255,255,0.55)">Se pagan antes de tu primer salario${p.primerIngresoSig ? ` (${corto(p.primerIngresoSig).toLowerCase()})` : ''}, así que se guardan de este mes.</div>${[...p.cuotas.reserva.map(x => [`Cuota ${x.c.nombre}`, x.fecha, x.valor, x.pagada]), ...p.fijos.reserva.map(o => [o.r.nombre, o.fecha, o.valor, !!o.mov])].map(([n, f, v, ok]) => `<div style="margin-top: 8px; display: flex; justify-content: space-between; gap: 10px; font-size: 13px"><span>${esc(n)} <span style="color: rgba(255,255,255,0.5)">· ${corto(f).toLowerCase()}</span>${ok ? ` <span style="color: ${UP}">· listo</span>` : ''}</span><span>${F.cop(v)}</span></div>`).join('')}</div>`] : []),
     ...p.ahorro.items.map(x => `<a href="#/finanzas/inversion/${x.i.id}" style="display: flex; align-items: center; gap: 12px; padding: 12px 0; color: #F2F2EE">${chip(x.hecho ? 'check' : 'invest', 36, 12, x.hecho ? `color: ${UP}` : '')}<div style="flex: 1; min-width: 0"><div style="font-size: 14px">Aporte ${esc(x.i.nombre)}</div><div style="font-size: 12px; color: ${x.hecho ? UP : 'rgba(255,255,255,0.55)'}">${x.hecho ? 'Hecho' : 'Ahorro del mes'}</div></div><span style="font-size: 14px">${F.cop(x.valor)}</span></a>`),
   ];
   const cuotas = `<section class="pl-cuotas" style="padding: 20px; ${CARD}">
@@ -217,7 +220,7 @@ export async function renderPlan(el, mesTxt, refrescar) {
     if (o) abrirPago({ o, t, alGuardar: refrescar });
   });
   enlazarCalendario(el, p, hoyF);
-  el.querySelector('[data-cuadrar]')?.addEventListener('click', async () => { const ctas = await F.cuentas(); abrirCuadrar({ ctas, saldos: await F.saldos(ctas, t), t, alGuardar: refrescar }); });
+  el.querySelectorAll('[data-cuadrar]').forEach(b => b.addEventListener('click', async () => { const ctas = await F.cuentas(); abrirCuadrar({ ctas, saldos: await F.saldos(ctas, t), t, alGuardar: refrescar }); }));
   el.querySelector('[data-grupos]')?.addEventListener('click', () => abrirGrupos({ cats, alGuardar: refrescar }));
 }
 
@@ -302,7 +305,7 @@ export async function abrirPago({ o, t, alGuardar }) {
 // Escribes cuánto tienes de verdad en cada cuenta y Boaz ajusta el saldo inicial; los movimientos no se tocan.
 export function abrirCuadrar({ ctas, saldos, t = {}, alGuardar }) {
   const lista = ctas.filter(c => c.tipo !== 'tarjeta');
-  const tipo = Object.fromEntries(lista.map(c => [c.id, c.tipo]));
+  const tipo = Object.fromEntries(lista.map(c => [c.id, c.tipo === 'efectivo' ? 'efectivo' : F.esGuardada(c) ? 'inversion' : 'ahorros']));
   const valor = Object.fromEntries(lista.map(c => [c.id, fmtInput(Math.round((saldos[c.id] || 0) * 100) / 100) || '0']));
   const fila = c => {
     const guardada = tipo[c.id] === 'inversion';
@@ -332,8 +335,13 @@ export function abrirCuadrar({ ctas, saldos, t = {}, alGuardar }) {
       for (const c of lista) {
         const real = numero(valor[c.id]), antes = saldos[c.id] || 0, cambio = {};
         if (Math.abs(real - antes) >= 0.005) cambio.saldo_inicial = Math.round(((Number(c.saldo_inicial) || 0) + real - antes) * 100) / 100;
-        if (tipo[c.id] !== c.tipo) cambio.tipo = tipo[c.id];
-        if (Object.keys(cambio).length) await F.guardarCuenta({ id: c.id, ...cambio });
+        if (c.tipo !== 'efectivo' && tipo[c.id] !== c.tipo) cambio.tipo = tipo[c.id];
+        if (cambio.saldo_inicial !== undefined) await F.guardarCuenta({ id: c.id, saldo_inicial: cambio.saldo_inicial });
+        if (cambio.tipo) {
+          // Si la base no deja cambiar el tipo, se recuerda en este equipo
+          try { await F.guardarCuenta({ id: c.id, tipo: cambio.tipo }); F.marcarGuardadaLocal(c.id, false); }
+          catch (e) { console.warn(e); F.marcarGuardadaLocal(c.id, cambio.tipo === 'inversion'); }
+        }
       }
       close(); toast('Listo, cuadrado'); alGuardar?.();
     } catch (e) { console.error(e); toast('No se pudo guardar'); }

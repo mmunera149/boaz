@@ -185,6 +185,14 @@ export async function saldos(listaCuentas, t) {
   return out;
 }
 
+// Plata guardada (ahorro programado, bolsillos, CDT): no cuenta como plata para gastar.
+// Se guarda en la cuenta (tipo 'inversion'); si la base no lo permite, queda marcado en este equipo.
+const LS_G = 'boaz-cuentas-guardadas';
+export const guardadasLocal = () => { try { return JSON.parse(localStorage.getItem(LS_G) || '[]'); } catch { return []; } };
+export function marcarGuardadaLocal(id, si) { const l = guardadasLocal().filter(x => x !== id); if (si) l.push(id); localStorage.setItem(LS_G, JSON.stringify(l)); }
+export const esGuardada = c => c.tipo === 'inversion' || guardadasLocal().includes(c.id);
+export const paraGastar = c => c.tipo !== 'tarjeta' && !esGuardada(c);
+
 // En una tarjeta el saldo inicial siempre es deuda, aunque se haya escrito en positivo.
 export const saldoInicial = c => c.tipo === 'tarjeta' ? -Math.abs(Number(c.saldo_inicial) || 0) : Number(c.saldo_inicial) || 0;
 

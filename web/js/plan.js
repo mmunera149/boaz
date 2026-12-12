@@ -153,20 +153,30 @@ export function calcular({ mes, recs, movs, creds, pagosCred, invs, aportes, cat
 
   // 2. Gastos fijos y suscripciones
   const gasRecs = activos.filter(r => r.tipo === 'gasto');
+  // Lo que se paga antes del primer salario de un mes se cubre con la plata del mes anterior
+  // (por ejemplo, los intereses del 4 cuando el primer domingo cae el 6).
+  const sig = F.sumarMes(mes, 1);
+  const primerIngreso = mx => ingRecs.filter(r => r.activo !== false).flatMap(r => fechasEnMes(r, mx)).sort()[0] || null;
+  const p0 = primerIngreso(mes), p1 = primerIngreso(sig);
   const fijosOcc = gasRecs.flatMap(r => ocurrencias(r, mes, movs, t, usados)).sort((a, b) => a.fecha.localeCompare(b.fecha));
-  const fijos = fijosOcc.reduce((s, o) => s + o.valor, 0);
-  const fijosPagado = fijosOcc.reduce((s, o) => s + o.pagado, 0);
+  for (const o of fijosOcc) o.anterior = !!p0 && o.fecha < p0;
+  const fijosReserva = p1 ? gasRecs.flatMap(r => ocurrencias(r, sig, movs, t, usados)).filter(o => o.fecha < p1).map(o => ({ ...o, reserva: true })) : [];
+  const fijosCuentan = [...fijosOcc.filter(o => !o.anterior), ...fijosReserva];
+  const fijos = fijosCuentan.reduce((s, o) => s + o.valor, 0);
+  const fijosPagado = fijosCuentan.reduce((s, o) => s + o.pagado, 0);
 
   // 3. Cuotas de créditos y de compras a cuotas
-  const cuotasCred = creds.filter(c => !c.cerrado && c.sentido !== 'me_deben' && C.cuota(c) > 0 && c.dia_pago).map(c => {
-    const fecha = enMes(mes.y, mes.m, Number(c.dia_pago));
+  const cuotaEn = mx => creds.filter(c => !c.cerrado && c.sentido !== 'me_deben' && C.cuota(c) > 0 && c.dia_pago).map(c => {
+    const fecha = enMes(mx.y, mx.m, Number(c.dia_pago));
     const pagos = pagosCred.filter(p => p.credito_id === c.id && !p.extra && p.fecha >= addDays(fecha, -20) && p.fecha <= addDays(fecha, 10));
     const valor = Math.min(C.cuota(c), C.saldo(c, pagosCred) * 1.05) * F.tasaDe(t, c.moneda);
     return { c, fecha, pagada: pagos.length > 0, valor: pagos.length ? pagos.reduce((s, p) => s + Number(p.monto) * F.tasaDe(t, c.moneda), 0) : valor };
   });
+  const cuotasCred = cuotaEn(mes).map(x => ({ ...x, anterior: !!p0 && x.fecha < p0 }));
+  const cuotasReserva = p1 ? cuotaEn(sig).filter(x => x.fecha < p1).map(x => ({ ...x, reserva: true })) : [];
   const compras = movs.filter(m => m.tipo === 'gasto' && (m.cuotas || 1) > 1).map(m => ({ m, v: F.pesoEnMes(m, mes) })).filter(x => x.v > 0);
   const cuotasCompras = compras.reduce((s, x) => s + x.v, 0);
-  const cuotas = cuotasCred.reduce((s, x) => s + x.valor, 0) + cuotasCompras;
+  const cuotas = [...cuotasCred.filter(x => !x.anterior), ...cuotasReserva].reduce((s, x) => s + x.valor, 0) + cuotasCompras;
 
   // 4. Ahorro e inversión (aportes mensuales)
   const ahorroItems = invs.filter(i => Number(i.aporte_mensual) > 0).map(i => {
@@ -219,7 +229,7 @@ export function calcular({ mes, recs, movs, creds, pagosCred, invs, aportes, cat
   // más lo que falta que te llegue, menos lo que falta pagar hasta fin de mes. Lo que sobra es para ocio.
   let caja = null;
   // Solo la plata para gastar: cuentas y efectivo. No cuentan tarjetas de crédito ni la plata guardada.
-  const deDinero = ctas.filter(c => c.tipo === 'ahorros' || c.tipo === 'efectivo');
+  const deDinero = ctas.filter(F.paraGastar);
   if (esActual && saldos && deDinero.length && activos.length) {
     const tienes = deDinero.reduce((s, c) => s + (saldos[c.id] || 0) * F.tasaDe(t, c.moneda), 0);
     const porEntrarOcc = ingOcc.filter(o => !o.mov);
@@ -232,8 +242,12 @@ export function calcular({ mes, recs, movs, creds, pagosCred, invs, aportes, cat
     const porPagarCuotas = cuotasPend.reduce((s, x) => s + x.valor, 0) + tarjetas.reduce((s, x) => s + x.valor, 0);
     const ahorroPend = ahorroItems.filter(x => !x.hecho).reduce((s, x) => s + x.valor, 0);
     const diaFalta = necesarios.reduce((s, x) => s + Math.max(0, x.proy - x.gastado), 0);
-    const libre = tienes + porEntrar - porPagarFijos - porPagarCuotas - ahorroPend - diaFalta;
-    caja = { tienes, porEntrar, nEntrar: porEntrarOcc.length, porPagarFijos, nFijos: fijosPend.length, porPagarCuotas, cuotasPend, tarjetas, ahorroPend, diaFalta, libre, cuentas: deDinero.length, nombres: deDinero.map(c => c.nombre) };
+    // Pagos de los primeros días del mes siguiente, antes de tu primer salario: se guardan desde ya
+    const reservaItems = [...fijosReserva.filter(o => !o.mov).map(o => ({ nombre: o.r.nombre, fecha: o.fecha, valor: o.falta })), ...cuotasReserva.filter(x => !x.pagada).map(x => ({ nombre: `Cuota ${x.c.nombre}`, fecha: x.fecha, valor: x.valor }))];
+    const reserva = reservaItems.reduce((s, x) => s + x.valor, 0);
+    const libre = tienes + porEntrar - porPagarFijos - porPagarCuotas - ahorroPend - diaFalta - reserva;
+    const guardadas = ctas.filter(c => c.tipo !== 'tarjeta' && F.esGuardada(c));
+    caja = { tienes, porEntrar, nEntrar: porEntrarOcc.length, porPagarFijos, nFijos: fijosPend.length, porPagarCuotas, cuotasPend, tarjetas, ahorroPend, diaFalta, reserva, reservaItems, primerSig: p1, libre, cuentas: deDinero.length, nombres: deDinero.map(c => c.nombre), detalle: deDinero.map(c => ({ c, v: (saldos[c.id] || 0) * F.tasaDe(t, c.moneda) })), guardadas: guardadas.map(c => ({ c, v: (saldos[c.id] || 0) * F.tasaDe(t, c.moneda) })) };
   }
   const queda = caja ? caja.libre : ocioQueda;
   const porDiaF = diasQuedan ? Math.max(0, Math.floor(queda / diasQuedan / 100) * 100) : 0;
@@ -241,8 +255,9 @@ export function calcular({ mes, recs, movs, creds, pagosCred, invs, aportes, cat
   return {
     mes, esActual, futuro, diaHoy, diasMes, diasQuedan,
     ingresos: { esperado, llegado, extra, base, promIng, occ: ingOcc, recs: ingRecs, sinFijos: !ingRecs.length },
-    fijos: { total: fijos, pagado: fijosPagado, occ: fijosOcc, recs: gasRecs },
-    cuotas: { total: cuotas, creditos: cuotasCred, compras: cuotasCompras, nCompras: compras.length },
+    fijos: { total: fijos, pagado: fijosPagado, occ: fijosOcc, reserva: fijosReserva, recs: gasRecs },
+    cuotas: { total: cuotas, creditos: cuotasCred, reserva: cuotasReserva, compras: cuotasCompras, nCompras: compras.length },
+    primerIngreso: p0, primerIngresoSig: p1, sig,
     ahorro: { total: ahorro, items: ahorroItems },
     diaADia: { total: diaADia, gastado: diaADiaGastado, filas: necesarios, sobreRitmo, mesesCon },
     ocio: { disponible: ocioDisponible, gastado: ocioGastado, queda, quedaMes: ocioQueda, porDia: porDiaF, normal: ocioNormal, filas: ocioFilas, ritmo: ocioRitmo },

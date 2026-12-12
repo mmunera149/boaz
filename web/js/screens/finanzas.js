@@ -191,7 +191,7 @@ async function resumen(el, mes, refrescar) {
     </div>
 
     <div class="bento">
-      <div class="b-hero">${P.flujo({ r, mes, esActual, disponible, diasQuedan, serie: serie12, vista, tienes: plan.caja ? plan.caja.tienes : normales.length ? normales.filter(c => c.tipo !== 'inversion').reduce((s, c) => s + sal[c.id] * F.tasaDe(t, c.moneda), 0) : null, caja: plan.caja })}</div>
+      <div class="b-hero">${P.flujo({ r, mes, esActual, disponible, diasQuedan, serie: serie12, vista, tienes: normales.length ? normales.filter(F.paraGastar).reduce((s, c) => s + sal[c.id] * F.tasaDe(t, c.moneda), 0) : null, caja: plan.caja, detalle: normales.map(c => ({ c, v: sal[c.id] * F.tasaDe(t, c.moneda), guardada: F.esGuardada(c) })) })}</div>
       <div class="b-pres">${panelResumen(plan)}</div>
       <div class="b-ind">${P.indicadores({ serie: serie12.slice(-6), patrimonio, deudas })}</div>
       <div class="b-pagos">${P.pagos(proxPagos)}</div>
@@ -237,7 +237,7 @@ async function resumen(el, mes, refrescar) {
   el.querySelectorAll('[data-pagar]').forEach(b => b.onclick = () => { const x = tarjetas.find(x => x.c.id === b.dataset.pagar); abrirPagoTarjeta({ tarjeta: x.c, estado: x.e, alGuardar: refrescar }); });
   P.enlazarFlujo(el);
   el.querySelectorAll('[data-vista]').forEach(b => b.onclick = () => { localStorage.setItem('boaz-fin-vista', b.dataset.vista); refrescar(); });
-  el.querySelector('[data-cuadrar]')?.addEventListener('click', () => abrirCuadrar({ ctas, saldos: sal, t, alGuardar: refrescar }));
+  el.querySelectorAll('[data-cuadrar]').forEach(b => b.addEventListener('click', () => abrirCuadrar({ ctas, saldos: sal, t, alGuardar: refrescar })));
   P.enlazarPagos(el);
   el.querySelector('[data-salud-info]').onclick = () => { const t = el.querySelector('[data-salud-texto]'); t.hidden = !t.hidden; };
   const api = P.enlazarMovimientos(el.querySelector('.b-movs'), { movs: r.movimientos, cats, filaMov: (m, primera) => filaMov(m, cats, ctas, primera), alAbrir: id => abrirMovimiento({ mov: r.movimientos.find(m => m.id === id), alGuardar: refrescar }) });
