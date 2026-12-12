@@ -95,6 +95,10 @@ const P = {
   cdt: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h4"/>',
   transfer: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>',
   pencil: '<path d="M5 19l1-4L16 5l3 3L9 18z"/>',
+  play: '<path d="M8 5.5v13l10-6.5z"/>',
+  llama: '<path d="M12 21c-3.9 0-6.5-2.6-6.5-6.2 0-3.3 2.4-5.4 3.6-8.3.4 1.7 1.3 2.9 2.4 3.6.3-2.6 1.6-5 3.6-6.6-.2 2.4.6 4.3 1.8 6 1 1.4 1.6 3 1.6 4.9 0 3.9-2.6 6.6-6.5 6.6z"/>',
+  trofeo: '<path d="M8 4h8v5a4 4 0 01-8 0zM8 6H5a3 3 0 003 4M16 6h3a3 3 0 01-3 4M12 13v4M8.5 20h7M10 17h4v3h-4z"/>',
+  bascula: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9.5a4 4 0 016 0M12 9.5l1.2-1.6"/>',
 };
 export function icon(name, size = 18, sw = 1.7) {
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;

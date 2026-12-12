@@ -37,7 +37,7 @@ export function seedDemo() {
     { id: id('s2'), user_id: 'demo', tarea_id: id('t3'), titulo: 'Armar diapositivas', hecha: false, orden: 2 },
     { id: id('s3'), user_id: 'demo', tarea_id: id('t3'), titulo: 'Ensayar', hecha: false, orden: 3 },
   ];
-  return { areas, tareas, subtareas, ...seedFinanzas(h, id) };
+  return { areas, tareas, subtareas, ...seedFinanzas(h, id), ...seedGym(h, id) };
 }
 
 // Finanzas de ejemplo: cuentas, presupuesto, movimientos en varias monedas, una compra a cuotas e inversiones.
@@ -135,4 +135,49 @@ function seedFinanzas(h, id) {
     { id: id('b2'), ...U, nombre: 'Mazda 3', tipo: 'vehiculo', moneda: 'COP', valor_actual: 68000000, valor_compra: 82000000, fecha_compra: '2024-06-01', credito_id: id('cr2'), actualizado_en: addDays(h, -30), notas: null, creado_en: creado },
   ];
   return { cuentas, categorias, movimientos, inversiones, aportes, inversion_valores, metas_ahorro, tasas: [], creditos, pagos_credito, bienes, recurrentes };
+}
+
+// Gym de ejemplo: 4 rutinas, 8 semanas de entrenos con progreso y el peso corporal.
+function seedGym(h, id) {
+  const U = { user_id: 'demo' };
+  const R = [
+    ['Torso A', 'Empuje', [1], [['Press banca', 'Pecho', 4, 6, 8, 150, 72], ['Press inclinado mancuernas', 'Pecho', 3, 8, 10, 120, 24], ['Press militar', 'Hombro', 3, 6, 8, 120, 40], ['Aperturas en polea', 'Pecho', 3, 12, 15, 75, 12.5], ['Elevaciones laterales', 'Hombro', 4, 12, 15, 60, 8], ['Extensión tríceps polea', 'Tríceps', 3, 10, 12, 60, 22.5]]],
+    ['Pierna A', 'Cuádriceps', [2], [['Sentadilla', 'Cuádriceps', 4, 5, 8, 180, 90], ['Prensa', 'Cuádriceps', 3, 10, 12, 120, 160], ['Extensión de cuádriceps', 'Cuádriceps', 3, 12, 15, 75, 45], ['Curl femoral', 'Femoral', 3, 10, 12, 75, 40], ['Gemelo de pie', 'Gemelo', 4, 12, 15, 60, 60]]],
+    ['Torso B', 'Tirón', [4], [['Dominadas', 'Espalda', 4, 6, 10, 150, 0], ['Remo con barra', 'Espalda', 4, 6, 8, 120, 60], ['Jalón al pecho', 'Espalda', 3, 10, 12, 90, 55], ['Remo en polea', 'Espalda', 3, 10, 12, 90, 50], ['Curl con barra', 'Bíceps', 3, 8, 10, 60, 30], ['Curl martillo', 'Bíceps', 3, 10, 12, 60, 14]]],
+    ['Pierna B', 'Posterior', [5], [['Peso muerto', 'Femoral', 3, 5, 6, 180, 110], ['Peso muerto rumano', 'Femoral', 3, 8, 10, 120, 70], ['Hip thrust', 'Glúteo', 3, 8, 12, 90, 80], ['Zancadas', 'Cuádriceps', 3, 10, 12, 90, 20], ['Plancha', 'Core', 3, 30, 60, 60, 0]]],
+  ];
+  const ejercicios = [], rutinas = [], rutina_ejercicios = [], entrenos = [], series = [], peso_corporal = [];
+  let ne = 0, nx = 0, ns = 0;
+  const base = {};
+  R.forEach(([nombre, etiqueta, dias, items], ri) => {
+    const rid = id('gr' + ri);
+    rutinas.push({ id: rid, ...U, nombre, etiqueta, dias, orden: ri + 1 });
+    items.forEach(([en, mus, ser, rmin, rmax, desc, kg0], k) => {
+      const eid = id('ge' + (++ne));
+      ejercicios.push({ id: eid, ...U, nombre: en, musculo: mus });
+      base[eid] = kg0;
+      rutina_ejercicios.push({ id: id('gx' + (++nx)), ...U, rutina_id: rid, ejercicio_id: eid, orden: k + 1, series: ser, reps_min: rmin, reps_max: rmax, descanso_seg: desc, nota: en === 'Press banca' ? 'Agarre un poco más cerrado, codos a 45°' : null });
+    });
+  });
+  // 8 semanas hacia atrás, en los días de cada rutina (se salta alguno de vez en cuando)
+  const hoyD = new Date(h + 'T12:00:00');
+  let ent = 0;
+  for (let w = 8; w >= 0; w--) {
+    R.forEach(([, , dias], ri) => {
+      const lunes = new Date(hoyD); lunes.setDate(hoyD.getDate() - ((hoyD.getDay() + 6) % 7) - 7 * w);
+      const f = new Date(lunes); f.setDate(lunes.getDate() + dias[0] - 1);
+      const fi = iso(f);
+      if (fi >= h || (w === 5 && ri === 3) || (w === 2 && ri === 1)) return;
+      const eid = id('gt' + (++ent));
+      const ini = new Date(fi + 'T18:10:00');
+      entrenos.push({ id: eid, ...U, rutina_id: id('gr' + ri), inicio: ini.toISOString(), fin: new Date(ini.getTime() + (55 + (ent % 4) * 4) * 60000).toISOString(), nota: null });
+      for (const x of rutina_ejercicios.filter(y => y.rutina_id === id('gr' + ri))) {
+        const prog = (8 - w) * (base[x.ejercicio_id] >= 60 ? 1.25 : base[x.ejercicio_id] >= 20 ? 0.5 : 0.25);
+        const kg = base[x.ejercicio_id] ? Math.round((base[x.ejercicio_id] + prog) * 4) / 4 : 0;
+        for (let n = 1; n <= x.series; n++) series.push({ id: id('gs' + (++ns)), ...U, entreno_id: eid, ejercicio_id: x.ejercicio_id, n, kg, reps: Math.max(x.reps_min, x.reps_max - ((n + w) % 3)), hecha: true });
+      }
+    });
+  }
+  for (let k = 9; k >= 0; k--) peso_corporal.push({ id: id('gp' + k), ...U, fecha: addDays(h, -7 * k), kg: Math.round((76 - (9 - k) * 0.2 + (k % 2 ? 0.1 : 0)) * 10) / 10 });
+  return { ejercicios, rutinas, rutina_ejercicios, entrenos, series, peso_corporal };
 }
