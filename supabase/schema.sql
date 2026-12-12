@@ -374,3 +374,23 @@ alter table pagos_credito enable row level security;
 create policy solo_dueno on creditos for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy solo_dueno on pagos_credito for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 grant select, insert, update, delete on creditos, pagos_credito to authenticated;
+
+-- ============ BIENES (apartamento, carro, lote...) ============
+create table if not exists bienes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  nombre text not null,
+  tipo text not null default 'inmueble',
+  moneda text not null default 'COP',
+  valor_actual numeric not null default 0,
+  valor_compra numeric,
+  fecha_compra date,
+  credito_id uuid references creditos on delete set null,
+  actualizado_en date default current_date,
+  notas text,
+  creado_en timestamptz not null default now()
+);
+alter table bienes enable row level security;
+drop policy if exists solo_dueno on bienes;
+create policy solo_dueno on bienes for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update, delete on bienes to authenticated;

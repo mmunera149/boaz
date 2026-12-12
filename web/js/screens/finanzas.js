@@ -3,6 +3,8 @@ import * as F from '../finanzas.js';
 import { esc, icon, hoy, parseISO, cuando, fechaCorta, addDays, diffDays, toast } from '../util.js';
 import { ACC, ORO, ROJO, UP, CARD, MONO, LINEA, h1, h2, volver, mas, chip, barra, stat, nota, linkOro, tagMoneda, colorPresupuesto, grafica, periodos } from './estilo.js';
 import * as C from '../creditos.js';
+import * as B from '../bienes.js';
+import { renderBienes } from './fin-bienes.js';
 import { renderCreditos, renderCredito, abrirPagoCredito } from './fin-creditos.js';
 import { abrirMovimiento, abrirCuenta, abrirInversion, abrirAporte, abrirValor, abrirMeta, abrirPresupuestos, abrirTasas, abrirPagoTarjeta } from './fin-hojas.js';
 
@@ -15,6 +17,7 @@ const mesDeTexto = s => { const [y, m] = s.split('-').map(Number); return { y, m
 const textoMes = ({ y, m }) => `${y}-${String(m + 1).padStart(2, '0')}`;
 
 export async function renderFinanzas(el, resto, refrescar) {
+  if (resto[0] === 'bienes') return renderBienes(el, refrescar);
   if (resto[0] === 'creditos') return renderCreditos(el, refrescar);
   if (resto[0] === 'credito' && resto[1]) return renderCredito(el, resto[1], refrescar);
   if (resto[0] === 'presupuesto') return presupuesto(el, refrescar);
@@ -59,8 +62,9 @@ function enlazarMovs(el, movs, refrescar) {
 
 // ===================== Resumen =====================
 async function resumen(el, mes, refrescar) {
-  const [cats, ctas, t, invs, todos, creds, pagosCred] = await Promise.all([F.categorias(), F.cuentas(), F.tasas(), F.inversiones(), F.todosMovimientos(), C.creditos(), C.todosPagos()]);
+  const [cats, ctas, t, invs, todos, creds, pagosCred, bienes] = await Promise.all([F.categorias(), F.cuentas(), F.tasas(), F.inversiones(), F.todosMovimientos(), C.creditos(), C.todosPagos(), B.bienes()]);
   const totCred = C.totales(creds, pagosCred, t);
+  const totalBienes = B.total(bienes, t);
   const pagosProximos = creds.map(c => ({ c, pp: C.proximoPago(c, pagosCred) })).filter(x => x.pp && !x.pp.pagadaEsteMes && (x.pp.vencida || x.pp.dias <= 7)).sort((a, b) => a.pp.fecha.localeCompare(b.pp.fecha));
   const r = await F.resumenMes(mes);
   const sal = await F.saldos(ctas, t);
@@ -69,7 +73,7 @@ async function resumen(el, mes, refrescar) {
   const fin = F.finMes(mes);
   const diasQuedan = esActual ? diffDays(fin, hoy()) + 1 : 0;
   const totalInv = invs.reduce((s, i) => s + Number(i.valor_actual) * F.tasaDe(t, i.moneda), 0);
-  const patrimonio = ctas.reduce((s, c) => s + sal[c.id] * F.tasaDe(t, c.moneda), 0) + totalInv - totCred.debes + totCred.teDeben;
+  const patrimonio = ctas.reduce((s, c) => s + sal[c.id] * F.tasaDe(t, c.moneda), 0) + totalInv - totCred.debes + totCred.teDeben + totalBienes;
 
   // Barras por semana (S1..S4, y S5 si el mes la tiene)
   const nSem = parseISO(fin).getDate() > 28 ? 5 : 4;
@@ -151,6 +155,11 @@ async function resumen(el, mes, refrescar) {
         <div style="margin-top: auto; font-size: 13px; color: rgba(255,255,255,0.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Inversiones</div>
         <div style="margin-top: 4px; line-height: 26px; font-size: ${tamMonto(F.cop(totalInv))}px; letter-spacing: -0.02em; white-space: nowrap">${F.cop(totalInv)}</div>
         <div style="margin-top: 2px; ${MONO}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${invs.length} ${invs.length === 1 ? 'ACTIVA' : 'ACTIVAS'} ›</div></a>
+      <a href="#/finanzas/bienes" style="flex: none; width: 156px; height: 156px; padding: 16px; box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; text-align: left; ${CARD}; border-radius: 24px; color: #F2F2EE">
+        <span style="width: 36px; height: 36px; border-radius: 12px; background: rgba(255,255,255,0.07); display: grid; place-items: center">${icon('hogar', 18)}</span>
+        <div style="margin-top: auto; font-size: 13px; color: rgba(255,255,255,0.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Bienes</div>
+        <div style="margin-top: 4px; line-height: 26px; font-size: ${tamMonto(bienes.length ? F.cop(totalBienes) : 'Agregar')}px; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${bienes.length ? F.cop(totalBienes) : 'Agregar'}</div>
+        <div style="margin-top: 2px; ${MONO}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${bienes.length ? `${bienes.length} ${bienes.length === 1 ? 'BIEN' : 'BIENES'} ›` : 'CASA, CARRO… ›'}</div></a>
       <a href="#/finanzas/creditos" style="flex: none; width: 156px; height: 156px; padding: 16px; box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; text-align: left; ${CARD}; border-radius: 24px; color: #F2F2EE">
         <span style="width: 36px; height: 36px; border-radius: 12px; background: rgba(255,255,255,0.07); display: grid; place-items: center">${icon('banco', 18)}</span>
         <div style="margin-top: auto; font-size: 13px; color: rgba(255,255,255,0.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Créditos</div>

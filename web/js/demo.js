@@ -111,5 +111,9 @@ function seedFinanzas(h, id) {
     pc(5, 'cr3', addDays(h, -20), 500000, 500000),
     pc(6, 'cr4', addDays(h, -10), 200000, 200000),
   ];
-  return { cuentas, categorias, movimientos, inversiones, aportes, inversion_valores, metas_ahorro, tasas: [], creditos, pagos_credito };
+  const bienes = [
+    { id: id('b1'), ...U, nombre: 'Apartamento', tipo: 'inmueble', moneda: 'COP', valor_actual: 210000000, valor_compra: 190000000, fecha_compra: '2022-03-10', credito_id: id('cr1'), actualizado_en: addDays(h, -30), notas: null, creado_en: creado },
+    { id: id('b2'), ...U, nombre: 'Mazda 3', tipo: 'vehiculo', moneda: 'COP', valor_actual: 68000000, valor_compra: 82000000, fecha_compra: '2024-06-01', credito_id: id('cr2'), actualizado_en: addDays(h, -30), notas: null, creado_en: creado },
+  ];
+  return { cuentas, categorias, movimientos, inversiones, aportes, inversion_valores, metas_ahorro, tasas: [], creditos, pagos_credito, bienes };
 }

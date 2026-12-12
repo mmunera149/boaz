@@ -1,6 +1,7 @@
 // Pantallas y hojas de Créditos: lista, detalle con simulador de abonos, nuevo crédito y registrar pago.
 import * as F from '../finanzas.js';
 import * as C from '../creditos.js';
+import * as B from '../bienes.js';
 import { openOverlay, esc, icon, hoy, toast, confirmar, fechaCorta } from '../util.js';
 import { ACC, ORO, ROJO, UP, CARD, MONO, LINEA, h1, h2, volver, mas, chip, barra, stat, nota, linkOro, tagMoneda } from './estilo.js';
 import { numero, fmtInput, encabezado, campo, sel, cerrarCon } from './fin-hojas.js';
@@ -75,7 +76,9 @@ export async function renderCreditos(el, refrescar) {
 export async function renderCredito(el, id, refrescar) {
   const c = await C.credito(id).catch(() => null);
   if (!c) { location.hash = '#/finanzas/creditos'; return; }
-  const pagos = await C.pagosDe(id);
+  const [pagos, bienes] = await Promise.all([C.pagosDe(id), B.bienes()]);
+  const bien = bienes.find(b => b.credito_id === id);
+  const part = bien ? B.participacion(bien, [c], pagos) : null;
   const s = C.saldo(c, pagos), monto = Number(c.monto) || 0;
   const pagado = monto ? Math.max(0, Math.min(1, 1 - s / monto)) : 0;
   const pp = C.proximoPago(c, pagos);
@@ -92,6 +95,8 @@ export async function renderCredito(el, id, refrescar) {
     <div style="margin-top: 18px; display: flex; gap: 10px; align-items: center">${tagMoneda(C.nombreTipo(c).toUpperCase(), meDeben ? ORO : ACC)}${c.moneda !== 'COP' ? tagMoneda(c.moneda, F.COLOR_MONEDA[c.moneda]) : ''}</div>
     <h1 style="margin: 6px 0 0; font-weight: 300; font-size: 34px; line-height: 1.05; letter-spacing: -0.04em">${esc(c.nombre)}</h1>
     ${c.entidad ? `<div style="margin-top: 4px; font-size: 14px; color: rgba(255,255,255,0.6)">${meDeben ? 'Te debe ' : ''}${esc(c.entidad)}</div>` : ''}
+
+    ${part ? `<a href="#/finanzas/bienes" style="margin-top: 14px; padding: 14px 16px; border-radius: 20px; background: rgba(255,255,255,0.05); display: flex; align-items: center; gap: 12px; color: #F2F2EE">${chip(B.iconoTipo(bien), 34, 11)}<div style="flex: 1; min-width: 0"><div style="font-size: 14px">${esc(bien.nombre)} vale ${F.dinero(part.valor, bien.moneda)}</div><div style="font-size: 12px; color: ${UP}">${pct(part.pct)} ya es tuyo · ${F.dinero(part.tuyo, bien.moneda)}</div></div><span style="opacity: .5">›</span></a>` : !meDeben && ['hipotecario', 'leasing', 'vehiculo'].includes(c.tipo) ? `<button data-agregar-bien style="margin-top: 14px; width: 100%; padding: 14px 16px; border-radius: 20px; border: 1px dashed rgba(255,255,255,0.2); text-align: left; font-size: 13px; color: rgba(255,255,255,0.7)">${icon('plus', 14)} Agrega ${c.tipo === 'vehiculo' ? 'el carro' : 'el inmueble'} como bien para ver cuánto ya es tuyo</button>` : ''}
 
     <section style="margin-top: 18px; padding: 22px; ${CARD}; ${pp?.vencida ? 'border-color: rgba(210,105,79,0.5)' : ''}">
       <div style="${MONO}">${c.cerrado ? (meDeben ? 'YA TE PAGÓ TODO' : 'PAGADO POR COMPLETO') : meDeben ? 'TE FALTA COBRAR' : 'TE FALTA PAGAR'}</div>
@@ -130,6 +135,7 @@ export async function renderCredito(el, id, refrescar) {
   </div>`;
 
   el.querySelector('[data-editar]').onclick = () => abrirCredito({ credito: c, alGuardar: refrescar });
+  el.querySelector('[data-agregar-bien]')?.addEventListener('click', async () => { const { abrirBien } = await import('./fin-bienes.js'); abrirBien({ inicial: { nombre: c.nombre, tipo: c.tipo === 'vehiculo' ? 'vehiculo' : 'inmueble', moneda: c.moneda, credito_id: c.id, fecha_compra: c.fecha_inicio || '' }, alGuardar: refrescar }); });
   el.querySelector('[data-pagar]')?.addEventListener('click', () => abrirPagoCredito({ credito: c, saldoHoy: s, modo: 'cuota', alGuardar: refrescar }));
   el.querySelector('[data-abono]')?.addEventListener('click', () => abrirPagoCredito({ credito: c, saldoHoy: s, modo: 'extra', alGuardar: refrescar }));
   el.querySelectorAll('[data-pago]').forEach(b => b.onclick = async () => {
