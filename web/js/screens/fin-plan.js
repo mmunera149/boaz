@@ -278,7 +278,7 @@ export async function abrirPago({ o, t, alGuardar }) {
   const ctas = await F.cuentas();
   const tasa = F.tasaDe(t, r.moneda || 'COP');
   const falta = Math.round(o.falta / tasa * 100) / 100;
-  const def = r.cuenta_id || ctas.find(c => c.tipo === 'ahorros')?.id || ctas[0]?.id || '';
+  const def = r.cuenta_id || ctas.find(c => c.tipo === 'ahorros' && F.paraGastar(c))?.id || ctas.find(F.paraGastar)?.id || ctas[0]?.id || '';
   const { el, close } = openOverlay(`
     ${encabezado(ing ? 'REGISTRAR INGRESO' : o.pagado ? 'ABONAR' : 'PAGAR', ing ? 'Registrar' : 'Pagar')}
     <div style="margin-top: 18px; text-align: center">

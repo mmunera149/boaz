@@ -99,7 +99,7 @@ export async function registrar(r, fecha, t, { monto = Number(r.monto), cuenta_i
   let categoria_id = r.categoria_id;
   if (!categoria_id || !cats.some(c => c.id === categoria_id)) categoria_id = (await categoriaPara(r))?.id || null;
   const ctas = await F.cuentas();
-  const cuenta_id = cta || r.cuenta_id || ctas.find(c => c.tipo === (r.tipo === 'ingreso' ? 'ahorros' : 'ahorros'))?.id || ctas[0]?.id || null;
+  const cuenta_id = cta || r.cuenta_id || ctas.find(c => c.tipo === 'ahorros' && F.paraGastar(c))?.id || ctas.find(F.paraGastar)?.id || ctas[0]?.id || null;
   return F.guardarMovimiento({ tipo: r.tipo, monto, moneda: r.moneda || 'COP', tasa: F.tasaDe(t, r.moneda || 'COP'), categoria_id, cuenta_id, cuenta_destino_id: null, fecha: fecha > hoy() ? hoy() : fecha, descripcion: r.nombre, cuotas: 1 });
 }
 // Categoría por defecto: Salario para ingresos, Suscripciones para suscripciones (la crea si no existe).

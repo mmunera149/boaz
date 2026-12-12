@@ -19,7 +19,7 @@ export function cerrarCon(el, close, fn) {
 // ===================== Movimiento =====================
 export async function abrirMovimiento({ mov = null, tipo = 'gasto', alGuardar } = {}) {
   const [cats, ctas, t] = await Promise.all([F.categorias(), F.cuentas(), F.tasas()]);
-  const m = mov ? { ...mov, monto: fmtInput(mov.monto) } : { tipo, moneda: 'COP', monto: '', categoria_id: null, cuenta_id: ctas.find(c => c.tipo === (tipo === 'ingreso' ? 'ahorros' : 'efectivo'))?.id || ctas[0]?.id, cuenta_destino_id: null, fecha: hoy(), descripcion: '', cuotas: 1 };
+  const m = mov ? { ...mov, monto: fmtInput(mov.monto) } : { tipo, moneda: 'COP', monto: '', categoria_id: null, cuenta_id: ctas.find(c => c.tipo === (tipo === 'ingreso' ? 'ahorros' : 'efectivo') && F.paraGastar(c))?.id || ctas.find(F.paraGastar)?.id || ctas[0]?.id, cuenta_destino_id: null, fecha: hoy(), descripcion: '', cuotas: 1 };
   if (!m.categoria_id) m.categoria_id = cats.find(c => c.tipo === (m.tipo === 'ingreso' ? 'ingreso' : 'gasto'))?.id;
 
   const html = () => {
