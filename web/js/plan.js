@@ -232,7 +232,7 @@ export function calcular({ mes, recs, movs, creds, pagosCred, invs, aportes, cat
     const ahorroPend = ahorroItems.filter(x => !x.hecho).reduce((s, x) => s + x.valor, 0);
     const diaFalta = necesarios.reduce((s, x) => s + Math.max(0, x.proy - x.gastado), 0);
     const libre = tienes + porEntrar - porPagarFijos - porPagarCuotas - ahorroPend - diaFalta;
-    caja = { tienes, porEntrar, nEntrar: porEntrarOcc.length, porPagarFijos, nFijos: fijosPend.length, porPagarCuotas, cuotasPend, tarjetas, ahorroPend, diaFalta, libre, cuentas: deDinero.length };
+    caja = { tienes, porEntrar, nEntrar: porEntrarOcc.length, porPagarFijos, nFijos: fijosPend.length, porPagarCuotas, cuotasPend, tarjetas, ahorroPend, diaFalta, libre, cuentas: deDinero.length, nombres: deDinero.map(c => c.nombre) };
   }
   const queda = caja ? caja.libre : ocioQueda;
   const porDiaF = diasQuedan ? Math.max(0, Math.floor(queda / diasQuedan / 100) * 100) : 0;

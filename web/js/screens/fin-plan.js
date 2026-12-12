@@ -80,7 +80,7 @@ export async function renderPlan(el, mesTxt, refrescar) {
     <div style="margin-top: 8px; font-weight: 300; font-size: 52px; line-height: 1; letter-spacing: -0.05em; color: ${q < 0 ? ROJO : '#F2F2EE'}">${F.cop(q)}</div>
     ${k ? `<div style="margin-top: 12px; font-size: 14px; line-height: 1.5; color: rgba(255,255,255,0.7)">${estado}</div>
     <div style="margin-top: 16px; padding: 4px 16px; border-radius: 20px; background: rgba(255,255,255,0.04)">
-      ${cuenta('Tienes hoy en tus cuentas', k.tienes, '+', `${k.cuentas} ${k.cuentas === 1 ? 'cuenta' : 'cuentas'} · sin tarjetas de crédito`, '#/finanzas')}
+      ${cuenta('Tienes hoy en tus cuentas', k.tienes, '+', `${k.nombres.join(' + ')} · sin tarjetas de crédito`, '#/finanzas')}
       ${k.porEntrar ? cuenta('Te falta recibir', k.porEntrar, '+', `${k.nEntrar} ${k.nEntrar === 1 ? 'pago' : 'pagos'} de tu salario este mes`) : ''}
       ${k.porPagarFijos ? cuenta('Falta pagar de fijos y suscripciones', k.porPagarFijos, '−', `${k.nFijos} ${k.nFijos === 1 ? 'pago' : 'pagos'}`) : ''}
       ${k.porPagarCuotas ? cuenta('Cuotas y tarjetas que vencen este mes', k.porPagarCuotas, '−', [...k.cuotasPend.map(x => x.c.nombre), ...k.tarjetas.map(x => `Tarjeta ${x.c.nombre}`)].join(', ')) : ''}
