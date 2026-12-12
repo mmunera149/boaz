@@ -104,7 +104,7 @@ export const guardarMovimiento = (m) => m.id ? db.update('movimientos', m.id, ((
 export const borrarMovimiento = (id) => db.remove('movimientos', id);
 
 // Lo que pesa un gasto en un mes: si es a cuotas, la cuota de ese mes; si no, todo en su mes.
-function pesoEnMes(mov, mes) {
+export function pesoEnMes(mov, mes) {
   const k = mesesEntre(mesDe(mov.fecha), mes);
   const n = mov.cuotas || 1;
   if (n <= 1) return k === 0 ? montoCop(mov) : 0;
@@ -131,6 +131,27 @@ export async function resumenMes(mes) {
     semanas[Math.min(4, Math.floor((dia - 1) / 7))] += v;
   }
   return { movimientos: delMes, aCuotas, ingresos, gasto, porCat, semanas };
+}
+
+// Ingresos y gastos de los últimos n meses (hasta el mes dado), calculados con los movimientos ya cargados.
+export function serieMensual(movs, hasta, n) {
+  const out = [];
+  for (let k = n - 1; k >= 0; k--) {
+    const mes = sumarMes(hasta, -k);
+    let ingresos = 0, gasto = 0;
+    for (const m of movs) {
+      if (m.tipo === 'ingreso') { if (mesesEntre(mesDe(m.fecha), mes) === 0) ingresos += montoCop(m); }
+      else if (m.tipo === 'gasto') gasto += pesoEnMes(m, mes);
+    }
+    out.push({ mes, ingresos, gasto });
+  }
+  return out;
+}
+// Gasto por categoría en un mes, con los movimientos ya cargados.
+export function porCategoriaMes(movs, mes) {
+  const out = {};
+  for (const m of movs) { if (m.tipo !== 'gasto') continue; const v = pesoEnMes(m, mes); if (v) out[m.categoria_id || 'sin'] = (out[m.categoria_id || 'sin'] || 0) + v; }
+  return out;
 }
 
 // Próximas cuotas por cobrar (compras a cuotas aún vigentes).

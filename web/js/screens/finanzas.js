@@ -5,6 +5,7 @@ import { ACC, ORO, ROJO, UP, CARD, MONO, LINEA, h1, h2, volver, mas, chip, barra
 import * as C from '../creditos.js';
 import * as B from '../bienes.js';
 import { renderBienes } from './fin-bienes.js';
+import * as P from './fin-panel.js';
 import { renderCreditos, renderCredito, abrirPagoCredito, filaCredito } from './fin-creditos.js';
 import { abrirMovimiento, abrirCuenta, abrirInversion, abrirAporte, abrirValor, abrirMeta, abrirPresupuestos, abrirTasas, abrirPagoTarjeta } from './fin-hojas.js';
 
@@ -132,6 +133,35 @@ async function resumen(el, mes, refrescar) {
     </section>`;
   };
 
+  // ----- datos para los recuadros interactivos -----
+  const vista = localStorage.getItem('boaz-fin-vista') || '6';
+  const serie12 = F.serieMensual(todos, mes, 12);
+  const gastoProm = (() => { const xs = serie12.slice(-4, -1).filter(x => x.gasto > 0); return xs.length ? xs.reduce((a, x) => a + x.gasto, 0) / xs.length : r.gasto; })();
+  const todasConTope = cats.filter(c => c.tipo === 'gasto' && Number(c.presupuesto_mensual) > 0).map(c => ({ c, g: r.porCat[c.id] || 0, pct: (r.porCat[c.id] || 0) / c.presupuesto_mensual }));
+  const minimosTarjetas = tarjetas.reduce((a, x) => a + (x.e ? x.e.minimo * F.tasaDe(t, x.c.moneda) : 0), 0);
+  const sal_ = P.calcularSalud({ a: { ingresos: r.ingresos, gasto: r.gasto }, conTope: todasConTope, cuotasCreditos: totCred.cuotasMes, minimosTarjetas, enCuentas, gastoProm });
+  const cuando = d => d < 0 ? `Venció hace ${-d} ${d === -1 ? 'día' : 'días'}` : d === 0 ? 'Hoy' : d === 1 ? 'Mañana' : `En ${d} días`;
+  const proxPagos = [];
+  for (const { c, e } of tarjetas) if (e && e.estado !== 'pagada' && e.faltaMinimo > 0) { const d = diffDays(e.pago, hoy()); if (d <= 30) proxPagos.push({ nombre: `Tarjeta ${c.nombre}`, dias: d, vencida: !!e.vencida, cuando: `${cuando(d)} · mínimo`, monto: e.faltaMinimo, moneda: c.moneda, montoCop: e.faltaMinimo * F.tasaDe(t, c.moneda), icono: 'tarjeta', accion: `data-pagar="${c.id}"` }); }
+  for (const c of creds) { const pp = C.proximoPago(c, pagosCred); if (!pp || pp.pagadaEsteMes || pp.dias > 30) continue; const v = Math.min(C.cuota(c), C.saldo(c, pagosCred) * 1.05); proxPagos.push({ nombre: c.sentido === 'me_deben' ? `Te paga ${c.entidad || c.nombre}` : `Cuota ${c.nombre}`, dias: pp.dias, vencida: !!pp.vencida, cuando: cuando(pp.dias), monto: v, moneda: c.moneda, montoCop: c.sentido === 'me_deben' ? 0 : v * F.tasaDe(t, c.moneda), icono: C.iconoTipo(c), href: `#/finanzas/credito/${c.id}` }); }
+  for (const q of cuotas) { const cta = ctas.find(x => x.id === q.mov.cuenta_id); if (cta?.tipo === 'tarjeta' && cta.dia_pago) continue; const d = diffDays(q.fecha, hoy()); if (d <= 30) proxPagos.push({ nombre: `${q.mov.descripcion || 'Cuota'} · ${q.numero} de ${q.mov.cuotas}`, dias: d, cuando: cuando(d), monto: q.valor, montoCop: q.valor, icono: 'cuotas', href: '#/finanzas' }); }
+  for (const i of invs) { const f = F.proximoAporte(i); if (!f) continue; const d = diffDays(f, hoy()); if (d <= 30) proxPagos.push({ nombre: `Aporte ${i.nombre}`, dias: d, cuando: cuando(d), monto: Number(i.aporte_mensual), moneda: i.moneda, montoCop: Number(i.aporte_mensual) * F.tasaDe(t, i.moneda), icono: 'invest', href: `#/finanzas/inversion/${i.id}` }); }
+  proxPagos.sort((a, b) => a.dias - b.dias);
+  const tips = [];
+  for (const x of proxPagos.filter(x => x.vencida)) tips.push({ tono: 'mal', icono: 'alerta', texto: `<b style="font-weight: 500">${esc(x.nombre)}</b>: el pago está vencido`, href: x.href });
+  for (const x of todasConTope.filter(x => x.pct > 1).sort((a, b) => b.pct - a.pct)) tips.push({ tono: 'mal', icono: x.c.icono || 'otros', texto: `Te pasaste <b style="font-weight: 500">${F.cop(x.g - x.c.presupuesto_mensual)}</b> en ${esc(x.c.nombre)}`, href: '#/finanzas/presupuesto' });
+  if (esActual && r.ingresos && r.gasto) { const dia = parseISO(hoy()).getDate(), nDias = parseISO(F.finMes(mes)).getDate(); const proy = r.gasto / dia * nDias; if (dia >= 5 && proy > r.ingresos * 1.02) tips.push({ tono: 'ojo', icono: 'gasto', texto: `A este ritmo gastarías unos <b style="font-weight: 500">${F.cop(Math.round(proy / 1000) * 1000)}</b> este mes, más de lo que entró`, href: '#/finanzas/presupuesto' }); }
+  { const prev = F.porCategoriaMes(todos, F.sumarMes(mes, -1)); let mejor = null, peor = null;
+    for (const [id, v] of Object.entries(r.porCat)) { const a = prev[id] || 0; if (!a || Math.abs(v - a) < 50000) continue; const c = (v - a) / a; if (c > 0.15 && (!peor || c > peor.c)) peor = { id, c }; if (c < -0.15 && (!mejor || c < mejor.c)) mejor = { id, c }; }
+    const nom = id => esc(cats.find(c => c.id === id)?.nombre || 'otras cosas');
+    if (peor) tips.push({ tono: 'ojo', icono: cats.find(c => c.id === peor.id)?.icono || 'otros', texto: `Gastaste <b style="font-weight: 500">${Math.round(peor.c * 100)}% más</b> en ${nom(peor.id)} que el mes pasado`, href: `#/finanzas/movimientos/${textoMes(mes)}` });
+    if (mejor) tips.push({ tono: 'bien', icono: cats.find(c => c.id === mejor.id)?.icono || 'otros', texto: `Bien: gastaste <b style="font-weight: 500">${Math.round(-mejor.c * 100)}% menos</b> en ${nom(mejor.id)} que el mes pasado`, href: `#/finanzas/movimientos/${textoMes(mes)}` }); }
+  for (const { c, deuda } of tarjetas) if (c.cupo && deuda / c.cupo > 0.8) tips.push({ tono: 'ojo', icono: 'tarjeta', texto: `Usas el <b style="font-weight: 500">${Math.round(deuda / c.cupo * 100)}%</b> del cupo de ${esc(c.nombre)}`, href: '#/finanzas' });
+  if (r.ingresos) { const a = (r.ingresos - r.gasto) / r.ingresos; if (a >= 0.2) tips.push({ tono: 'bien', icono: 'escudo', texto: `Llevas ahorrado el <b style="font-weight: 500">${Math.round(a * 100)}%</b> de lo que entró este mes`, href: '#/finanzas' }); }
+  if (gastoProm > 0) { const m = enCuentas / gastoProm; if (m < 3) tips.push({ tono: 'ojo', icono: 'escudo', texto: `Tu plata en cuentas alcanza para <b style="font-weight: 500">${m.toFixed(1).replace('.', ',')} meses</b> de gastos. Lo ideal son 6`, href: '#/finanzas/inversiones' }); }
+  const bienesSinValor = creds.filter(c => !c.cerrado && ['hipotecario', 'leasing', 'vehiculo'].includes(c.tipo) && !bienes.some(b => b.credito_id === c.id));
+  if (bienesSinValor.length) tips.push({ tono: 'bien', icono: 'hogar', texto: `Agrega ${bienesSinValor[0].tipo === 'vehiculo' ? 'el carro' : 'el inmueble'} de “${esc(bienesSinValor[0].nombre)}” como bien para ver tu patrimonio real`, href: '#/finanzas/bienes' });
+
   el.innerHTML = `<div class="screen fin fin-res">
     <div style="display: flex; justify-content: space-between; align-items: center">${h1('Finanzas')}${mas('data-nuevo', 'Nuevo movimiento')}</div>
     <div style="margin-top: 14px; display: flex; align-items: center; gap: 10px; font-size: 14px; color: rgba(255,255,255,0.75)">
@@ -139,42 +169,22 @@ async function resumen(el, mes, refrescar) {
       ${esActual ? '' : `<a href="#/finanzas" style="margin-left: auto; font-size: 13px; color: #D3B36A">Volver a este mes</a>`}
     </div>
 
-    <div class="fin-cols">
-      <div class="fin-col">
-<div class="blk" style="order: 1">
-    <section style="margin-top: 16px; padding: 22px; ${CARD}; position: relative; isolation: isolate; overflow: hidden">
-      <div aria-hidden="true" style="position: absolute; z-index: -1; right: -60px; top: -60px; width: 220px; height: 220px; border-radius: 50%; background: ${ACC}; opacity: 0.25; filter: blur(60px)"></div>
-      <div style="${MONO}">DISPONIBLE ${esActual ? 'ESTE MES' : 'EN EL MES'}</div>
-      <div style="margin-top: 10px; font-weight: 300; font-size: 48px; letter-spacing: -0.045em; color: ${disponible < 0 ? ROJO : '#F2F2EE'}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${F.cop(disponible)}</div>
-      <div style="margin-top: 4px; font-size: 13px; color: rgba(255,255,255,0.65)">${esActual ? (disponible > 0 ? `Te quedan ${diasQuedan} ${diasQuedan === 1 ? 'día' : 'días'} · unos ${F.cop(Math.floor(disponible / diasQuedan / 1000) * 1000)} por día` : r.ingresos ? 'Gastaste más de lo que entró este mes' : 'Registra tus ingresos para ver cuánto te queda') : 'Ingresos menos gastos del mes'}</div>
-      <div style="margin-top: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
-        <div style="padding: 12px 14px; border-radius: 18px; background: rgba(255,255,255,0.05)"><div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: rgba(255,255,255,0.65)"><span style="color: ${UP}">${icon('ingreso', 14)}</span>Ingresos</div><div style="margin-top: 4px; font-size: 18px">${F.cop(r.ingresos)}</div></div>
-        <div style="padding: 12px 14px; border-radius: 18px; background: rgba(255,255,255,0.05)"><div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: rgba(255,255,255,0.65)"><span style="color: #D3B36A">${icon('gasto', 14)}</span>Gastos</div><div style="margin-top: 4px; font-size: 18px">${F.cop(r.gasto)}</div></div>
-      </div>
-      <div style="margin-top: 18px; ${MONO}">GASTO POR SEMANA</div>
-      <div style="margin-top: 10px; display: flex; gap: 10px">${barras}</div>
-    </section>
-    </div>
-<div class="blk" style="order: 7">
-    ${h2('Presupuesto', '<a href="#/finanzas/presupuesto" style="font-size: 13px; color: #D3B36A">Ver todo</a>')}
-    ${conTope.length ? `<section style="margin-top: 12px; padding: 4px 18px; ${CARD}">${conTope.map(({ c, g }, i) => filaCategoria(c, g, i === 0)).join('')}</section>`
-      : `<section style="margin-top: 12px; padding: 18px; ${CARD}; display: flex; align-items: center; gap: 14px"><div style="flex: 1; font-size: 14px; color: rgba(255,255,255,0.7); line-height: 1.45">Define cuánto quieres gastar al mes en cada categoría.</div>${linkOro('data-editar-presupuesto', 'Definir')}</section>`}
-    </div>
-<div class="blk" style="order: 8">
-    ${cuotas.map(q => `<section style="margin-top: 12px; padding: 16px 18px; ${CARD}; border-color: rgba(201,162,74,0.3); display: flex; align-items: center; gap: 14px">
+    <div class="bento">
+      <div class="b-hero">${P.flujo({ r, mes, esActual, disponible, diasQuedan, serie: serie12, vista })}</div>
+      <div class="b-ind">${P.indicadores({ serie: serie12.slice(-6), patrimonio, deudas })}</div>
+      <div class="b-pagos">${P.pagos(proxPagos)}</div>
+      <div class="b-tips">${P.recomendaciones(tips)}</div>
+      <div class="b-salud">${P.salud(sal_)}</div>
+      <div class="b-dona">${P.dona(r.porCat, cats, r.gasto)}</div>
+      <div class="b-movs">${P.movimientosPanel(`#/finanzas/movimientos/${textoMes(mes)}`)}</div>
+      <div class="b-pres">${P.panel('Presupuesto', '<a href="#/finanzas/presupuesto" style="font-size: 13px; color: #D3B36A">Ver todo</a>', conTope.length ? `<div style="margin-top: 4px">${conTope.map(({ c, g }, i) => filaCategoria(c, g, i === 0)).join('')}</div>` : `<div style="margin-top: 12px; display: flex; align-items: center; gap: 14px"><div style="flex: 1; font-size: 14px; color: rgba(255,255,255,0.7); line-height: 1.45">Define cuánto quieres gastar al mes en cada categoría.</div><button data-editar-presupuesto style="font-size: 13px; color: #D3B36A">Definir</button></div>`)}
+    ${cuotas.map(q => `<section style="margin-top: 14px; padding: 16px 18px; ${CARD}; border-color: rgba(201,162,74,0.3); display: flex; align-items: center; gap: 14px">
       <span style="width: 42px; height: 42px; flex: none; border-radius: 14px; background: rgba(201,162,74,0.16); color: #D3B36A; display: grid; place-items: center">${icon('cuotas', 18)}</span>
       <div style="flex: 1; min-width: 0"><div style="font-size: 15px">${esc(q.mov.descripcion || 'Cuota')} · ${q.numero} de ${q.mov.cuotas}</div><div style="font-size: 12px; color: rgba(255,255,255,0.6)">Se cobra ${cuando(q.fecha) === 'Hoy' || cuando(q.fecha) === 'Mañana' ? cuando(q.fecha).toLowerCase() : 'el ' + fechaCorta(q.fecha).toLowerCase()}</div></div>
       <div style="font-size: 15px; color: #D3B36A">${F.cop(q.valor)}</div></section>`).join('')}
-    </div>
-<div class="blk" style="order: 9">
-    ${h2('Movimientos', `<a href="#/finanzas/movimientos/${textoMes(mes)}" style="font-size: 13px; color: #D3B36A">Ver todos</a>`)}
-    ${movsMes.length ? `<section style="margin-top: 12px; padding: 4px 18px; ${CARD}">${movsMes.map((m, i) => filaMov(m, cats, ctas, i === 0)).join('')}</section>`
-      : `<section style="margin-top: 12px; padding: 22px 18px; ${CARD}; text-align: center; font-size: 14px; color: rgba(255,255,255,0.65)">Aún no hay movimientos este mes.<div class="row mt12" style="justify-content: center"><button class="btn primary sm" data-nuevo-gasto>Agregar gasto</button><button class="btn glass sm" data-nuevo-ingreso>Agregar ingreso</button></div></section>`}
-    </div>
       </div>
-      <div class="fin-col">
-<div class="blk" style="order: 2">
-    <section style="margin-top: 16px; padding: 22px; ${CARD}; position: relative; isolation: isolate; overflow: hidden">
+      <div class="b-patri">
+    <section style="margin-top: 0; padding: 22px; ${CARD}; position: relative; isolation: isolate; overflow: hidden">
       <div aria-hidden="true" style="position: absolute; z-index: -1; left: -60px; bottom: -80px; width: 220px; height: 220px; border-radius: 50%; background: ${ORO}; opacity: 0.16; filter: blur(60px)"></div>
       <div style="${MONO}">PATRIMONIO · LO QUE TIENES MENOS LO QUE DEBES</div>
       <div style="margin-top: 10px; font-weight: 300; font-size: 40px; letter-spacing: -0.045em; color: ${patrimonio < 0 ? ROJO : '#F2F2EE'}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${F.cop(patrimonio)}</div>
@@ -186,23 +196,15 @@ async function resumen(el, mes, refrescar) {
       </div>
       ${totCred.teDeben ? `<a href="#/finanzas/creditos" style="margin-top: 10px; display: block; font-size: 12px; color: rgba(255,255,255,0.6)">Además te deben <span style="color: ${UP}">${F.cop(totCred.teDeben)}</span> ›</a>` : ''}
     </section>
-    </div>
-<div class="blk" style="order: 3">
     ${h2('Cuentas', '<button data-nueva-cuenta style="font-size: 13px; color: #D3B36A">+ Agregar</button>')}
     <div class="grid-cuentas">${normales.map(cuentaCard).join('')}</div>
-    </div>
-<div class="blk" style="order: 4">
+      </div>
+      <div class="b-deudas">
     ${tarjetas.length ? h2('Tarjetas', `<span style="font-size: 13px; color: rgba(255,255,255,0.6)">Debes ${F.cop(tarjetas.reduce((s, x) => s + Math.max(0, x.deuda) * F.tasaDe(t, x.c.moneda), 0))}</span>`) + tarjetas.map(tarjetaCard).join('') : ''}
-    </div>
-<div class="blk" style="order: 5">
     ${h2('Créditos', `<a href="#/finanzas/creditos" style="font-size: 13px; color: #D3B36A">${creds.length ? 'Ver todo' : '+ Agregar'}</a>`)}
-    ${pagosProximos.map(({ c, pp }) => `<section style="margin-top: 12px; padding: 16px 18px; ${CARD}; border-color: ${pp.vencida ? 'rgba(210,105,79,0.5)' : 'rgba(201,162,74,0.3)'}; display: flex; align-items: center; gap: 14px">
-      <a href="#/finanzas/credito/${c.id}" style="display: contents; color: #F2F2EE"><span style="width: 42px; height: 42px; flex: none; border-radius: 14px; background: ${pp.vencida ? 'rgba(210,105,79,0.16)' : 'rgba(201,162,74,0.16)'}; color: ${pp.vencida ? ROJO : '#D3B36A'}; display: grid; place-items: center">${icon(pp.vencida ? 'alerta' : C.iconoTipo(c), 18)}</span>
-      <div style="flex: 1; min-width: 0"><div style="font-size: 15px">${c.sentido === 'me_deben' ? 'Te paga ' : 'Cuota '}${esc(c.nombre)}</div><div style="font-size: 12px; color: ${pp.vencida ? ROJO : 'rgba(255,255,255,0.6)'}">${pp.vencida ? 'Venció el ' + fechaCorta(pp.fecha) : pp.dias === 0 ? 'Hoy' : pp.dias === 1 ? 'Mañana' : fechaCorta(pp.fecha)}${C.cuota(c) ? ' · ' + F.dinero(Math.min(C.cuota(c), C.saldo(c, pagosCred) * 1.05), c.moneda) : ''}</div></div></a>
-      <button data-pagar-credito="${c.id}" style="height: 34px; padding: 0 16px; border-radius: 17px; background: ${ACC}; color: #10110C; font-size: 13px; font-weight: 600">${c.sentido === 'me_deben' ? 'Cobré' : 'Pagar'}</button></section>`).join('')}
+
     ${credsActivos.length ? `<section style="margin-top: 12px; padding: 0 18px; ${CARD}">${credsActivos.slice(0, 3).map((c, k) => filaCredito(c, pagosCred, k === 0)).join('')}${credsActivos.length > 3 ? `<a href="#/finanzas/creditos" style="display: block; padding: 12px 0; ${LINEA} font-size: 13px; color: #D3B36A">Ver los ${credsActivos.length}</a>` : ''}</section>`
       : `<a href="#/finanzas/creditos" style="margin-top: 12px; display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-radius: 24px; border: 1px dashed rgba(255,255,255,0.18); color: rgba(255,255,255,0.7); font-size: 13px; line-height: 1.4">${icon('banco', 18)}<span>Agrega tus créditos y préstamos (hipotecario, vehículo, libre inversión, con personas…) para saber cuánto debes y cuándo pagar.</span></a>`}
-    </div>
       </div>
     </div>
     ${nota(`Lo que pagas en dólares o euros se guarda en su moneda y se muestra también en pesos con la tasa del día. <button data-tasas style="color: #D3B36A; font-size: 12px">Tasa hoy · US$ ${t.USD.toLocaleString('es-CO')} · € ${t.EUR.toLocaleString('es-CO')}</button>`)}
@@ -217,7 +219,15 @@ async function resumen(el, mes, refrescar) {
   el.querySelector('[data-tasas]').onclick = () => abrirTasas({ alGuardar: refrescar });
   el.querySelectorAll('[data-pagar-credito]').forEach(b => b.onclick = () => { const c = creds.find(x => x.id === b.dataset.pagarCredito); abrirPagoCredito({ credito: c, saldoHoy: C.saldo(c, pagosCred), alGuardar: refrescar }); });
   el.querySelectorAll('[data-pagar]').forEach(b => b.onclick = () => { const x = tarjetas.find(x => x.c.id === b.dataset.pagar); abrirPagoTarjeta({ tarjeta: x.c, estado: x.e, alGuardar: refrescar }); });
-  enlazarMovs(el, r.movimientos, refrescar);
+  P.enlazarFlujo(el);
+  el.querySelectorAll('[data-vista]').forEach(b => b.onclick = () => { localStorage.setItem('boaz-fin-vista', b.dataset.vista); refrescar(); });
+  P.enlazarPagos(el);
+  el.querySelector('[data-salud-info]').onclick = () => { const t = el.querySelector('[data-salud-texto]'); t.hidden = !t.hidden; };
+  const api = P.enlazarMovimientos(el.querySelector('.b-movs'), { movs: r.movimientos, cats, filaMov: (m, primera) => filaMov(m, cats, ctas, primera), alAbrir: id => abrirMovimiento({ mov: r.movimientos.find(m => m.id === id), alGuardar: refrescar }) });
+  P.enlazarDona(el.querySelector('.b-dona'), {
+    filtrarCategoria: id => { api.filtrarCategoria(id); if (id && innerWidth < 1100) el.querySelector('.b-movs').scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+    set alFiltrar(f) { api.alFiltrar = f; },
+  });
 }
 
 // ===================== Presupuesto =====================

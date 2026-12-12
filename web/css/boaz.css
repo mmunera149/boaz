@@ -191,14 +191,30 @@ textarea.input { height: auto; min-height: 80px; padding: 14px 18px; border-radi
 .scroll-x { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .scroll-x::-webkit-scrollbar { display: none; }
 
-/* Finanzas · resumen: una columna en iPhone/iPad, dos columnas en Mac */
-.fin-cols { display: flex; flex-direction: column; }
-.fin-col { display: contents; }
+/* Finanzas · resumen tipo "bento": una columna en iPhone, dos en iPad, doce en Mac */
+.bento { margin-top: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: stretch; }
+.bento > div { min-width: 0; display: flex; flex-direction: column; }
+.bento > div > .panel { flex: 1; }
+.bento .b-patri, .bento .b-deudas { display: block; }
+.bento .b-patri > div:first-child, .bento .b-deudas > div:first-child { margin-top: 0 !important; }
+.grid-ind { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .grid-cuentas { margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-.grid-cuentas > * { height: 140px !important; }
-.grid-cuentas > * { width: auto !important; }
+.grid-cuentas > * { width: auto !important; height: 140px !important; }
+.ind { transition: background .15s, border-color .15s; }
+a.ind:hover, .panel a:hover { filter: brightness(1.08); }
+@media (min-width: 700px) {
+  .grid-ind { grid-template-columns: repeat(4, 1fr); }
+  .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .b-hero, .b-ind, .b-movs, .b-pres, .b-patri, .b-deudas { grid-column: span 2; }
+  .b-hero { order: 1 } .b-ind { order: 2 } .b-salud { order: 3 } .b-pagos { order: 4 } .b-tips { order: 5 } .b-dona { order: 6 } .b-movs { order: 7 } .b-pres { order: 8 } .b-patri { order: 9 } .b-deudas { order: 10 }
+}
 @media (min-width: 1100px) {
-  .screen.fin-res { max-width: 1180px; }
-  .fin-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
-  .fin-col { display: flex; flex-direction: column; min-width: 0; }
+  .screen.fin-res { max-width: 1240px; }
+  .bento { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+  .b-hero { grid-column: span 8; } .b-salud { grid-column: span 4; }
+  .b-ind { grid-column: span 12; }
+  .b-dona, .b-pagos, .b-tips { grid-column: span 4; }
+  .b-movs { grid-column: span 7; } .b-pres { grid-column: span 5; }
+  .b-patri { grid-column: span 5; } .b-deudas { grid-column: span 7; }
+  .b-hero { order: 1 } .b-salud { order: 2 } .b-ind { order: 3 } .b-dona { order: 4 } .b-pagos { order: 5 } .b-tips { order: 6 }
 }
