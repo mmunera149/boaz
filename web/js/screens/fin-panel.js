@@ -27,14 +27,17 @@ function curva(pts) {
 
 // ===================== Flujo de dinero (hero) =====================
 // vista: 'sem' (semanas del mes), '6' o '12' (meses)
-export function flujo({ r, mes, esActual, disponible, diasQuedan, serie, vista }) {
-  const sub = esActual ? (disponible > 0 ? `Te quedan ${diasQuedan} ${diasQuedan === 1 ? 'día' : 'días'} · unos ${F.cop(Math.floor(disponible / Math.max(1, diasQuedan) / 1000) * 1000)} por día` : r.ingresos ? 'Gastaste más de lo que entró este mes' : 'Registra tus ingresos para ver cuánto te queda') : `${disponible >= 0 ? 'Te sobró' : 'Te faltó'} ${F.cop(Math.abs(disponible))} ese mes`;
+export function flujo({ r, mes, esActual, disponible, diasQuedan, serie, vista, tienes = null, caja = null }) {
+  // Mes en curso: lo que cuenta es la plata que tienes de verdad (cuentas y efectivo, sin tarjetas de crédito).
+  const hoyReal = esActual && tienes !== null;
+  const sub = hoyReal ? (caja ? (caja.libre >= 0 ? `Libre para ocio hasta fin de mes: <b style="font-weight: 500; color: #F2F2EE">${F.cop(caja.libre)}</b> · unos ${F.cop(Math.floor(caja.libre / Math.max(1, diasQuedan) / 100) * 100)} por día` : `<span style="color: ${ROJO}">Te faltan ${F.cop(-caja.libre)} para cubrir lo que queda del mes</span>`) : 'En tus cuentas y efectivo, sin contar tarjetas de crédito')
+    : esActual ? (disponible > 0 ? `Te quedan ${diasQuedan} ${diasQuedan === 1 ? 'día' : 'días'} · unos ${F.cop(Math.floor(disponible / Math.max(1, diasQuedan) / 1000) * 1000)} por día` : r.ingresos ? 'Gastaste más de lo que entró este mes' : 'Registra tus ingresos para ver cuánto te queda') : `${disponible >= 0 ? 'Te sobró' : 'Te faltó'} ${F.cop(Math.abs(disponible))} ese mes`;
   return `<section class="panel" style="padding: 22px; ${CARD}; position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column">
     <div aria-hidden="true" style="position: absolute; z-index: -1; right: -40px; top: -80px; width: 280px; height: 280px; border-radius: 50%; background: ${ACC}; opacity: 0.22; filter: blur(70px)"></div>
     <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap">
       <div style="min-width: 0">
-        <div style="${MONO}">DISPONIBLE ${esActual ? 'ESTE MES' : 'EN ' + F.nombreMes(mes).toUpperCase()}</div>
-        <div style="margin-top: 8px; font-weight: 300; font-size: 48px; line-height: 1; letter-spacing: -0.045em; color: ${disponible < 0 ? ROJO : '#F2F2EE'}; white-space: nowrap">${F.cop(disponible)}</div>
+        <div style="${MONO}">${hoyReal ? 'TIENES HOY' : `DISPONIBLE ${esActual ? 'ESTE MES' : 'EN ' + F.nombreMes(mes).toUpperCase()}`}</div>
+        <div style="margin-top: 8px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap"><span style="font-weight: 300; font-size: 48px; line-height: 1; letter-spacing: -0.045em; color: ${(hoyReal ? tienes : disponible) < 0 ? ROJO : '#F2F2EE'}; white-space: nowrap">${F.cop(hoyReal ? tienes : disponible)}</span>${hoyReal ? `<button data-cuadrar style="font-size: 13px; color: #D3B36A">¿No cuadra? Ajustar</button>` : ''}</div>
         <div style="margin-top: 8px; font-size: 13px; color: rgba(255,255,255,0.65)">${sub}</div>
       </div>
       ${pestañas('data-vista', [['sem', 'Semanas'], ['6', '6 meses'], ['12', '1 año']], vista)}

@@ -48,7 +48,7 @@ export function panelResumen(p) {
     </div>`}
   </section>`;
 }
-const cuenta = (l, v, signo, sub, href) => `<${href ? `a href="${href}"` : 'div'} style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 11px 0; color: #F2F2EE; border-top: 1px solid rgba(255,255,255,0.06)" class="pl-cta"><span style="min-width: 0"><span style="display: block; font-size: 13px">${l}</span>${sub ? `<span style="display: block; font-size: 11px; color: rgba(255,255,255,0.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(sub)}</span>` : ''}</span><span style="flex: none; font-size: 14px; color: ${signo === '+' ? UP : 'rgba(255,255,255,0.85)'}">${signo} ${F.cop(Math.abs(v))}</span></${href ? 'a' : 'div'}>`;
+const cuenta = (l, v, signo, sub, href) => `<${href ? `button type="button" data-cuadrar` : 'div'} style="width: 100%; text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 11px 0; color: #F2F2EE; border-top: 1px solid rgba(255,255,255,0.06)" class="pl-cta"><span style="min-width: 0"><span style="display: block; font-size: 13px">${l}</span>${sub ? `<span style="display: block; font-size: 11px; color: rgba(255,255,255,0.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(sub)}</span>` : ''}</span><span style="flex: none; font-size: 14px; color: ${signo === '+' ? UP : 'rgba(255,255,255,0.85)'}">${signo} ${F.cop(Math.abs(v))}</span></${href ? 'button' : 'div'}>`;
 const millones = v => Math.abs(v) >= 1e6 ? `$${(v / 1e6).toLocaleString('es-CO', { maximumFractionDigits: 1 })} M` : F.cop(v);
 const mini = (l, v, s) => `<div style="padding: 10px 12px; border-radius: 16px; background: rgba(255,255,255,0.05); min-width: 0"><div style="font-size: 11px; color: rgba(255,255,255,0.6)">${l}</div><div style="margin-top: 2px; font-size: 15px; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${v}</div><div style="font-size: 10px; color: rgba(255,255,255,0.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${s}</div></div>`;
 
@@ -80,7 +80,7 @@ export async function renderPlan(el, mesTxt, refrescar) {
     <div style="margin-top: 8px; font-weight: 300; font-size: 52px; line-height: 1; letter-spacing: -0.05em; color: ${q < 0 ? ROJO : '#F2F2EE'}">${F.cop(q)}</div>
     ${k ? `<div style="margin-top: 12px; font-size: 14px; line-height: 1.5; color: rgba(255,255,255,0.7)">${estado}</div>
     <div style="margin-top: 16px; padding: 4px 16px; border-radius: 20px; background: rgba(255,255,255,0.04)">
-      ${cuenta('Tienes hoy en tus cuentas', k.tienes, '+', `${k.nombres.join(' + ')} · sin tarjetas de crédito`, '#/finanzas')}
+      ${cuenta('Tienes hoy en tus cuentas', k.tienes, '+', `${k.nombres.join(' + ')} · toca para ajustar`, 'cuadrar')}
       ${k.porEntrar ? cuenta('Te falta recibir', k.porEntrar, '+', `${k.nEntrar} ${k.nEntrar === 1 ? 'pago' : 'pagos'} de tu salario este mes`) : ''}
       ${k.porPagarFijos ? cuenta('Falta pagar de fijos y suscripciones', k.porPagarFijos, '−', `${k.nFijos} ${k.nFijos === 1 ? 'pago' : 'pagos'}`) : ''}
       ${k.porPagarCuotas ? cuenta('Cuotas y tarjetas que vencen este mes', k.porPagarCuotas, '−', [...k.cuotasPend.map(x => x.c.nombre), ...k.tarjetas.map(x => `Tarjeta ${x.c.nombre}`)].join(', ')) : ''}
@@ -217,6 +217,7 @@ export async function renderPlan(el, mesTxt, refrescar) {
     if (o) abrirPago({ o, t, alGuardar: refrescar });
   });
   enlazarCalendario(el, p, hoyF);
+  el.querySelector('[data-cuadrar]')?.addEventListener('click', async () => { const ctas = await F.cuentas(); abrirCuadrar({ ctas, saldos: await F.saldos(ctas, t), alGuardar: refrescar }); });
   el.querySelector('[data-grupos]')?.addEventListener('click', () => abrirGrupos({ cats, alGuardar: refrescar }));
 }
 
@@ -294,6 +295,28 @@ export async function abrirPago({ o, t, alGuardar }) {
       toast(ing ? `${r.nombre} registrado` : completo ? `${r.nombre} pagado` : `Abonaste ${F.dinero(monto, r.moneda)} a ${r.nombre}`);
       alGuardar?.();
     } catch (e) { console.error(e); toast('No se pudo registrar'); }
+  });
+}
+
+// ===================== Hoja: cuadrar saldos con la realidad =====================
+// Escribes cuánto tienes de verdad en cada cuenta y Boaz ajusta el saldo inicial; los movimientos no se tocan.
+export function abrirCuadrar({ ctas, saldos, alGuardar }) {
+  const lista = ctas.filter(c => c.tipo !== 'tarjeta');
+  const { el, close } = openOverlay(`
+    ${encabezado('¿CUÁNTO TIENES HOY?')}
+    <p style="margin: 16px 4px 0; font-size: 13px; line-height: 1.5; color: rgba(255,255,255,0.65)">Escribe lo que tienes de verdad en cada cuenta y en efectivo. Boaz ajusta el saldo sin borrar tus movimientos. Las tarjetas de crédito no cuentan aquí.</p>
+    <div style="margin-top: 14px; display: grid; gap: 8px">${lista.map(c => `<label style="display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 18px; background: rgba(255,255,255,0.05)">${chip(c.tipo === 'efectivo' ? 'efectivo' : 'banco', 34, 11)}<span style="flex: 1; min-width: 0"><span style="display: block; font-size: 14px">${esc(c.nombre)}</span><span style="display: block; font-size: 11px; color: rgba(255,255,255,0.5)">Boaz tiene ${F.dinero(saldos[c.id] || 0, c.moneda)}</span></span><input data-cta="${c.id}" inputmode="decimal" value="${fmtInput(Math.round((saldos[c.id] || 0) * 100) / 100)}" placeholder="0" style="width: 130px; border: 0; background: transparent; text-align: right; font-size: 17px; outline: none; color: #F2F2EE"></label>`).join('')}</div>`);
+  const sheet = el.querySelector('.sheet');
+  sheet.querySelectorAll('[data-cta]').forEach(i => { i.onfocus = () => i.select(); i.onblur = () => { i.value = fmtInput(i.value); }; });
+  cerrarCon(sheet, close, async () => {
+    try {
+      for (const i of sheet.querySelectorAll('[data-cta]')) {
+        const c = lista.find(x => x.id === i.dataset.cta), real = numero(i.value), antes = saldos[c.id] || 0;
+        if (Math.abs(real - antes) < 0.005) continue;
+        await F.guardarCuenta({ id: c.id, saldo_inicial: Math.round(((Number(c.saldo_inicial) || 0) + real - antes) * 100) / 100 });
+      }
+      close(); toast('Saldos ajustados'); alGuardar?.();
+    } catch (e) { console.error(e); toast('No se pudo guardar'); }
   });
 }
 

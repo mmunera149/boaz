@@ -7,7 +7,7 @@ import * as B from '../bienes.js';
 import { renderBienes } from './fin-bienes.js';
 import * as P from './fin-panel.js';
 import * as PL from '../plan.js';
-import { renderPlan, panelResumen } from './fin-plan.js';
+import { renderPlan, panelResumen, abrirCuadrar } from './fin-plan.js';
 import { renderCreditos, renderCredito, abrirPagoCredito, filaCredito } from './fin-creditos.js';
 import { abrirMovimiento, abrirCuenta, abrirInversion, abrirAporte, abrirValor, abrirMeta, abrirPresupuestos, abrirTasas, abrirPagoTarjeta } from './fin-hojas.js';
 
@@ -191,7 +191,7 @@ async function resumen(el, mes, refrescar) {
     </div>
 
     <div class="bento">
-      <div class="b-hero">${P.flujo({ r, mes, esActual, disponible, diasQuedan, serie: serie12, vista })}</div>
+      <div class="b-hero">${P.flujo({ r, mes, esActual, disponible, diasQuedan, serie: serie12, vista, tienes: normales.length ? enCuentas : null, caja: plan.caja })}</div>
       <div class="b-pres">${panelResumen(plan)}</div>
       <div class="b-ind">${P.indicadores({ serie: serie12.slice(-6), patrimonio, deudas })}</div>
       <div class="b-pagos">${P.pagos(proxPagos)}</div>
@@ -237,6 +237,7 @@ async function resumen(el, mes, refrescar) {
   el.querySelectorAll('[data-pagar]').forEach(b => b.onclick = () => { const x = tarjetas.find(x => x.c.id === b.dataset.pagar); abrirPagoTarjeta({ tarjeta: x.c, estado: x.e, alGuardar: refrescar }); });
   P.enlazarFlujo(el);
   el.querySelectorAll('[data-vista]').forEach(b => b.onclick = () => { localStorage.setItem('boaz-fin-vista', b.dataset.vista); refrescar(); });
+  el.querySelector('[data-cuadrar]')?.addEventListener('click', () => abrirCuadrar({ ctas, saldos: sal, alGuardar: refrescar }));
   P.enlazarPagos(el);
   el.querySelector('[data-salud-info]').onclick = () => { const t = el.querySelector('[data-salud-texto]'); t.hidden = !t.hidden; };
   const api = P.enlazarMovimientos(el.querySelector('.b-movs'), { movs: r.movimientos, cats, filaMov: (m, primera) => filaMov(m, cats, ctas, primera), alAbrir: id => abrirMovimiento({ mov: r.movimientos.find(m => m.id === id), alGuardar: refrescar }) });
