@@ -404,7 +404,7 @@ function svgMapa(MD, mp, { interactivo = false } = {}) {
   const formas = MD.PAISES.map(p => p[3] ? `<path d="${p[3]}" fill="${color(p[0])}" ${interactivo ? `data-pais="${p[0]}"` : ''} stroke="#0B0B09" stroke-width="0.5" vector-effect="non-scaling-stroke"/>` : '').join('');
   // Los países pequeños (islas) se ven como un punto; los grises solo en el mapa grande
   const puntos = MD.PAISES.filter(p => p[6] && (interactivo || color(p[0]) !== COLOR_TIERRA)).map(p => `<circle cx="${p[4]}" cy="${p[5]}" r="${interactivo ? 3 : 4}" fill="${color(p[0]) === COLOR_TIERRA ? '#3A3A33' : color(p[0])}" ${interactivo ? `data-pais="${p[0]}"` : ''}/>`).join('');
-  return `<svg viewBox="0 0 ${MD.ANCHO} ${MD.ALTO}" width="100%" style="display: block; aspect-ratio: 2 / 1" aria-label="Mapa de los países donde has estado" role="img">${formas}${puntos}</svg>`;
+  return `<svg class="px-mapa" viewBox="0 0 ${MD.ANCHO} ${MD.ALTO}" width="100%" style="display: block; aspect-ratio: 2 / 1" aria-label="Mapa de los países donde has estado" role="img">${formas}${puntos}</svg>`;
 }
 
 async function pantallaMapa(el) {
