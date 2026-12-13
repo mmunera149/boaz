@@ -289,7 +289,7 @@ async function abrirFicha(x) {
 export async function renderBuscar(el, resto) {
   let q = decodeURIComponent(resto[0] || '');
   el.innerHTML = `<div class="screen vd">
-    ${cabeza('Buscar', { nuevo: '' })}
+    ${cabeza('Buscar', { nuevo: '', atras: '#/inicio' })}
     <label style="margin-top: 16px; height: 50px; border-radius: 25px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; gap: 10px; padding: 0 18px; color: rgba(255,255,255,0.55)">${icon('search', 17)}<input data-q value="${esc(q)}" placeholder="Busca lo que sea: una tarjeta, una persona, un gasto…" aria-label="Buscar en todo" autocomplete="off" enterkeyhint="search" style="flex: 1; min-width: 0; border: 0; background: transparent; outline: none; color: #F2F2EE; font-size: 16px"></label>
     <div data-res><p style="margin: 18px 4px; font-size: 13px; color: rgba(255,255,255,0.5)">Cargando…</p></div>
   </div>`;
