@@ -104,8 +104,8 @@ async function resumen(el, mes, refrescar) {
     const deuda = c.tipo === 'tarjeta' && s < 0;
     return `<button data-cuenta="${c.id}" title="${esc(c.nombre)}" style="flex: none; width: 156px; height: 156px; padding: 16px; box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; text-align: left; ${CARD}; border-radius: 24px; color: #F2F2EE">
       <span style="width: 36px; height: 36px; border-radius: 12px; background: rgba(255,255,255,0.07); display: grid; place-items: center">${icon(ICONO_CUENTA[c.tipo] || 'banco', 18)}</span>
-      <div style="margin-top: auto; font-size: 13px; color: rgba(255,255,255,0.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(c.nombre)}</div>
-      <div style="margin-top: 4px; line-height: 26px; font-size: ${tamMonto(F.dinero(s, c.moneda))}px; letter-spacing: -0.02em; color: ${deuda ? '#D3B36A' : '#F2F2EE'}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${F.dinero(s, c.moneda)}</div>
+      <div class="cta-nombre" style="margin-top: auto; font-size: 13px; color: rgba(255,255,255,0.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(c.nombre)}</div>
+      <div class="cta-monto" style="--n: ${F.dinero(s, c.moneda).length}; margin-top: 4px; line-height: 26px; font-size: ${tamMonto(F.dinero(s, c.moneda))}px; letter-spacing: -0.02em; color: ${deuda ? '#D3B36A' : '#F2F2EE'}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${F.dinero(s, c.moneda)}</div>
       <div style="margin-top: 2px; ${MONO}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${deuda ? 'DEUDA' : c.moneda}</div></button>`;
   };
 
