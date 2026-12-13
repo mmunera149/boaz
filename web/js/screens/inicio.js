@@ -284,7 +284,7 @@ export async function renderInicio(el, refrescar) {
   k = 0;
   const movil = `<div class="solo-movil">
     <div style="display: flex; justify-content: space-between; align-items: center">
-      <a href="#/mas" aria-label="Perfil" style="width: 44px; height: 44px; box-sizing: border-box; border-radius: 50%; background: rgba(140,154,85,0.22); border: 1px solid ${ACC}; color: #C6D08F; display: flex; align-items: center; justify-content: center">${svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>', 18)}</a>
+      <a href="#/configuracion" aria-label="Configuración" style="width: 44px; height: 44px; box-sizing: border-box; border-radius: 50%; background: rgba(140,154,85,0.22); border: 1px solid ${ACC}; color: #C6D08F; display: flex; align-items: center; justify-content: center">${svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>', 18)}</a>
       <div style="display: flex; gap: 8px">
         <a href="#/buscar" aria-label="Buscar" style="width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); display: flex; align-items: center; justify-content: center">${svg(I.buscar, 18, 1.7)}</a>
         <button data-rapido aria-label="Agregar" style="width: 44px; height: 44px; border-radius: 50%; background: ${ACC}; color: #0A0A08; display: flex; align-items: center; justify-content: center">${svg('<path d="M12 5v14M5 12h14"/>', 18, 2)}</button>

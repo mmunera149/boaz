@@ -4,7 +4,7 @@ import { pasarPendientes } from './tareas.js';
 import { renderInicio } from './screens/inicio.js';
 import { renderAgenda } from './screens/agenda.js';
 import { renderLogin, renderNuevaClave } from './screens/login.js';
-import { renderMas, renderBuscar, renderPapelera, renderAjustes, MODULOS } from './screens/mas.js';
+import { renderMas, renderBuscar, renderPapelera, renderAjustes, renderConfiguracion, cerrarSesion, MODULOS } from './screens/mas.js';
 import * as VD from './screens/vida.js';
 import * as VD2 from './screens/vida2.js';
 import { ajustesLocal, ajustes } from './cosas.js';
@@ -42,7 +42,8 @@ function shell(activa) {
     <nav aria-label="Menú">${[...NAV.slice(0, 4), ['habitos', 'Hábitos', '#/habitos', 'habito']].map(link).join('')}</nav>
     <div class="mono sep">Accesos</div>
     <nav aria-label="Accesos" style="margin-top:0">${[...(ajustesLocal().accesos || []).map(k => MODULOS.find(m => m[0] === k)).filter(Boolean).map(([k, n, h, ic]) => [k, n, h, ic]), ['mas', 'Todo lo demás', '#/mas']].map(link).join('')}</nav>
-    <a class="perfil" href="#/mas"><span class="av">${icon('user', 16)}</span><span class="grow">${db.DEMO ? 'Modo de prueba' : 'Mi perfil'}</span>${icon('mas', 16)}</a>`;
+    <nav aria-label="Cuenta" class="side-abajo">${link(['configuracion', 'Configuración', '#/configuracion', 'engrane'])}<button data-salir-menu>${icon('logout', 18)}Cerrar sesión</button></nav>`;
+  side.querySelector('[data-salir-menu]').onclick = () => cerrarSesion(route);
   side.querySelector('[data-rapido]').onclick = () => abrirRapido(route);
   document.body.append(nav, side);
 }
@@ -50,7 +51,7 @@ function shell(activa) {
 const PANTALLAS = {
   notas: VD.renderNotas, versiculos: VD.renderVersiculos, lecturas: VD.renderLecturas, estudios: VD.renderEstudios, logros: VD.renderLogros,
   personas: VD2.renderPersonas, documentos: VD2.renderDocumentos, hogar: VD2.renderHogar, salud: VD2.renderSalud, sueno: VD2.renderSueno, nutricion: VD2.renderNutricion,
-  buscar: renderBuscar, papelera: renderPapelera, ajustes: renderAjustes,
+  buscar: renderBuscar, papelera: renderPapelera, ajustes: renderAjustes, configuracion: renderConfiguracion,
 };
 window.addEventListener('boaz-accesos', () => shell((location.hash.split('/')[1]) || 'inicio'));
 

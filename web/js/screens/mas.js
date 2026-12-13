@@ -56,31 +56,18 @@ export async function renderMas(el, refrescar) {
     ${h1('Más')}
     <form data-buscar style="margin-top: 16px; height: 50px; border-radius: 25px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; gap: 10px; padding: 0 18px; color: rgba(255,255,255,0.55)">${icon('search', 17)}<input name="q" placeholder="Buscar tareas, gastos, notas…" autocomplete="off" enterkeyhint="search" style="flex: 1; border: 0; background: transparent; outline: none; color: #F2F2EE; font-size: 15px"></form>
     <div class="mas-grupos">${GRUPOS.map(([g, ks]) => `<div><div style="margin-top: 24px; ${MONO}">${g}</div><div style="margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px">${ks.map((k, i) => tile(k, subs[k], ks.length % 2 && i === ks.length - 1)).join('')}</div></div>`).join('')}</div>
-    <div style="margin-top: 24px; ${MONO}">CONFIGURACIÓN</div>
-    <section class="mas-config" style="margin-top: 10px; padding: 2px 18px; ${CARD}">
-      ${fila('href="#/buscar"', 'search', 'Buscar en todo', '', 0)}
-      ${fila('href="#/papelera"', 'trash', 'Papelera', '30 días', 1)}
-      ${fila('data-exportar', 'descargar', 'Exportar mis datos', '', 1)}
-      ${fila('href="#/ajustes"', 'engrane', 'Ajustes', 'Monedas, metas, menú', 1)}
-      ${fila('href="#/agenda/algun-dia"', 'box', 'Algún día', '', 1)}
-      ${db.DEMO ? fila('data-reset', 'repeat', 'Reiniciar datos de prueba', '', 1) : ''}
-      ${fila('data-salir', 'logout', 'Cerrar sesión', '', 1)}
+    <section style="margin-top: 24px; padding: 2px 18px; ${CARD}">
+      ${fila('href="#/agenda/algun-dia"', 'box', 'Algún día', '', 0)}
+      ${fila('href="#/configuracion"', 'engrane', 'Configuración', 'Ajustes y datos', 1)}
     </section>
+    <button data-salir class="mas-salir">${icon('logout', 17)}Cerrar sesión</button>
     <p class="tiny faint mt24" style="text-align:center">Boaz · Strength in him.</p>
   </div>`;
   el.innerHTML = pintar();
   const enlazar = () => {
     el.querySelector('[data-buscar]').addEventListener('submit', e => { e.preventDefault(); const q = e.target.q.value.trim(); location.hash = '#/buscar' + (q ? '/' + encodeURIComponent(q) : ''); });
     el.querySelector('[data-buscar] input').addEventListener('focus', e => { if (innerWidth < 700) { e.target.blur(); location.hash = '#/buscar'; } });
-    el.querySelector('[data-exportar]').addEventListener('click', exportar);
-    el.querySelector('[data-reset]')?.addEventListener('click', async () => {
-      if (await confirmar('¿Borrar los datos de prueba y empezar de nuevo?', 'Reiniciar')) { db.resetDemo(); localStorage.removeItem('boaz-paso'); location.hash = '#/inicio'; location.reload(); }
-    });
-    el.querySelector('[data-salir]').addEventListener('click', async () => {
-      if (!(await confirmar('¿Cerrar sesión?', 'Cerrar sesión'))) return;
-      await db.signOut();
-      if (db.DEMO) toast('En modo de prueba no hay sesión que cerrar'); else refrescar();
-    });
+    el.querySelector('[data-salir]').addEventListener('click', () => cerrarSesion(refrescar));
   };
   enlazar();
   const subs = await resumenes();
@@ -88,6 +75,42 @@ export async function renderMas(el, refrescar) {
   for (const k of subs._avisos || []) { const d = k && el.querySelector(`[data-dot="${k}"]`); if (d) d.hidden = false; }
   delete subs._avisos;
   for (const [k, v] of Object.entries(subs)) { const s = el.querySelector(`[data-sub="${k}"]`); if (s) s.textContent = v; }
+}
+
+// ===================== Cerrar sesión (Más en iPhone y menú lateral en Mac) =====================
+export async function cerrarSesion(refrescar) {
+  if (!(await confirmar('¿Cerrar sesión?', 'Cerrar sesión'))) return;
+  await db.signOut();
+  if (db.DEMO) toast('En modo de prueba no hay sesión que cerrar'); else refrescar();
+}
+
+// ===================== Configuración (apartado propio) =====================
+export async function renderConfiguracion(el, resto, refrescar) {
+  const fila = (attr, ic, t, sub, i) => `<${attr.startsWith('href') ? 'a' : 'button'} ${attr} style="width: 100%; text-align: left; display: flex; align-items: center; gap: 12px; padding: 13px 0; color: #F2F2EE; ${i ? LINEA : ''}"><span style="width: 36px; height: 36px; flex: none; border-radius: 12px; background: rgba(255,255,255,0.07); display: grid; place-items: center">${icon(ic, 17)}</span><span style="flex: 1; font-size: 15px">${t}</span>${sub ? `<span style="font-size: 12px; color: rgba(255,255,255,0.5); text-align: right">${sub}</span>` : ''}<span style="opacity: .4">${icon('next', 14)}</span></${attr.startsWith('href') ? 'a' : 'button'}>`;
+  el.innerHTML = `<div class="screen vd mas-cfg">
+    ${cabeza('Configuración', { nuevo: '' })}
+    <div style="margin-top: 22px; ${MONO}">PREFERENCIAS</div>
+    <section style="margin-top: 10px; padding: 2px 18px; ${CARD}">
+      ${fila('href="#/ajustes"', 'engrane', 'Ajustes', 'Monedas, metas, menú, Inicio', 0)}
+    </section>
+    <div style="margin-top: 22px; ${MONO}">TUS DATOS</div>
+    <section style="margin-top: 10px; padding: 2px 18px; ${CARD}">
+      ${fila('href="#/buscar"', 'search', 'Buscar en todo', '', 0)}
+      ${fila('href="#/papelera"', 'trash', 'Papelera', '30 días', 1)}
+      ${fila('data-exportar', 'descargar', 'Exportar mis datos', 'Copia en un archivo', 1)}
+      ${db.DEMO ? fila('data-reset', 'repeat', 'Reiniciar datos de prueba', '', 1) : ''}
+    </section>
+    <div style="margin-top: 22px; ${MONO}">CUENTA</div>
+    <section style="margin-top: 10px; padding: 2px 18px; ${CARD}">
+      ${fila('data-salir', 'logout', 'Cerrar sesión', db.DEMO ? 'Modo de prueba' : '', 0)}
+    </section>
+    <p class="tiny faint mt24" style="text-align:center">Boaz · Strength in him.</p>
+  </div>`;
+  el.querySelector('[data-exportar]').addEventListener('click', exportar);
+  el.querySelector('[data-reset]')?.addEventListener('click', async () => {
+    if (await confirmar('¿Borrar los datos de prueba y empezar de nuevo?', 'Reiniciar')) { db.resetDemo(); localStorage.removeItem('boaz-paso'); location.hash = '#/inicio'; location.reload(); }
+  });
+  el.querySelector('[data-salir]').addEventListener('click', () => cerrarSesion(refrescar));
 }
 
 // ===================== Buscar en todo =====================
@@ -145,12 +168,12 @@ export async function renderPapelera(el) {
     for (const x of cosas.filter(c => c.eliminada_en < limite)) await C.borrarDeVerdad(x.id);
     for (const t of tareas.filter(c => c.eliminada_en < limite)) await db.remove('tareas', t.id);
     cosas = cosas.filter(c => c.eliminada_en >= limite); tareas = tareas.filter(c => c.eliminada_en >= limite);
-  } catch (e) { console.error(e); el.innerHTML = `<div class="screen">${cabeza('Papelera', { nuevo: '' })}${nota(errorV(e) + '. Escríbeme y lo revisamos.')}</div>`; return; }
+  } catch (e) { console.error(e); el.innerHTML = `<div class="screen">${cabeza('Papelera', { nuevo: '', atras: '#/configuracion' })}${nota(errorV(e) + '. Escríbeme y lo revisamos.')}</div>`; return; }
   const N = { nota: 'Nota', libro: 'Libro', curso: 'Curso', logro: 'Logro', persona: 'Persona', documento: 'Documento', hogar: 'Hogar', cita: 'Cita', sueno: 'Sueño', comida: 'Comida' };
   const items = [...tareas.map(t => ({ id: t.id, tabla: 'tareas', t: t.titulo, s: 'Tarea', cuando: t.eliminada_en })), ...cosas.map(c => ({ id: c.id, tabla: 'cosas', t: c.titulo || (c.texto || '').slice(0, 60) || N[c.tipo], s: N[c.tipo] || 'Elemento', cuando: c.eliminada_en }))].sort((a, b) => b.cuando.localeCompare(a.cuando));
   const quedan = c => Math.max(0, 30 - Math.floor((Date.now() - new Date(c)) / 864e5));
   el.innerHTML = `<div class="screen vd">
-    ${cabeza('Papelera', { nuevo: '' })}
+    ${cabeza('Papelera', { nuevo: '', atras: '#/configuracion' })}
     ${items.length ? `<section style="margin-top: 18px; padding: 2px 18px; ${CARD}">${items.map((x, i) => `<div style="display: flex; align-items: center; gap: 12px; padding: 12px 0; ${i ? LINEA : ''}"><div style="flex: 1; min-width: 0"><div style="font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(x.t)}</div><div style="font-size: 12px; color: rgba(255,255,255,0.5)">${x.s} · se borra en ${quedan(x.cuando)} días</div></div><button data-restaurar="${x.tabla}|${x.id}" style="height: 34px; padding: 0 12px; border-radius: 17px; background: rgba(140,154,85,0.25); font-size: 12px; display: inline-flex; align-items: center; gap: 5px">${icon('restaurar', 13)}Recuperar</button><button data-borrar="${x.tabla}|${x.id}" aria-label="Borrar para siempre" style="width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,0.06); display: grid; place-items: center">${icon('trash', 14)}</button></div>`).join('')}</section>
       <button data-vaciar style="margin-top: 12px; width: 100%; height: 44px; border-radius: 22px; background: rgba(255,255,255,0.05); font-size: 13px; color: rgba(255,255,255,0.7)">Vaciar papelera</button>` : vacio('La papelera está vacía', 'Las tareas y lo que borres en Notas, Lecturas, Personas, Documentos y las demás secciones de Más se queda aquí 30 días.')}
     ${nota('Lo borrado en Finanzas, Gym, Hábitos, Journal, Metas y Viajes se borra de una vez (siempre te pregunto antes).')}
@@ -190,7 +213,7 @@ export async function renderAjustes(el, resto = []) {
   const fila = (attr, ic, titulo, valor, i) => `<button ${attr} style="width: 100%; text-align: left; display: flex; align-items: center; gap: 12px; padding: 13px 0; ${i ? LINEA : ''}"><span style="width: 36px; height: 36px; flex: none; border-radius: 12px; background: rgba(255,255,255,0.07); display: grid; place-items: center">${icon(ic, 17)}</span><span style="flex: 1; font-size: 15px">${titulo}</span><span style="font-size: 13px; color: rgba(255,255,255,0.6); text-align: right">${valor}</span><span style="opacity: .4">${icon('next', 14)}</span></button>`;
   const accesos = (a.accesos || []).map(k => mod(k)?.[1]).filter(Boolean);
   el.innerHTML = `<div class="screen vd">
-    ${cabeza('Ajustes', { nuevo: '' })}
+    ${cabeza('Ajustes', { nuevo: '', atras: '#/configuracion' })}
     <div class="vd-cols"><div>
     ${h2('Dinero')}<section style="margin-top: 12px; padding: 2px 18px; ${CARD}">
       ${fila('data-tasas', 'finanzas', 'Tasas de cambio', `US$ ${Math.round(t.USD || 0).toLocaleString('es-CO')} · € ${Math.round(t.EUR || 0).toLocaleString('es-CO')}`, 0)}
