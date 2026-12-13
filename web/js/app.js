@@ -101,6 +101,23 @@ const PANTALLAS = {
 };
 window.addEventListener('boaz-accesos', () => shell((location.hash.split('/')[1]) || 'inicio'));
 
+// Lo que se agregó desde la última vez aparece con un destello suave
+const claves = raiz => {
+  const s = new Set();
+  for (const e of raiz.querySelectorAll('*')) for (const a of e.attributes) if (a.name.startsWith('data-') && /^(demo-|[0-9a-f]{8}-[0-9a-f]{4}-)/i.test(a.value)) s.add(a.name + '=' + a.value);
+  return s;
+};
+function marcarNuevos(raiz, previas) {
+  if (!previas?.size || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const nuevos = [];
+  for (const e of raiz.querySelectorAll('*')) {
+    if (nuevos.some(n => n.contains(e))) continue;
+    for (const a of e.attributes) if (a.name.startsWith('data-') && /^(demo-|[0-9a-f]{8}-[0-9a-f]{4}-)/i.test(a.value) && !previas.has(a.name + '=' + a.value)) { nuevos.push(e); break; }
+  }
+  if (nuevos.length > 8) return; // cambió todo (otro mes, otro filtro): no se marca
+  for (const n of nuevos) { n.classList.add('item-nuevo'); setTimeout(() => n.classList.remove('item-nuevo'), 1500); }
+}
+
 async function route() {
   closeOverlay();
   const user = await db.currentUser();
@@ -114,11 +131,15 @@ async function route() {
     return renderNuevaClave(app, () => { location.hash = '#/inicio'; route(); });
   }
   const [, seccion = 'inicio', ...resto] = (location.hash || '#/inicio').split('/');
-  shell(seccion);
+  // Si es la misma pantalla (después de guardar o borrar algo), se actualiza en su lugar:
+  // sin ponerse en blanco, sin volver arriba y sin redibujar el menú.
+  const refresco = rutaPrevia === (location.hash || '#/inicio').split('?')[0] && app.childElementCount > 0;
+  if (!refresco) shell(seccion);
   animarEntrada();
   const animar = animarEntrada.contenido;
-  app.innerHTML = '';
-  window.scrollTo(0, 0);
+  let y = 0, previas = null;
+  if (refresco) { y = window.scrollY; previas = claves(app); app.style.minHeight = app.offsetHeight + 'px'; }
+  else { app.innerHTML = ''; window.scrollTo(0, 0); }
   try {
     if (seccion === 'inicio') await renderInicio(app, route);
     else if (seccion === 'agenda') await renderAgenda(app, resto, route);
@@ -131,9 +152,11 @@ async function route() {
     else if (seccion === 'metas') await renderMetas(app, resto, route);
     else if (seccion === 'viajes') await renderViajes(app, resto, route);
     else location.hash = '#/inicio';
+    if (refresco) { app.style.minHeight = ''; window.scrollTo(0, y); marcarNuevos(app, previas); }
     if (animar) animarContenido(app, document.getElementById('splash') ? 1400 : document.body.classList.contains('entrando') ? 750 : 220);
   } catch (e) {
     console.error(e);
+    app.style.minHeight = '';
     app.innerHTML = `<div class="screen"><div class="card"><b>Algo salió mal</b><p class="muted small">${esc(e.message || e)}</p><button class="btn glass sm" onclick="location.reload()">Reintentar</button></div></div>`;
   }
 }

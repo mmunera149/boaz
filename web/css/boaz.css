@@ -540,3 +540,8 @@ a[aria-label="Mes anterior"]::after, a[aria-label="Mes siguiente"]::after, a[ari
 @media (min-width: 700px) and (max-width: 899px) {
   .screen { max-width: 760px; padding-left: 28px; padding-right: 28px; }
 }
+
+/* Lo recién agregado aparece con un destello dorado suave */
+.item-nuevo { animation: item-nuevo 1.4s cubic-bezier(.2,.8,.2,1); border-radius: 16px; }
+@keyframes item-nuevo { 0% { opacity: 0; transform: translateY(-8px) scale(.98); box-shadow: 0 0 0 0 rgba(201,162,74,0) } 30% { opacity: 1; transform: none; box-shadow: 0 0 0 3px rgba(201,162,74,.45), 0 0 24px rgba(201,162,74,.25) } 100% { box-shadow: 0 0 0 0 rgba(201,162,74,0) } }
+@media (prefers-reduced-motion: reduce) { .item-nuevo { animation: none; } }
