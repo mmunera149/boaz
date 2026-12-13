@@ -4,6 +4,7 @@ import { pasarPendientes } from './tareas.js';
 import { renderInicio } from './screens/inicio.js';
 import { renderAgenda } from './screens/agenda.js';
 import { renderLogin, renderNuevaClave } from './screens/login.js';
+import { animarContenido } from './animar.js';
 import { renderMas, renderBuscar, renderPapelera, renderAjustes, renderConfiguracion, cerrarSesion, MODULOS } from './screens/mas.js';
 import * as VD from './screens/vida.js';
 import * as VD2 from './screens/vida2.js';
@@ -82,7 +83,9 @@ function tipoTransicion() {
   return b.length >= a.length ? 'adelante' : 'atras';
 }
 function animarEntrada() {
+  const primera = rutaPrevia === null;
   const t = tipoTransicion();
+  animarEntrada.contenido = primera || !!t;
   if (!t || matchMedia('(prefers-reduced-motion: reduce)').matches || document.body.classList.contains('entrando')) return;
   app.classList.remove('tr-cambio', 'tr-adelante', 'tr-atras');
   void app.offsetWidth;
@@ -113,6 +116,7 @@ async function route() {
   const [, seccion = 'inicio', ...resto] = (location.hash || '#/inicio').split('/');
   shell(seccion);
   animarEntrada();
+  const animar = animarEntrada.contenido;
   app.innerHTML = '';
   window.scrollTo(0, 0);
   try {
@@ -127,6 +131,7 @@ async function route() {
     else if (seccion === 'metas') await renderMetas(app, resto, route);
     else if (seccion === 'viajes') await renderViajes(app, resto, route);
     else location.hash = '#/inicio';
+    if (animar) animarContenido(app, document.getElementById('splash') ? 1400 : document.body.classList.contains('entrando') ? 750 : 220);
   } catch (e) {
     console.error(e);
     app.innerHTML = `<div class="screen"><div class="card"><b>Algo salió mal</b><p class="muted small">${esc(e.message || e)}</p><button class="btn glass sm" onclick="location.reload()">Reintentar</button></div></div>`;
