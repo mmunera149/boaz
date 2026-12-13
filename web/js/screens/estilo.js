@@ -5,7 +5,7 @@ export const ACC = '#8C9A55';
 export const ORO = '#C9A24A';
 export const ROJO = '#D2694F';
 export const UP = '#A9B677';
-export const CARD = 'border-radius: 30px; background: linear-gradient(160deg, rgba(255,255,255,0.09), rgba(255,255,255,0.025)); border: 1px solid rgba(255,255,255,0.1); box-shadow: inset 0 1px 0 rgba(255,255,255,0.1); -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px)';
+export const CARD = 'border-radius: 30px; background: linear-gradient(160deg, rgba(255,255,255,0.09), rgba(255,255,255,0.025)); border: 1px solid rgba(255,255,255,0.1); box-shadow: inset 0 1px 0 rgba(255,255,255,0.1)';
 export const MONO = "font-family: 'Geist Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: rgba(255,255,255,0.65)";
 export const LINEA = 'border-top: 1px solid rgba(255,255,255,0.07);';
 

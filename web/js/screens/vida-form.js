@@ -1,12 +1,11 @@
 // Piezas compartidas por las pantallas de "Más": encabezado, tarjeta grande y una hoja de formulario hecha a partir de una lista de campos.
 import { esc, icon, toast, confirmar, openOverlay } from '../util.js';
 import { ACC, CARD, MONO, h1, volver } from './estilo.js';
-import { silueta } from '../silueta.js';
 import { numero, fmtInput, encabezado, cerrarCon } from './fin-hojas.js';
 
 export const cabeza = (titulo, { nuevo = 'Agregar', atras = '#/mas' } = {}) => `<div style="display: flex; align-items: center; gap: 12px">${volver(atras)}${h1(titulo)}${nuevo ? `<button data-nuevo aria-label="${nuevo}" style="width: 44px; height: 44px; flex: none; border-radius: 50%; background: ${ACC}; color: #0A0A08; display: grid; place-items: center">${icon('plus', 18, 2)}</button>` : ''}</div>`;
 export const fondo = (a = 'rgba(201,162,74,0.4)', b = 'rgba(110,123,79,0.5)') => `<div aria-hidden="true" style="position: absolute; z-index: -1; inset: 0; background: radial-gradient(120% 90% at 85% 10%, ${a}, transparent 60%), radial-gradient(90% 80% at 0% 100%, ${b}, transparent 60%)"></div>`;
-export const hero = (contenido, { a, b, attr = '', sil = false } = {}) => `<section ${attr} style="margin-top: 18px; padding: 22px; ${CARD}; position: relative; isolation: isolate; overflow: hidden">${fondo(a, b)}${sil ? `<div style="position: absolute; z-index: -1; right: -6px; top: 14px; opacity: 0.8">${silueta({ alto: 210, luz: '#F2E8C8', halo: '#C9A24A', fuerza: 0.7 })}</div>` : ''}${contenido}</section>`;
+export const hero = (contenido, { a, b, attr = '' } = {}) => `<section ${attr} style="margin-top: 18px; padding: 22px; ${CARD}; position: relative; isolation: isolate; overflow: hidden">${fondo(a, b)}${contenido}</section>`;
 export const TAG = (t, c = 'rgba(255,255,255,0.6)') => `<span style="height: 24px; padding: 0 9px; flex: none; white-space: nowrap; border-radius: 12px; display: inline-flex; align-items: center; font-family: 'Geist Mono', monospace; font-size: 10px; letter-spacing: 0.06em; background: rgba(255,255,255,0.06); color: ${c}">${esc(t)}</span>`;
 export const barrita = (pct, color, h = 5) => `<div style="height: ${h}px; border-radius: ${h / 2}px; background: rgba(255,255,255,0.08)"><div style="width: ${Math.round(Math.max(0, Math.min(1, pct)) * 100)}%; height: 100%; border-radius: ${h / 2}px; background: ${color}"></div></div>`;
 export const lista = (filas, extra = '') => `<section style="margin-top: 12px; padding: 2px 18px; ${CARD}; ${extra}">${filas}</section>`;

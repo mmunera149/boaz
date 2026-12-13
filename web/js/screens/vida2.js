@@ -2,7 +2,6 @@
 import * as C from '../cosas.js';
 import { esc, icon, hoy, toast, confirmar, addDays, parseISO, weekday, DIAS_LARGOS } from '../util.js';
 import { ACC, ORO, UP, ROJO, CARD, MONO, LINEA, h2, nota } from './estilo.js';
-import { cuerpo } from '../silueta.js';
 import { cabeza, hero, TAG, barrita, lista, vacio, botonChico, errorV, conScroll, abrirForm } from './vida-form.js';
 
 const err = (el, t, e) => { console.error(e); el.innerHTML = `<div class="screen">${cabeza(t, { nuevo: '' })}${nota(errorV(e) + '. Escríbeme y lo revisamos.')}</div>`; };
@@ -28,8 +27,8 @@ export async function renderPersonas(el) {
   el.innerHTML = `<div class="screen vd">
     ${cabeza('Personas', { nuevo: 'Agregar persona' })}
     <div class="vd-cols"><div>
-    ${prox ? hero(`<div style="${MONO}">${prox.c.dias === 0 ? 'HOY CUMPLE AÑOS' : 'PRÓXIMO CUMPLEAÑOS'}</div>${grande(esc(prox.p.titulo), '')}${sub(`${C.fechaMedia(prox.c.fecha)} · <span style="color: #D3B36A">${cumpleTxt(prox.c)}</span>${prox.c.cumpleAnios ? ` · cumple ${prox.c.cumpleAnios}` : ''}${prox.p.texto ? `<br>${esc(prox.p.texto)}` : ''}`)}`, { attr: `data-persona="${prox.p.id}"`, sil: true })
-      : hero(`<div style="${MONO}">TU GENTE</div>${grande('Personas', '')}${sub('Anota los cumpleaños de la gente importante y te aviso en Inicio unos días antes.')}${botonChico('data-nuevo', 'Agregar a alguien')}`, { sil: true })}
+    ${prox ? hero(`<div style="${MONO}">${prox.c.dias === 0 ? 'HOY CUMPLE AÑOS' : 'PRÓXIMO CUMPLEAÑOS'}</div>${grande(esc(prox.p.titulo), '')}${sub(`${C.fechaMedia(prox.c.fecha)} · <span style="color: #D3B36A">${cumpleTxt(prox.c)}</span>${prox.c.cumpleAnios ? ` · cumple ${prox.c.cumpleAnios}` : ''}${prox.p.texto ? `<br>${esc(prox.p.texto)}` : ''}`)}`, { attr: `data-persona="${prox.p.id}"` })
+      : hero(`<div style="${MONO}">TU GENTE</div>${grande('Personas', '')}${sub('Anota los cumpleaños de la gente importante y te aviso en Inicio unos días antes.')}${botonChico('data-nuevo', 'Agregar a alguien')}`)}
     ${pronto.length > 1 ? `${h2('Próximos 30 días')}${lista(pronto.map(fila).join(''))}` : ''}
     </div><div>
     ${grupos.map(([r, ys]) => `${h2(r, `<span style="font-size: 13px; color: rgba(255,255,255,0.6)">${ys.length}</span>`)}${lista(ys.map((x, i) => fila(x, i, null, true)).join(''))}`).join('')}
@@ -170,33 +169,26 @@ function abrirItemHogar(x, tipo, re) {
 
 // ===================== Salud =====================
 export async function renderSalud(el) {
-  let xs, suenos, comidas, gd, jr;
+  let xs, suenos, comidas;
   try { [xs, suenos, comidas] = await Promise.all([C.deTipo('cita'), C.deTipo('sueno'), C.deTipo('comida')]); } catch (e) { return err(el, 'Salud', e); }
-  try { const [G, J] = await Promise.all([import('../gym.js'), import('../journal.js')]); [gd, jr] = await Promise.all([G.todo().catch(() => null), J.todas().catch(() => [])]); jr = { J, xs: jr }; } catch { jr = null; }
   const re = conScroll(() => renderSalud(el));
   const h = hoy(), aj = C.ajustesLocal();
   const prox = xs.filter(x => x.fecha && x.fecha >= h).sort((a, b) => (a.fecha + (a.estado || '')).localeCompare(b.fecha + (b.estado || '')));
   const pas = xs.filter(x => !x.fecha || x.fecha < h).sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
   const prom = C.promedioSueno(suenos, 7, h), kcal = C.kcalDia(comidas, h);
   const fila = (x, i) => { const d = x.fecha ? Math.round((parseISO(x.fecha) - parseISO(h)) / 864e5) : null; return `<button data-cita="${x.id}" style="width: 100%; text-align: left; display: flex; align-items: center; gap: 12px; padding: 12px 0; ${i ? LINEA : ''}"><span style="width: 46px; flex: none; text-align: center"><div style="font-weight: 300; font-size: 22px; letter-spacing: -0.03em">${x.fecha ? parseISO(x.fecha).getDate() : '—'}</div><div style="font-family: 'Geist Mono', monospace; font-size: 9px; color: rgba(255,255,255,0.5)">${x.fecha ? C.fechaMini(x.fecha).split(' ')[1].toUpperCase() : ''}</div></span><div style="flex: 1; min-width: 0"><div style="font-size: 15px">${esc(x.titulo)}</div><div style="font-size: 12px; color: rgba(255,255,255,0.55)">${[x.estado, x.texto].filter(Boolean).map(esc).join(' · ') || 'sin hora'}</div></div>${d !== null && d >= 0 ? `<span style="font-size: 12px; color: ${d <= 3 ? '#D3B36A' : 'rgba(255,255,255,0.5)'}">${C.enDias(d)}</span>` : ''}</button>`; };
-  // Lo que se ve sobre la silueta
-  const ultPeso = gd?.pesos?.[gd.pesos.length - 1];
-  const conAnimo = jr ? jr.xs.filter(e => e.animo && jr.J.fechaDe(e) >= addDays(h, -2)).sort((a, b) => String(b.creado_en).localeCompare(String(a.creado_en)))[0] : null;
-  const an = conAnimo ? jr.J.animo(conAnimo.animo) : null;
-  const c0 = prox[0], dc = c0 ? Math.round((parseISO(c0.fecha) - parseISO(h)) / 864e5) : null;
-  const etiquetas = [
-    { k: 'mente', titulo: 'ÁNIMO', valor: an ? `<span style="color: ${an[2]}">●</span> ${an[1]}` : '¿Cómo estás?', attr: `href="${an ? '#/journal' : '#/journal/nueva'}"` },
-    { k: 'hombro', titulo: 'SUEÑO · 7 DÍAS', valor: prom ? `${C.horasTxt(prom)} <span style="color: rgba(255,255,255,0.5)">/ ${aj.sueno} h</span>` : 'Anotar', attr: 'href="#/sueno"' },
-    { k: 'corazon', titulo: c0 ? `CITA · <span style="color: #D3B36A">${dc === 0 ? 'HOY' : dc === 1 ? 'MAÑANA' : `EN ${dc} DÍAS`}</span>` : 'PRÓXIMA CITA', valor: c0 ? esc(c0.titulo) : 'Agregar', attr: c0 ? `data-cita="${c0.id}"` : 'data-nuevo' },
-    { k: 'abdomen', titulo: 'HOY COMISTE', valor: `${kcal.toLocaleString('es-CO')} <span style="color: rgba(255,255,255,0.5)">kcal</span>`, attr: 'href="#/nutricion"' },
-    { k: 'cadera', titulo: 'PESO', valor: ultPeso ? `${String(ultPeso.kg).replace('.', ',')} <span style="color: rgba(255,255,255,0.5)">kg</span>` : 'Anotar', attr: 'href="#/gym"' },
-  ];
+  const mini = (href, ic, t, v, s) => `<a href="${href}" style="padding: 16px; ${CARD}; border-radius: 24px; color: #F2F2EE; display: flex; flex-direction: column; gap: 10px"><span style="width: 36px; height: 36px; border-radius: 12px; background: rgba(255,255,255,0.07); display: grid; place-items: center">${icon(ic, 17)}</span><div><div style="font-size: 13px; color: rgba(255,255,255,0.65)">${t}</div><div style="margin-top: 2px; font-size: 20px; letter-spacing: -0.02em">${v}</div><div style="font-size: 11px; color: rgba(255,255,255,0.5)">${s}</div></div></a>`;
   el.innerHTML = `<div class="screen vd">
     ${cabeza('Salud', { nuevo: 'Nueva cita' })}
     <div class="vd-cols"><div>
-    ${cuerpo(etiquetas)}
+    ${prox[0] ? hero(`<div style="${MONO}">PRÓXIMA CITA</div>${grande(esc(prox[0].titulo), '')}${sub(`${C.fechaMedia(prox[0].fecha)}${prox[0].estado ? ` · ${esc(prox[0].estado)}` : ''} · <span style="color: #D3B36A">${C.enDias(Math.round((parseISO(prox[0].fecha) - parseISO(h)) / 864e5))}</span>${prox[0].texto ? `<br>${esc(prox[0].texto)}` : ''}`)}`, { attr: `data-cita="${prox[0].id}"` })
+      : hero(`<div style="${MONO}">SALUD</div>${grande('Sin citas', '')}${sub('Anota tus citas médicas, exámenes y controles. Te aviso en Inicio cuando se acercan.')}`)}
+    <div style="margin-top: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+      ${mini('#/sueno', 'luna', 'Sueño', C.horasTxt(prom), prom ? `promedio 7 días · meta ${aj.sueno} h` : 'anota cómo dormiste')}
+      ${mini('#/nutricion', 'comida', 'Nutrición', `${kcal.toLocaleString('es-CO')} kcal`, `hoy · meta ${Number(aj.kcal).toLocaleString('es-CO')}`)}
+    </div>
     </div><div>
-    ${prox.length ? `${h2('Próximas citas')}${lista(prox.map(fila).join(''))}` : ''}
+    ${prox.length > 1 ? `${h2('Próximas citas')}${lista(prox.slice(1).map(fila).join(''))}` : ''}
     ${pas.length ? `${h2('Citas pasadas')}${lista(pas.slice(0, 12).map(fila).join(''))}` : ''}
     ${!xs.length ? vacio('Tus citas', '', botonChico('data-nuevo', 'Agregar una cita')) : ''}
     ${nota('Tu peso está en Gym. Para pasos y ritmo cardiaco del iPhone (app Salud) hay que esperar: una app web no puede leerlos todavía.')}
