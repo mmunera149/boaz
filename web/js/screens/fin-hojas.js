@@ -87,15 +87,15 @@ export async function abrirMovimiento({ mov = null, tipo = 'gasto', alGuardar, p
 
 // ===================== Cuenta =====================
 const TIPOS_CUENTA = [['ahorros', 'Ahorros / banco'], ['efectivo', 'Efectivo'], ['inversion', 'Plata guardada (no para gastar)'], ['tarjeta', 'Tarjeta de crédito']];
-export async function abrirCuenta({ cuenta = null, alGuardar } = {}) {
-  const c = cuenta ? { ...cuenta } : { nombre: '', tipo: 'ahorros', moneda: 'COP', saldo_inicial: 0 };
+export async function abrirCuenta({ cuenta = null, tipo = 'ahorros', alGuardar } = {}) {
+  const c = cuenta ? { ...cuenta } : { nombre: '', tipo, moneda: 'COP', saldo_inicial: 0 };
   const dias = [['', '—'], ...Array.from({ length: 31 }, (_, i) => [i + 1, `Día ${i + 1}`])];
   const leer = el => el.querySelectorAll('[name]').forEach(i => { c[i.name] = i.value; });
   const html = () => {
     const tj = c.tipo === 'tarjeta';
     const im = F.tasaMensual(numero(c.interes_ea));
     return `
-    ${encabezado(cuenta ? 'EDITAR CUENTA' : 'NUEVA CUENTA')}
+    ${encabezado(cuenta ? (tj ? 'EDITAR TARJETA' : 'EDITAR CUENTA') : tj ? 'NUEVA TARJETA' : 'NUEVA CUENTA')}
     <input name="nombre" value="${esc(c.nombre)}" placeholder="${tj ? 'Ej: Visa Bancolombia' : 'Nombre de la cuenta'}" ${cuenta ? '' : 'autofocus'} style="width:100%;margin-top:16px;border:0;background:transparent;font-size:24px;letter-spacing:-0.03em;outline:none;padding:0;color:#F2F2EE">
     <div class="group mt16">
       ${campo('banco', 'Tipo', sel('tipo', TIPOS_CUENTA, c.tipo))}

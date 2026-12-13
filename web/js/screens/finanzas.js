@@ -244,7 +244,8 @@ async function resumen(el, mes, refrescar) {
     <div class="grid-cuentas">${normales.map(cuentaCard).join('')}</div>
       </div>
       <div class="b-deudas">
-    ${tarjetas.length ? h2('Tarjetas', `<span style="font-size: 13px; color: rgba(255,255,255,0.6)">Debes ${F.cop(tarjetas.reduce((s, x) => s + Math.max(0, x.deuda) * F.tasaDe(t, x.c.moneda), 0))}</span>`) + billetera() : ''}
+    ${h2('Tarjetas', `<span style="display: flex; align-items: baseline; gap: 14px">${tarjetas.length ? `<span style="font-size: 13px; color: rgba(255,255,255,0.6)">Debes ${F.cop(tarjetas.reduce((s, x) => s + Math.max(0, x.deuda) * F.tasaDe(t, x.c.moneda), 0))}</span>` : ''}<button data-nueva-tarjeta style="font-size: 13px; color: #D3B36A">+ Agregar</button></span>`)}
+    ${tarjetas.length ? billetera() : `<button data-nueva-tarjeta style="margin-top: 12px; width: 100%; display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-radius: 24px; border: 1px dashed rgba(255,255,255,0.18); color: rgba(255,255,255,0.7); font-size: 13px; line-height: 1.4; text-align: left">${icon('tarjeta', 18)}<span>Agrega tus tarjetas de crédito para saber cuánto debes, cuándo pagar y el pago mínimo.</span></button>`}
     ${h2('Créditos', `<a href="#/finanzas/creditos" style="font-size: 13px; color: #D3B36A">${creds.length ? 'Ver todo' : '+ Agregar'}</a>`)}
 
     ${credsActivos.length ? `<section style="margin-top: 12px; padding: 0 18px; ${CARD}">${credsActivos.slice(0, 3).map((c, k) => filaCredito(c, pagosCred, k === 0)).join('')}${credsActivos.length > 3 ? `<a href="#/finanzas/creditos" style="display: block; padding: 12px 0; ${LINEA} font-size: 13px; color: #D3B36A">Ver los ${credsActivos.length}</a>` : ''}</section>`
@@ -259,6 +260,7 @@ async function resumen(el, mes, refrescar) {
   el.querySelector('[data-nuevo-ingreso]')?.addEventListener('click', () => abrirMovimiento({ tipo: 'ingreso', alGuardar: refrescar }));
   el.querySelector('[data-editar-presupuesto]')?.addEventListener('click', () => abrirPresupuestos({ alGuardar: refrescar }));
   el.querySelector('[data-nueva-cuenta]').onclick = () => abrirCuenta({ alGuardar: refrescar });
+  el.querySelectorAll('[data-nueva-tarjeta]').forEach(b => b.onclick = () => abrirCuenta({ tipo: 'tarjeta', alGuardar: refrescar }));
   el.querySelectorAll('[data-cuenta]').forEach(b => b.onclick = () => abrirCuenta({ cuenta: ctas.find(c => c.id === b.dataset.cuenta), alGuardar: refrescar }));
   el.querySelector('[data-tasas]').onclick = () => abrirTasas({ alGuardar: refrescar });
   el.querySelectorAll('[data-pagar-credito]').forEach(b => b.onclick = () => { const c = creds.find(x => x.id === b.dataset.pagarCredito); abrirPagoCredito({ credito: c, saldoHoy: C.saldo(c, pagosCred), alGuardar: refrescar }); });
