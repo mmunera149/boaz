@@ -39,7 +39,7 @@ input, textarea, select { font: inherit; color: var(--text); }
 
 /* Ambiente: brillos y grano */
 .ambient { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
-.ambient .g0 { position: absolute; left: 50%; top: -300px; width: 960px; height: 760px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(201,162,74,.12) 0%, rgba(201,162,74,.05) 40%, rgba(201,162,74,.015) 70%, transparent 100%); filter: blur(40px); }
+.ambient .g0 { position: absolute; left: 50%; top: -300px; width: 960px; height: 760px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(221,197,137,.11) 0%, rgba(221,197,137,.05) 40%, rgba(221,197,137,.015) 70%, transparent 100%); filter: blur(40px); }
 .ambient .g1 { position: absolute; left: -120px; top: -140px; width: 460px; height: 420px; border-radius: 50%; background: var(--olive); opacity: .28; filter: blur(110px); }
 .ambient .g2 { position: absolute; right: -170px; top: 55%; width: 380px; height: 380px; border-radius: 50%; background: var(--gold-glow); opacity: .14; filter: blur(120px); }
 .grain { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 100; opacity: .38; mix-blend-mode: overlay; pointer-events: none; }
@@ -338,7 +338,7 @@ a.ind:hover, .panel a:hover { filter: brightness(1.08); }
 .lg-logo { margin-top: -4px; line-height: 0; }
 .lg-heroe { position: relative; z-index: 1; flex: 1 1 auto; min-height: 300px; }
 @media (max-height: 700px) { .lg-heroe { min-height: 230px; } .lg-palabras { margin-bottom: 18px; } }
-.lg-aureola { position: absolute; left: 50%; top: 48%; width: max(240%, 940px); aspect-ratio: 9 / 10; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, rgba(201,162,74,.26) 0%, rgba(201,162,74,.16) 18%, rgba(184,146,58,.09) 36%, rgba(184,146,58,.045) 55%, rgba(184,146,58,.015) 75%, transparent 100%); filter: blur(48px); }
+.lg-aureola { position: absolute; left: 50%; top: 48%; width: max(240%, 940px); aspect-ratio: 9 / 10; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, rgba(221,197,137,.24) 0%, rgba(221,197,137,.15) 18%, rgba(213,186,120,.085) 36%, rgba(213,186,120,.042) 55%, rgba(213,186,120,.015) 75%, transparent 100%); filter: blur(48px); }
 .lg-corazon { position: absolute; left: 50%; top: 50%; height: 150%; width: auto; aspect-ratio: 1; max-width: none; transform: translate(-50%, -47%); mix-blend-mode: screen; -webkit-mask-image: radial-gradient(circle, #000 52%, transparent 72%); mask-image: radial-gradient(circle, #000 52%, transparent 72%); pointer-events: none; user-select: none; }
 .lg-lado { position: relative; z-index: 2; }
 .lg-hola { display: none; margin: 0 0 22px; font-weight: 300; font-size: 32px; letter-spacing: -.03em; }
