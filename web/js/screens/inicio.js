@@ -15,6 +15,7 @@ import * as J from '../journal.js';
 import * as MT from '../metas.js';
 import * as V from '../viajes.js';
 import * as CS from '../cosas.js';
+import { silueta } from '../silueta.js';
 
 const ACC = '#8C9A55';
 const CARD = 'border-radius: 30px; background: linear-gradient(160deg, rgba(255,255,255,0.09), rgba(255,255,255,0.025)); border: 1px solid rgba(255,255,255,0.1); box-shadow: inset 0 1px 0 rgba(255,255,255,0.1)';
@@ -201,8 +202,8 @@ export async function renderInicio(el, refrescar) {
   const corazon = `<button data-fav aria-label="${yaGuardada ? 'Ya está en tus frases' : 'Guardar en mis frases'}" aria-pressed="${yaGuardada}" style="width: 36px; height: 36px; border-radius: 50%; background: ${yaGuardada ? 'rgba(201,162,74,0.35)' : 'rgba(255,255,255,0.14)'}; border: 1px solid ${yaGuardada ? '#C9A24A' : 'rgba(255,255,255,0.2)'}; color: ${yaGuardada ? '#F2E3B8' : 'inherit'}; display: flex; align-items: center; justify-content: center">${svg('<path d="M12 20s-7-4.5-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.5-7 10-7 10z"/>', 16, 1.7).replace('fill="none"', yaGuardada ? 'fill="currentColor"' : 'fill="none"')}</button>`;
   const versiculo = (alto, tam) => `<div style="height: ${alto}px; border-radius: 30px; position: relative; overflow: hidden; isolation: isolate; background: #0E0D0A; box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 20px 40px rgba(0,0,0,0.4)">
       <div aria-hidden="true" style="position: absolute; left: -40px; top: -60px; width: 260px; height: 260px; border-radius: 50%; background: ${ACC}; opacity: 0.75; filter: blur(60px)"></div>
-      <div aria-hidden="true" style="position: absolute; left: 52%; top: 0; width: 110px; height: 200px; border-radius: 55px; background: #B8923A; opacity: 0.7; filter: blur(26px); transform: skewX(-14deg)"></div>
-      <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 70px; height: 16px; background: rgba(255,240,210,0.25); filter: blur(12px)"></div>
+      <div aria-hidden="true" style="position: absolute; right: -40px; top: -30px; width: 220px; height: 220px; border-radius: 50%; background: #B8923A; opacity: 0.45; filter: blur(50px)"></div>
+      <div style="position: absolute; z-index: 0; right: ${alto > 230 ? 6 : -14}px; top: 22px; opacity: 0.85">${silueta({ alto: Math.round(alto * 0.95), luz: '#F2E8C8', halo: '#C9A24A', fuerza: 0.75 })}</div>
       <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,9,7,0) 25%, rgba(10,9,7,0.88) 100%)"></div>
       <div style="position: absolute; left: 20px; right: 16px; top: 16px; display: flex; justify-content: space-between; align-items: center">
         <span style="${MONO}; font-size: 11px; letter-spacing: 0.06em; color: rgba(255,255,255,0.85)">${esc(cita)}</span>${corazon}</div>

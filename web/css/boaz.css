@@ -39,8 +39,8 @@ input, textarea, select { font: inherit; color: var(--text); }
 
 /* Ambiente: brillos y grano */
 .ambient { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
-.ambient .g1 { position: absolute; left: -120px; top: -140px; width: 460px; height: 420px; border-radius: 50%; background: var(--olive); opacity: .28; filter: blur(110px); }
-.ambient .g2 { position: absolute; right: -170px; top: 55%; width: 380px; height: 380px; border-radius: 50%; background: var(--gold-glow); opacity: .14; filter: blur(120px); }
+.ambient .g1 { position: absolute; left: -120px; top: -140px; width: 460px; height: 420px; border-radius: 50%; background: var(--olive); opacity: .42; filter: blur(110px); }
+.ambient .g2 { position: absolute; right: -170px; top: 55%; width: 380px; height: 380px; border-radius: 50%; background: var(--gold-glow); opacity: .26; filter: blur(120px); }
 .grain { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 100; opacity: .38; mix-blend-mode: overlay; pointer-events: none; }
 
 /* Estructura */
@@ -62,7 +62,8 @@ h2.sec { margin: 0; font-weight: 400; font-size: 20px; letter-spacing: -0.02em; 
 .big { font-weight: 300; letter-spacing: -0.045em; line-height: 1; }
 
 /* Tarjetas */
-.card { border-radius: var(--r); background: var(--glass); border: var(--glass-border); box-shadow: var(--glass-shadow); padding: 18px; position: relative; isolation: isolate; overflow: hidden; }
+.unidad { font-size: .48em; letter-spacing: 0; margin-left: .08em; color: rgba(255,255,255,0.5); font-weight: 300; }
+.card { -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); border-radius: var(--r); background: var(--glass); border: var(--glass-border); box-shadow: var(--glass-shadow); padding: 18px; position: relative; isolation: isolate; overflow: hidden; }
 .card.tight { padding: 4px 18px; }
 .card.gold-edge { border-color: rgba(201,162,74,0.35); }
 .card .glow { position: absolute; z-index: -1; border-radius: 50%; filter: blur(60px); pointer-events: none; }

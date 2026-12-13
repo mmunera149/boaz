@@ -15,6 +15,7 @@ import { renderHabitos } from './screens/habitos.js';
 import { renderJournal } from './screens/journal.js';
 import { renderMetas } from './screens/metas.js';
 import { renderViajes } from './screens/viajes.js';
+import { activarPulir } from './pulir.js';
 
 const app = document.getElementById('app');
 
@@ -117,4 +118,5 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
 }
 
+activarPulir();
 start();
