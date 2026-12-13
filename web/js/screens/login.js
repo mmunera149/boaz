@@ -1,54 +1,68 @@
+// Pantalla de entrada: fondo negro, el corazón con espigas y su aureola, y casillas de contorno.
+// En iPhone va todo en una columna; en iPad también, más grande; en Mac se parte en dos.
 import * as db from '../db.js';
 import { LOGO, toast } from '../util.js';
 
-export function renderLogin(el, listo) {
+const oculto = t => `<span class="lg-oculto">${t}</span>`;
+
+function marco(el, formulario) {
   el.innerHTML = `
-  <div class="screen" style="min-height:100dvh;display:flex;flex-direction:column;padding-bottom:calc(var(--safe-bottom) + 32px)">
-    <div>${LOGO(40)}</div>
-    <div style="margin-top:16vh" class="stack">
-      <div class="row" style="align-items:flex-end;gap:12px">
-        <h1 style="margin:0;font-weight:500;font-size:92px;line-height:.8;letter-spacing:-0.06em;color:var(--gold-light)">Boaz</h1>${LOGO(68)}
-      </div>
-      <p style="margin:16px 0 0;font-size:20px;color:rgba(255,255,255,.85)">Strength in him.</p>
+  <div class="lg">
+    <div class="lg-grano" aria-hidden="true"></div>
+    <header class="lg-cab">
+      <div><h1 class="lg-boaz">Boaz</h1><p class="lg-lema">STRENGTH IN HIM</p></div>
+      <span class="lg-logo" role="img" aria-label="Logo de Boaz">${LOGO(56)}</span>
+    </header>
+    <div class="lg-heroe" aria-hidden="true">
+      <div class="lg-aureola"></div>
+      <img class="lg-corazon" src="img/corazon.jpg" alt="" decoding="async">
     </div>
-    <form class="stack" style="margin-top:auto;gap:10px" novalidate>
-      <label class="stack" style="gap:6px"><span class="mono">Correo</span>
-        <input class="input" type="email" name="email" autocomplete="username" required></label>
-      <label class="stack" style="gap:6px"><span class="mono">Contraseña</span>
-        <input class="input" type="password" name="password" autocomplete="current-password" required></label>
-      <button class="btn primary block mt8" type="submit">Entrar</button>
-      <button class="link" type="button" data-olvido style="align-self:center;margin-top:6px">Olvidé mi contraseña</button>
-    </form>
+    <div class="lg-lado">
+      <p class="lg-hola">Bienvenido.</p>
+      <div class="lg-palabras"><span>Fe</span><i></i><span>Fuerza</span><i></i><span>Enfoque</span></div>
+      ${formulario}
+    </div>
   </div>`;
-  const f = el.querySelector('form');
+  return el.querySelector('form');
+}
+
+const casilla = (nombre, tipo, etiqueta, auto, extra = '') =>
+  `<label class="lg-cap">${oculto(etiqueta)}<input name="${nombre}" type="${tipo}" placeholder="${etiqueta.toUpperCase()}" autocomplete="${auto}" ${extra} required></label>`;
+
+export function renderLogin(el, listo) {
+  const f = marco(el, `
+      <form class="lg-form" novalidate>
+        ${casilla('email', 'email', 'Correo', 'username', 'inputmode="email" autocapitalize="off" spellcheck="false"')}
+        ${casilla('password', 'password', 'Contraseña', 'current-password')}
+        <div class="lg-botones">
+          <button class="lg-entrar" type="submit">ENTRAR →</button>
+          <button class="lg-olvido" type="button" data-olvido>OLVIDÉ</button>
+        </div>
+      </form>`);
   f.onsubmit = async e => {
     e.preventDefault();
-    const b = f.querySelector('[type=submit]'); b.disabled = true; b.textContent = 'Entrando…';
-    try { await db.signIn(f.email.value.trim(), f.password.value); listo(); }
-    catch { toast('Correo o contraseña incorrectos'); b.disabled = false; b.textContent = 'Entrar'; }
+    const email = f.email.value.trim();
+    if (!email || !f.password.value) return toast('Escribe tu correo y tu contraseña');
+    const b = f.querySelector('[type=submit]'); b.disabled = true; b.textContent = 'ENTRANDO…';
+    try { await db.signIn(email, f.password.value); listo(); }
+    catch { toast('Correo o contraseña incorrectos'); b.disabled = false; b.textContent = 'ENTRAR →'; }
   };
   el.querySelector('[data-olvido]').onclick = async () => {
     const email = f.email.value.trim();
-    if (!email) return toast('Escribe tu correo primero');
+    if (!email) { f.email.focus(); return toast('Escribe tu correo primero'); }
     try { await db.resetPassword(email); toast('Te envié un correo para cambiarla'); } catch { toast('No se pudo enviar el correo'); }
   };
 }
 
 export function renderNuevaClave(el, listo) {
-  el.innerHTML = `
-  <div class="screen" style="min-height:100dvh;display:flex;flex-direction:column">
-    <div>${LOGO(40)}</div>
-    <h1 class="title mt24">Nueva contraseña</h1>
-    <p class="muted small">Escribe la contraseña que usarás de ahora en adelante.</p>
-    <form class="stack mt16" style="gap:10px">
-      <label class="stack" style="gap:6px"><span class="mono">Contraseña nueva</span>
-        <input class="input" type="password" name="p1" autocomplete="new-password" minlength="8" required></label>
-      <label class="stack" style="gap:6px"><span class="mono">Repítela</span>
-        <input class="input" type="password" name="p2" autocomplete="new-password" minlength="8" required></label>
-      <button class="btn primary block mt8" type="submit">Guardar contraseña</button>
-    </form>
-  </div>`;
-  const f = el.querySelector('form');
+  const f = marco(el, `
+      <form class="lg-form" novalidate>
+        <p class="lg-nota">Escribe la contraseña que usarás de ahora en adelante.</p>
+        ${casilla('p1', 'password', 'Contraseña nueva', 'new-password', 'minlength="8"')}
+        ${casilla('p2', 'password', 'Repítela', 'new-password', 'minlength="8"')}
+        <div class="lg-botones"><button class="lg-entrar" type="submit">GUARDAR</button></div>
+      </form>`);
+  el.querySelector('.lg-hola').textContent = 'Nueva contraseña.';
   f.onsubmit = async e => {
     e.preventDefault();
     if (f.p1.value.length < 8) return toast('Usa al menos 8 caracteres');
