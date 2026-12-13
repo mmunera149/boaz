@@ -1,7 +1,7 @@
 // Inicio: copia fiel de los diseños aprobados del lienzo (Grano4 para iPhone, InicioMac para Mac),
 // con los datos reales. Las partes que aún no existen muestran su tarjeta en cero.
 import * as T from '../tareas.js';
-import { esc, icon, hoy, addDays, fechaLarga, saludo, hora, toast, duracion, weekday, parseISO } from '../util.js';
+import { esc, icon, hoy, addDays, fechaLarga, saludo, hora, toast, duracion, weekday, parseISO, openOverlay } from '../util.js';
 import { LOCALE } from '../config.js';
 import { fraseDelDia } from '../frases.js';
 import { abrirRapido } from './rapido.js';
@@ -89,10 +89,10 @@ export async function renderInicio(el, refrescar) {
   let proximos = [];
   try {
     const cs = await CS.todas(), aj = CS.ajustesLocal();
-    for (const p of cs.filter(x => x.tipo === 'persona')) { const c = CS.cumple(p, h); if (c && c.dias <= (Number(aj.avisoCumple) || 7)) proximos.push({ d: c.dias, txt: c.dias === 0 ? `Hoy cumple ${p.titulo}` : `Cumpleaños de ${p.titulo}`, href: '#/personas', color: '#C9A24A' }); }
-    for (const x of cs.filter(x => x.tipo === 'documento')) { const v = CS.vence(x, h); if (v.estado === 'vencido' || v.estado === 'pronto') proximos.push({ d: v.dias, txt: v.estado === 'vencido' ? `${x.titulo} está vencido` : `Vence ${x.titulo}`, href: '#/documentos', color: v.estado === 'vencido' ? '#D2694F' : '#C9A24A' }); }
-    for (const x of cs.filter(x => x.tipo === 'cita' && x.fecha >= h)) { const d = diffDays(x.fecha, h); if (d <= 3) proximos.push({ d, txt: `${x.titulo}${x.estado ? ' · ' + x.estado : ''}`, href: '#/salud', color: '#A9B677' }); }
-    for (const x of cs.filter(x => x.tipo === 'hogar')) { const p = CS.pagoHogar(x, h); if (p.toca) proximos.push({ d: p.dias ?? 0, txt: x.estado === 'mantenimiento' ? x.titulo : `Pagar ${x.titulo.toLowerCase()}`, href: '#/hogar', color: '#8C9A55' }); }
+    for (const p of cs.filter(x => x.tipo === 'persona')) { const c = CS.cumple(p, h); if (c && c.dias <= (Number(aj.avisoCumple) || 7)) proximos.push({ d: c.dias, ic: 'pastel', hoyEs: c.dias === 0, txt: c.dias === 0 ? `Deséale feliz cumpleaños a ${p.titulo}` : `Cumpleaños de ${p.titulo}`, sub: c.cumpleAnios ? `cumple ${c.cumpleAnios}` : '', href: '#/personas', color: '#C9A24A' }); }
+    for (const x of cs.filter(x => x.tipo === 'documento')) { const v = CS.vence(x, h); if (v.estado === 'vencido' || v.estado === 'pronto') proximos.push({ d: v.dias, ic: 'documento', txt: v.estado === 'vencido' ? `${x.titulo} está vencido` : `Vence ${x.titulo}`, href: '#/documentos', color: v.estado === 'vencido' ? '#D2694F' : '#C9A24A' }); }
+    for (const x of cs.filter(x => x.tipo === 'cita' && x.fecha >= h)) { const d = diffDays(x.fecha, h); if (d <= 3) proximos.push({ d, ic: 'salud', txt: `${x.titulo}${x.estado ? ' · ' + x.estado : ''}`, href: '#/salud', color: '#A9B677' }); }
+    for (const x of cs.filter(x => x.tipo === 'hogar')) { const p = CS.pagoHogar(x, h); if (p.toca) proximos.push({ d: p.dias ?? 0, ic: 'hogar', txt: x.estado === 'mantenimiento' ? x.titulo : `Pagar ${x.titulo.toLowerCase()}`, href: '#/hogar', color: '#8C9A55' }); }
     proximos.sort((a, b) => a.d - b.d);
   } catch (e) { console.error(e); }
   const cuandoD = d => d < 0 ? (d === -1 ? 'ayer' : `hace ${-d} días`) : d === 0 ? 'hoy' : d === 1 ? 'mañana' : `en ${d} días`;
@@ -129,6 +129,21 @@ export async function renderInicio(el, refrescar) {
       <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 14px; font-weight: 500">Pagos de estos días ›</span><span style="font-size: 11px; color: #D3B36A">${avisos.length}</span></div>
       ${avisos.slice(0, 4).map(o => `<div style="margin-top: 10px; display: flex; align-items: center; gap: 10px; font-size: 13px"><span style="width: 8px; height: 8px; flex: none; border-radius: 50%; background: ${o.r.tipo === 'ingreso' ? '#A9B677' : '#C9A24A'}"></span><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(o.r.tipo === 'ingreso' ? `¿Llegó ${o.r.nombre.toLowerCase()}?` : o.r.nombre)} <span style="${MUTE}">· ${o.dias < 0 ? (o.dias === -1 ? 'ayer' : `hace ${-o.dias} días`) : o.dias === 0 ? 'hoy' : 'mañana'}</span></span><span>${F.dinero(o.r.monto, o.r.moneda)}</span></div>`).join('')}
     </a>` : '';
+  // Recordatorios: cumpleaños, documentos, citas y pagos de la casa, con la campana arriba
+  const filaRec = (o, i) => `<a href="${o.href}" style="display: flex; align-items: center; gap: 12px; padding: 11px 0; color: #F2F2EE; ${i ? 'border-top: 1px solid rgba(255,255,255,0.07);' : ''}">
+      <span style="width: 36px; height: 36px; flex: none; border-radius: 12px; display: grid; place-items: center; background: ${o.hoyEs ? 'rgba(201,162,74,0.22)' : 'rgba(255,255,255,0.07)'}; color: ${o.hoyEs ? '#E4CF8F' : o.color}">${icon(o.ic || 'flag', 17)}</span>
+      <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 14px; line-height: 1.3${o.hoyEs ? '; color: #F2E3B8' : ''}">${esc(o.txt)}</span><span style="display: block; font-size: 12px; ${MUTE}">${cuandoD(o.d)}${o.sub ? ` · ${esc(o.sub)}` : ''}</span></span>
+    </a>`;
+  const nRec = proximos.length + avisos.length;
+  const recordatoriosCard = (mac) => `<section style="${CARD}; padding: ${mac ? 20 : 16}px; ${mac ? 'flex: 1; ' : ''}display: flex; flex-direction: column">
+      <div style="display: flex; justify-content: space-between; align-items: center">
+        <span style="display: flex; align-items: center; gap: 10px; font-size: ${mac ? 15 : 14}px; font-weight: 500"><span style="width: 36px; height: 36px; border-radius: 12px; background: rgba(255,255,255,0.08); display: grid; place-items: center">${icon('bell', 17)}</span>Recordatorios</span>
+        ${proximos.length ? `<span style="font-size: 12px; ${MUTE}">${proximos.length}</span>` : ''}
+      </div>
+      ${proximos.length ? `<div style="margin-top: 8px">${proximos.slice(0, mac ? 6 : 4).map(filaRec).join('')}</div>${proximos.length > (mac ? 6 : 4) ? `<button data-campana style="margin-top: 6px; align-self: flex-start; font-size: 13px; color: #D3B36A">Ver los ${proximos.length}</button>` : ''}`
+        : `<div style="margin-top: 14px; font-size: 13px; line-height: 1.5; ${MUTE}">Nada pendiente por ahora. Aquí te recordaré cumpleaños, documentos por vencer, citas y pagos de la casa.</div>`}
+    </section>`;
+  const campana = (t) => `<button data-campana aria-label="Recordatorios${nRec ? `: ${nRec}` : ''}" style="position: relative; width: ${t}px; height: ${t}px; border-radius: 50%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); display: grid; place-items: center; color: #F2F2EE">${icon('bell', 18)}${nRec ? `<span aria-hidden="true" style="position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: #C9A24A; color: #0A0A08; font-size: 11px; font-weight: 600; display: grid; place-items: center">${nRec}</span>` : ''}</button>`;
   const cita = frase.cita.toUpperCase();
   const hechas = delDia.filter(t => t.hecha).length;
   const enfoque = delDia.filter(t => t.hecha).reduce((s, t) => s + (t.duracion_min || 0), 0);
@@ -241,7 +256,7 @@ export async function renderInicio(el, refrescar) {
       <div style="margin-top: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">${stats}</div>
     </div>`,
     pagos: avisosHtml,
-    proximos: proximosHtml,
+    proximos: proximos.length ? recordatoriosCard(false) : '',
     resumen: `<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
       <a href="${pres.href || '#/finanzas'}" style="grid-row: span 2; ${CARD}; padding: 16px; display: flex; flex-direction: column; color: #F2F2EE">
         <div style="display: flex; justify-content: space-between; align-items: center">
@@ -286,6 +301,7 @@ export async function renderInicio(el, refrescar) {
     <div style="display: flex; justify-content: space-between; align-items: center">
       <a href="#/configuracion" aria-label="Configuración" style="width: 44px; height: 44px; box-sizing: border-box; border-radius: 50%; background: rgba(140,154,85,0.22); border: 1px solid ${ACC}; color: #C6D08F; display: flex; align-items: center; justify-content: center">${svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>', 18)}</a>
       <div style="display: flex; gap: 8px">
+        ${campana(44)}
         <a href="#/buscar" aria-label="Buscar" style="width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); display: flex; align-items: center; justify-content: center">${svg(I.buscar, 18, 1.7)}</a>
         <button data-rapido aria-label="Agregar" style="width: 44px; height: 44px; border-radius: 50%; background: ${ACC}; color: #0A0A08; display: flex; align-items: center; justify-content: center">${svg('<path d="M12 5v14M5 12h14"/>', 18, 2)}</button>
       </div>
@@ -301,12 +317,12 @@ export async function renderInicio(el, refrescar) {
   const mac = `<div class="solo-mac">
     <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 20px">
       <div><h1 style="margin: 0; font-weight: 300; font-size: 48px; letter-spacing: -0.045em">${saludo()}</h1><div style="margin-top: 6px; font-size: 15px; color: rgba(255,255,255,0.7)">${fechaLarga(h)}</div></div>
-      <a href="#/buscar" style="width: 360px; height: 46px; box-sizing: border-box; border-radius: 23px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; gap: 10px; padding: 0 16px; color: rgba(255,255,255,0.55); font-size: 14px">${svg(I.buscar, 17, 1.7)}<span style="flex: 1; text-align: left">Buscar en Boaz</span><span style="${MONO}; font-size: 11px">⌘F</span></a>
+      <div style="display: flex; align-items: center; gap: 10px">${campana(46)}<a href="#/buscar" style="width: 360px; height: 46px; box-sizing: border-box; border-radius: 23px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; gap: 10px; padding: 0 16px; color: rgba(255,255,255,0.55); font-size: 14px">${svg(I.buscar, 17, 1.7)}<span style="flex: 1; text-align: left">Buscar en Boaz</span><span style="${MONO}; font-size: 11px">⌘F</span></a></div>
     </div>
-    <div style="margin-top: 26px; display: grid; grid-template-columns: 1.15fr 1fr 0.9fr; gap: 16px; align-items: start">
+    <div class="ini-cols" style="margin-top: 26px; display: grid; grid-template-columns: 1.15fr 1fr 0.9fr; gap: 16px; align-items: stretch">
       <div style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
         ${on('versiculo') ? versiculo(250, 24) : ''}
-        ${on('puntaje') ? `<section style="${CARD}; padding: 20px">
+        ${on('puntaje') ? `<section style="${CARD}; padding: 20px; display: flex; flex-direction: column">
           ${headMac(svg('<path d="M13 3L5 13h6l-1 8 8-10h-6z"/>', 17, 1.7), 'Puntaje del día', '<span style="font-size: 11px; padding: 5px 10px; border-radius: 12px; background: rgba(255,255,255,0.08)">Hoy</span>', '#/agenda')}
           <div style="margin-top: 14px; display: flex; align-items: flex-end; justify-content: space-between"><div><div style="font-size: 56px; line-height: .9; letter-spacing: -0.05em">${hoyPts ?? 0}</div><div style="margin-top: 6px; font-size: 13px; ${MUTE}">${etiqueta}</div></div>${badge}</div>
           <div style="margin-top: 16px; height: 44px; display: flex; align-items: flex-end; gap: 3px" aria-hidden="true">${BARRAS.map((v, i) => `<span style="flex: 1; height: ${v}%; border-radius: 3px; background: ${i < Math.round(24 * (hoyPts ?? 0) / 100) ? ACC : 'rgba(255,255,255,0.18)'}"></span>`).join('')}</div>
@@ -323,7 +339,6 @@ export async function renderInicio(el, refrescar) {
       </div>
       <div style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
         ${on('pagos') ? avisosHtml : ''}
-        ${on('proximos') ? proximosHtml : ''}
         ${on('resumen') ? `        <a href="${pres.href || '#/finanzas'}" style="${CARD}; padding: 20px; display: block; color: #F2F2EE">
           ${headMac(svg('<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/>', 17, 1.7), `${pres.titulo} ›`, `<span style="font-size: 11px; ${MUTE}">${mes}</span>`, pres.href || '#/finanzas')}
           <div style="margin-top: 10px; position: relative; display: flex; justify-content: center"><svg width="150" height="84" viewBox="0 0 150 84" aria-hidden="true">${medidor(Math.min(pres.pct, 1), 30, 54, 66, 78)}</svg><span style="position: absolute; bottom: 0; font-size: 26px; font-weight: 500; letter-spacing: -0.03em">${Math.round(pres.pct * 100)}%</span></div>
@@ -341,6 +356,7 @@ export async function renderInicio(el, refrescar) {
           <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 12px; color: rgba(255,255,255,0.75)">${gymSub}</span><span style="height: 32px; padding: 0 12px; border-radius: 16px; background: ${ACC}; color: #0A0A08; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600">${svg(I.play, 12)}${gym?.curso ? 'Seguir' : 'Empezar'}</span></div>
         </a>
 ` : ''}
+        ${on('proximos') ? recordatoriosCard(true).replace('<section ', '<section data-rec-mac ') : ''}
       </div>
     </div>
     ${on('viaje') || on('journal') ? `<div style="margin-top: 16px; display: grid; grid-template-columns: ${on('viaje') && on('journal') ? '1.15fr 1.9fr' : '1fr'}; gap: 16px">
@@ -369,6 +385,27 @@ export async function renderInicio(el, refrescar) {
   el.innerHTML = `<div class="screen inicio">${movil}${mac}</div>`;
 
   el.querySelectorAll('[data-rapido]').forEach(b => b.onclick = () => abrirRapido(refrescar));
+  // Mac: la tarjeta de Recordatorios va a la columna más corta, para que no queden huecos
+  const equilibrar = () => {
+    const rec = el.querySelector('[data-rec-mac]'), cols = [...(el.querySelector('.ini-cols')?.children || [])];
+    if (!rec || cols.length !== 3 || !rec.offsetParent) return;
+    rec.remove();
+    cols.forEach(c => { c.style.flex = ''; [...c.children].forEach(x => x.style.flexGrow = ''); });
+    const alto = c => [...c.children].reduce((s, x) => s + x.offsetHeight + 16, 0);
+    cols.reduce((a, b) => alto(b) < alto(a) ? b : a).append(rec);
+    cols.forEach(c => { const u = c.lastElementChild; if (u) u.style.flexGrow = '1'; });
+  };
+  equilibrar(); document.fonts?.ready.then(equilibrar);
+  el.querySelectorAll('[data-campana]').forEach(b => b.onclick = () => {
+    const pagos = avisos.map(o => ({ d: o.dias, ic: o.r.tipo === 'ingreso' ? 'ingreso' : 'finanzas', txt: o.r.tipo === 'ingreso' ? `¿Llegó ${o.r.nombre.toLowerCase()}?` : `Pagar ${o.r.nombre}`, sub: F.dinero(o.r.monto, o.r.moneda), href: '#/finanzas/plan', color: '#C9A24A' }));
+    const { el: ov, close } = openOverlay(`
+      <div style="display: flex; align-items: center; gap: 10px; margin-top: 8px"><span style="width: 38px; height: 38px; border-radius: 12px; background: rgba(255,255,255,0.08); display: grid; place-items: center">${icon('bell', 18)}</span><span style="font-size: 20px; letter-spacing: -0.02em">Recordatorios</span></div>
+      ${proximos.length ? `<div style="margin-top: 18px; ${MONO}; font-size: 10px; letter-spacing: .08em; color: rgba(255,255,255,0.6)">CUMPLEAÑOS, DOCUMENTOS Y CASA</div><div>${proximos.map(filaRec).join('')}</div>` : ''}
+      ${pagos.length ? `<div style="margin-top: 18px; ${MONO}; font-size: 10px; letter-spacing: .08em; color: rgba(255,255,255,0.6)">PAGOS DE ESTOS DÍAS</div><div>${pagos.map(filaRec).join('')}</div>` : ''}
+      ${nRec ? '' : `<p style="margin-top: 16px; font-size: 14px; line-height: 1.5; ${MUTE}">Nada pendiente por ahora. Aquí te recordaré cumpleaños, documentos por vencer, citas, pagos de la casa y pagos fijos.</p>`}
+      <a href="#/ajustes" style="margin-top: 14px; display: block; font-size: 13px; color: #D3B36A">Cambiar con cuántos días te aviso de cumpleaños ›</a>`);
+    ov.querySelectorAll('a').forEach(a => a.addEventListener('click', () => close()));
+  });
   el.querySelectorAll('[data-nueva]').forEach(b => b.onclick = () => abrirTarea({ alGuardar: refrescar }));
   el.querySelectorAll('[data-estancada]').forEach(b => b.onclick = () => abrirEstancada(estancadas[0], refrescar));
   el.querySelectorAll('[data-fav]').forEach(b => b.addEventListener('click', async ev => {

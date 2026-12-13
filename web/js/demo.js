@@ -304,6 +304,7 @@ function seedCosas(h, id) {
     c('logro', 'Primera media maratón', { texto: '21 km en 2 h 05', fecha: addDays(h, -75) }),
     c('persona', 'Mamá', { estado: 'Familia', fecha: `1962${mesDia(5)}`, texto: 'Le gustan las orquídeas y el café.' }),
     c('persona', 'Andrés', { estado: 'Amigos', fecha: `1904${mesDia(19)}` }),
+    c('persona', 'Laura', { estado: 'Amigos', fecha: `1996${mesDia(0)}` }),
     c('persona', 'Pastor Juan', { estado: 'Iglesia', fecha: `1975${mesDia(80)}` }),
     c('persona', 'Sofi', { estado: 'Familia', fecha: `1998${mesDia(140)}`, texto: 'Talla S. Le encanta leer.' }),
     c('documento', 'Pasaporte', { estado: 'Identidad', fecha: addDays(h, 700), numero: 90, texto: 'Cajón del escritorio' }),

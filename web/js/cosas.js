@@ -99,7 +99,7 @@ export const kcalDia = (xs, f = hoy()) => xs.filter(x => x.fecha === f).reduce((
 const LS_AJ = 'boaz-ajustes';
 // Tarjetas de Inicio, en el orden por defecto
 export const TARJETAS_INICIO = [
-  ['versiculo', 'Versículo del día'], ['puntaje', 'Puntaje del día'], ['pagos', 'Pagos de estos días'], ['proximos', 'Se viene (cumpleaños, documentos, citas)'],
+  ['versiculo', 'Versículo del día'], ['puntaje', 'Puntaje del día'], ['pagos', 'Pagos de estos días'], ['proximos', 'Recordatorios (cumpleaños, documentos, citas)'],
   ['resumen', 'Finanzas, hábitos y gym'], ['agenda', 'Agenda de hoy'], ['metas', 'Metas del año'], ['viaje', 'Próximo viaje'], ['journal', 'Pregunta del journal'],
 ];
 export const AJUSTES_BASE = { kcal: 2000, sueno: 8, avisoCumple: 7, accesos: ['journal', 'metas', 'viajes'], inicio: TARJETAS_INICIO.map(t => t[0]) };
