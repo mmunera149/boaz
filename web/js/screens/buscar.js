@@ -160,6 +160,28 @@ const FICHAS = {
     if (x.estado && x.tipo !== 'cita' && x.tipo !== 'comida') extra.push(dato('ESTADO', esc(EST[x.estado] || x.estado)));
     return { html: (extra.length ? datos(extra) : '') + texto(x.texto), ir: [`Ver ${(N[x.tipo] || 'sección').toLowerCase() === 'nota' ? 'notas' : 'sección'}`, RUTA[x.tipo] || '#/mas'] };
   },
+  async viaje(v) {
+    const [V, F] = await Promise.all([import('../viajes.js'), import('../finanzas.js')]);
+    const [items, ahorros] = await Promise.all([V.itemsDe(v.id), F.metasAhorro().catch(() => [])]);
+    const est = V.estadoDe(v), EST = { idea: 'Idea', plan: 'En plan', hecho: 'Hecho' };
+    const cu = V.cuenta(v), p = V.presupuesto(v, items), pe = V.pendientes(items), ds = V.dias(items), a = V.ahorroDe(v, ahorros);
+    const mon = v.moneda || 'COP', av = V.avance(v, items, ahorros);
+    let html = datos([
+      v.inicio && dato('FECHAS', `${esc(V.rango(v))}${V.duracionTxt(v) ? `<div style="font-size: 12px; color: rgba(255,255,255,0.55)">${V.duracionTxt(v)}</div>` : ''}`),
+      dato('ESTADO', cu ? `${EST[est]}<div style="font-size: 12px; color: ${cu.tipo === 'falta' ? ORO : 'rgba(255,255,255,0.55)'}">${cu.txt}</div>` : EST[est], est === 'plan' ? ORO : '#F2F2EE'),
+      v.pais && v.pais !== v.destino ? dato('PAÍS', esc(v.pais)) : '',
+      p.total ? dato('PRESUPUESTO', F.dinero(p.total, mon)) : '',
+      p.total ? dato('POR PAGAR', `${F.dinero(p.porPagar, mon)}<div style="font-size: 12px; color: rgba(255,255,255,0.55)">pagado ${F.dinero(p.pagado, mon)}${p.reservado ? ` · reservado ${F.dinero(p.reservado, mon)}` : ''}</div>`, ORO) : '',
+      a ? dato('AHORRO', `${F.dinero(a.ahorrado, a.moneda)}<div style="font-size: 12px; color: rgba(255,255,255,0.55)">de ${F.dinero(a.objetivo, a.moneda)}</div>`, UP) : '',
+      pe.total ? dato('PENDIENTES', `${pe.hechos} de ${pe.total} listos`) : '',
+    ]);
+    if (est !== 'hecho' && (p.total || pe.total || a)) html += `<div style="margin-top: 14px">${barra(Math.round(av * 100), '#8C9A55')}<div style="margin-top: 6px; font-size: 12px; color: rgba(255,255,255,0.55)">El viaje está listo en un ${Math.round(av * 100)} %</div></div>`;
+    if (p.rubros.length) html += titulo('PRESUPUESTO') + p.rubros.map(r => linea(esc(r.titulo), `${F.dinero(r.monto || 0, mon)}${r.estado ? `<div style="font-size: 11px; color: ${r.estado === 'pagado' ? UP : ORO}">${r.estado}</div>` : ''}`)).join('');
+    const faltan = pe.lista.filter(x => !x.hecho);
+    if (faltan.length) html += titulo('FALTA POR HACER') + faltan.slice(0, 6).map(x => linea(esc(x.titulo), x.fecha ? C.fechaMini(x.fecha) : '')).join('');
+    if (ds.length) html += titulo('ITINERARIO') + ds.slice(0, 6).map(d => linea(esc(d.titulo), d.fecha ? C.fechaMini(d.fecha) : '')).join('') + (ds.length > 6 ? `<div style="padding: 8px 0; font-size: 12px; color: rgba(255,255,255,0.5)">y ${ds.length - 6} días más</div>` : '');
+    return { html: html + texto(v.notas), ir: V.soloPais(v) ? ['Ver mi mapa', '#/viajes/mapa'] : ['Abrir viaje', `#/viajes/${v.id}`] };
+  },
   async rutina(r) {
     const G = await import('../gym.js');
     const d = await G.todo(), items = G.deRutina(d, r.id), u = G.ultimaVez(d, r.id);
@@ -220,7 +242,7 @@ async function cargarTodo() {
     })).catch(() => {}),
     import('../gym.js').then(async G => { const d = await G.todo(); add('Gym', 'gym', [...d.rutinas.map(r => ({ t: r.nombre, s: `Rutina${r.etiqueta ? ' · ' + r.etiqueta : ''}`, txt: `${r.nombre} ${r.etiqueta || ''} rutina`, ficha: 'rutina', dato: r })), ...d.ejercicios.map(e => ({ t: e.nombre, s: `Ejercicio${e.musculo ? ' · ' + e.musculo : ''}`, txt: `${e.nombre} ${e.musculo || ''} ejercicio`, ficha: 'ejercicio', dato: e }))]); }).catch(() => {}),
     import('../journal.js').then(async J => add('Journal', 'journal', (await J.todas()).map(e => ({ t: (e.texto || '').slice(0, 80), s: `${C.fechaConAnio(J.fechaDe(e))}${(e.etiquetas || []).length ? ' · ' + e.etiquetas.join(', ') : ''}`, txt: `${e.texto} ${e.pregunta || ''} ${(e.etiquetas || []).join(' ')}`, href: `#/journal/${e.id}` })))).catch(() => {}),
-    import('../viajes.js').then(async V => add('Viajes', 'viaje', (await V.todos()).map(v => ({ t: v.destino, s: [v.pais, V.rangoCorto(v)].filter(Boolean).join(' · '), txt: `${v.destino} ${v.pais || ''} viaje`, href: V.soloPais(v) ? '#/viajes/mapa' : `#/viajes/${v.id}` })))).catch(() => {}),
+    import('../viajes.js').then(async V => { const EST = { idea: 'Idea', plan: 'En plan', hecho: 'Hecho' }; const its = await V.todosItems().catch(() => []); const dentro = v => its.filter(i => i.viaje_id === v.id).map(i => `${i.titulo || ''} ${i.detalle || ''}`).join(' '); add('Viajes', 'viaje', (await V.todos()).filter(v => !V.esCasa(v)).map(v => ({ t: v.destino, s: [v.pais !== v.destino ? v.pais : '', EST[V.estadoDe(v)], v.inicio ? V.rangoCorto(v) + ' ' + v.inicio.slice(0, 4) : ''].filter(Boolean).join(' · '), txt: `${v.destino} ${v.pais || ''} viaje ${EST[V.estadoDe(v)]} ${v.inicio ? V.mesDe(v) + ' ' + v.inicio.slice(0, 4) : ''} ${v.notas || ''} ${dentro(v)}`, ficha: 'viaje', dato: v, fecha: v.inicio }))); }).catch(() => {}),
     import('../metas.js').then(async M => add('Metas', 'meta', (await M.todas()).map(m => ({ t: m.titulo, s: `${m.anio === M.LARGO ? 'Largo plazo' : m.anio}${m.grupo ? ' · ' + m.grupo : ''}`, txt: `${m.titulo} ${m.grupo || ''} meta`, href: '#/metas' })))).catch(() => {}),
     import('../habitos.js').then(async H => add('Hábitos', 'habito', (await H.todo()).habitos.map(x => ({ t: x.nombre, s: 'Hábito', txt: `${x.nombre} habito`, href: '#/habitos' })))).catch(() => {}),
   ]);
