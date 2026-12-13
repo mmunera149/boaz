@@ -124,7 +124,7 @@ async function resumen(el, mes, refrescar) {
     const usoCupo = c.cupo ? Math.max(0, deuda) / c.cupo : null;
     const pill = !e ? 'SIN FECHAS' : e.vencida ? 'VENCIDA' : e.estado === 'pagada' ? 'PAGADA' : e.diasParaPagar <= 5 && e.faltaMinimo > 0 ? `PAGA EN ${e.diasParaPagar} D` : usoCupo !== null ? `CUPO ${Math.round(usoCupo * 100)}%` : c.moneda;
     const pillColor = e?.vencida ? ROJO : e?.estado === 'pagada' ? UP : '#E4CF8F';
-    return `<button class="plastico" data-plast="${c.id}" aria-label="${esc(c.nombre)}" style="background: ${TONOS[k % TONOS.length]}">
+    return `<button class="plastico" data-plast="${c.id}" style="background: ${TONOS[k % TONOS.length]}">
       <span class="pl-brillo" aria-hidden="true"></span>
       <span class="pl-arriba"><span class="pl-nombre">${esc(c.nombre)}</span><span class="pl-mini">${F.dinero(Math.max(0, deuda), c.moneda)}</span></span>
       <span class="pl-medio">${marcaDe(c.nombre) || `<span style="${MONO}">TARJETA</span>`}${CHIP}</span>

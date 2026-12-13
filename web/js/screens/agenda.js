@@ -95,8 +95,8 @@ async function vistaDia(el, fecha, refrescar) {
     ${cabecera('dia', fecha)}
     <div class="row mt16" style="gap:4px">
       <a class="icon-btn" href="#/agenda/${addDays(ini, -7)}" aria-label="Semana anterior" style="width:32px;height:32px;background:none;border:0">${icon('back', 16)}</a>
-      <nav class="week grow" aria-label="Días de la semana">${dias.map((d, i) => `<a href="#/agenda/${d}" class="${d === fecha ? 'on' : ''} ${d === hoy() ? 'today' : ''}" ${d === fecha ? 'aria-current="date"' : ''} aria-label="${DIAS_LARGOS[i]} ${parseISO(d).getDate()}">
-          <span class="d">${DIAS[i]}</span><span class="n">${parseISO(d).getDate()}</span><span class="dots">${'<i></i>'.repeat(Math.min(pend(d), 3))}</span></a>`).join('')}</nav>
+      <nav class="week grow" aria-label="Días de la semana">${dias.map((d, i) => `<a href="#/agenda/${d}" class="${d === fecha ? 'on' : ''} ${d === hoy() ? 'today' : ''}" ${d === fecha ? 'aria-current="date"' : ''} >
+          <span class="d" aria-hidden="true">${DIAS[i]}</span><span class="sr">${DIAS_LARGOS[i]} </span><span class="n">${parseISO(d).getDate()}</span><span class="dots">${'<i></i>'.repeat(Math.min(pend(d), 3))}</span></a>`).join('')}</nav>
       <a class="icon-btn" href="#/agenda/${addDays(ini, 7)}" aria-label="Semana siguiente" style="width:32px;height:32px;background:none;border:0">${icon('next', 16)}</a>
     </div>
     ${fecha !== hoy() ? `<div class="row mt8" style="justify-content:center"><a href="#/agenda" class="link small">Volver a hoy</a></div>` : ''}
