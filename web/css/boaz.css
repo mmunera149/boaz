@@ -336,76 +336,74 @@ a.ind:hover, .panel a:hover { filter: brightness(1.08); }
   .mas-config { max-width: 540px; }
 }
 
-/* ---------- Entrada (login): negro, corazón con aureola, casillas de contorno ---------- */
-.lg { position: fixed; inset: 0; z-index: 20; overflow-x: hidden; overflow-y: auto; background: #0A0A08; color: #F2E8C8; display: flex; flex-direction: column; padding: calc(var(--safe-top) + 40px) 22px calc(var(--safe-bottom) + 28px); box-sizing: border-box; -webkit-overflow-scrolling: touch; }
-.lg-grano { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: .09; mix-blend-mode: overlay; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"); }
-.lg-cab { position: relative; z-index: 2; display: flex; justify-content: space-between; align-items: flex-start; }
-.lg-boaz { margin: 0; font-weight: 300; font-size: 46px; line-height: .9; letter-spacing: -.05em; color: #F2E8C8; }
-.lg-lema { margin: 12px 0 0; font-family: var(--mono); font-size: 9px; letter-spacing: .2em; color: rgba(242,232,200,.6); }
-.lg-logo { margin-top: -4px; line-height: 0; }
-.lg-heroe { position: relative; z-index: 1; flex: 1 1 auto; min-height: 300px; }
-@media (max-height: 700px) { .lg-heroe { min-height: 230px; } .lg-palabras { margin-bottom: 18px; } }
-.lg-aureola { position: absolute; left: 50%; top: 48%; width: max(240%, 940px); aspect-ratio: 9 / 10; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, rgba(221,197,137,.24) 0%, rgba(221,197,137,.15) 18%, rgba(213,186,120,.085) 36%, rgba(213,186,120,.042) 55%, rgba(213,186,120,.015) 75%, transparent 100%); filter: blur(48px); }
-.lg-corazon { position: absolute; left: 50%; top: 50%; height: 150%; width: auto; aspect-ratio: 1; max-width: none; transform: translate(-50%, -47%); mix-blend-mode: screen; -webkit-mask-image: radial-gradient(circle, #000 52%, transparent 72%); mask-image: radial-gradient(circle, #000 52%, transparent 72%); pointer-events: none; user-select: none; }
-.lg-lado { position: relative; z-index: 2; }
-.lg-hola { display: none; margin: 0 0 22px; font-weight: 300; font-size: 32px; letter-spacing: -.03em; }
-.lg-palabras { display: flex; align-items: center; gap: 12px; font-size: 13px; color: rgba(242,232,200,.85); margin: 8px 4px 26px; }
-.lg-palabras i { flex: 1; height: 1px; background: rgba(242,232,200,.35); }
-.lg-form { display: flex; flex-direction: column; gap: 12px; }
-.lg-nota { margin: 0 4px 4px; font-size: 13px; color: rgba(242,232,200,.6); text-align: center; }
-.lg-cap { height: 58px; border-radius: 29px; border: 1px solid rgba(169,182,119,.55); display: flex; align-items: center; padding: 0 24px; transition: border-color .3s; }
-.lg-cap:focus-within { border-color: var(--olive-light); box-shadow: 0 0 0 4px rgba(140,154,85,.12); }
-.lg-cap input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; color: #F2E8C8; font: inherit; font-size: 16px; text-align: center; outline: none; caret-color: #F2E8C8; }
-.lg-cap input::placeholder { color: rgba(242,232,200,.75); letter-spacing: .14em; font-size: 12px; }
-.lg-cap input:-webkit-autofill { -webkit-text-fill-color: #F2E8C8; transition: background-color 9999s 0s; }
-.lg-botones { margin-top: 6px; display: flex; gap: 10px; }
-.lg-entrar, .lg-olvido { height: 48px; border-radius: 24px; font: inherit; font-size: 12px; letter-spacing: .16em; cursor: pointer; }
-.lg-entrar { flex: 1.6; border: 0; background: var(--olive); color: #0A0A08; font-weight: 600; }
+/* ---------- Entrada (login): misma línea gráfica de la app ---------- */
+.lg { position: fixed; inset: 0; z-index: 20; overflow-x: hidden; overflow-y: auto; background: transparent; color: var(--text); padding: calc(var(--safe-top) + 22px) 18px calc(var(--safe-bottom) + 28px); box-sizing: border-box; -webkit-overflow-scrolling: touch; }
+.lg-cab { display: flex; align-items: center; gap: 12px; }
+.lg-logo { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; border: 1px solid rgba(169,182,119,.45); background: rgba(255,255,255,.04); line-height: 0; }
+.lg-boaz { font-size: 17px; letter-spacing: -.02em; }
+.lg-lema { margin-top: 2px; font-family: var(--mono); font-size: 9px; letter-spacing: .16em; color: rgba(255,255,255,.5); }
+.lg-cuerpo { max-width: 460px; margin: 0 auto; }
+.lg-hola { margin: 30px 0 0; font-weight: 300; font-size: 44px; line-height: 1.05; letter-spacing: -.04em; }
+.lg-fecha { margin-top: 6px; font-size: 15px; color: rgba(255,255,255,.7); }
+.lg-verso { position: relative; isolation: isolate; overflow: hidden; margin: 22px 0 0; height: 190px; border-radius: 30px; border: 1px solid rgba(255,255,255,.1); background: #12110D; }
+.lg-verso > span { position: absolute; z-index: -1; pointer-events: none; }
+.lv-l1 { left: -40px; top: -60px; width: 260px; height: 260px; border-radius: 50%; background: var(--olive); opacity: .75; filter: blur(60px); }
+.lv-l2 { left: 52%; top: 0; width: 110px; height: 200px; border-radius: 55px; background: #B8923A; opacity: .7; filter: blur(26px); transform: skewX(-14deg); }
+.lv-l3 { left: 0; right: 0; top: 70px; height: 16px; background: rgba(255,240,210,.25); filter: blur(12px); }
+.lv-velo { inset: 0; background: linear-gradient(180deg, rgba(10,9,7,0) 25%, rgba(10,9,7,.88) 100%); }
+.lv-cita { position: absolute; left: 20px; top: 18px; font-family: var(--mono); font-size: 11px; letter-spacing: .06em; color: rgba(255,255,255,.85); }
+.lv-texto { position: absolute; left: 20px; right: 20px; bottom: 18px; margin: 0; font-size: 19px; line-height: 1.25; letter-spacing: -.02em; }
+.lv-texto.largo { font-size: 15px; }
+.lg-tarjeta { margin-top: 14px; padding: 20px; border-radius: 30px; background: linear-gradient(160deg, rgba(255,255,255,.09), rgba(255,255,255,.025)); border: 1px solid rgba(255,255,255,.1); box-shadow: inset 0 1px 0 rgba(255,255,255,.1); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+.lg-tit { display: flex; align-items: center; gap: 12px; font-size: 17px; }
+.lg-chip { width: 38px; height: 38px; border-radius: 12px; background: rgba(255,255,255,.07); display: grid; place-items: center; }
+.lg-form { margin-top: 18px; display: flex; flex-direction: column; gap: 12px; }
+.lg-nota { margin: 0; font-size: 13px; color: rgba(255,255,255,.6); }
+.lg-cap { display: flex; flex-direction: column; gap: 6px; }
+.lg-etq { padding-left: 18px; font-size: 12px; color: rgba(255,255,255,.6); }
+.lg-cap .input:-webkit-autofill { -webkit-text-fill-color: var(--text); transition: background-color 9999s 0s; }
+.lg-entrar { margin-top: 6px; height: 52px; border: 0; border-radius: 26px; background: var(--olive); color: #10110C; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
 .lg-entrar:disabled { opacity: .7; }
-.lg-olvido { flex: 1; border: 1px solid rgba(169,182,119,.55); background: transparent; color: var(--olive-pale); }
+.lg-olvido { height: 40px; border: 0; background: transparent; color: #D3B36A; font: inherit; font-size: 14px; cursor: pointer; }
 .lg-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-/* iPad vertical */
-@media (min-width: 700px) {
-  .lg { padding: calc(var(--safe-top) + 60px) 56px calc(var(--safe-bottom) + 72px); }
-  .lg-boaz { font-size: 60px; }
-  .lg-lema { font-size: 10px; }
-  .lg-logo svg { width: 72px; height: 72px; }
-  .lg-lado { width: 440px; align-self: center; }
-  .lg-palabras { font-size: 14px; }
+@media (max-width: 699px) {
+  .lg-hola { margin-top: 24px; font-size: 40px; }
+  .lg-verso { margin-top: 18px; height: 156px; }
+  .lv-texto { font-size: 17px; } .lv-texto.largo { font-size: 14px; }
+  .lg-tit { display: none; }
+  .lg-form { margin-top: 0; }
 }
-/* Mac, iPad horizontal: se parte en dos */
+@media (max-width: 699px) and (max-height: 700px) { .lg-verso { height: 132px; } .lg-hola { margin-top: 16px; font-size: 34px; } }
+@media (min-width: 700px) {
+  .lg { padding: calc(var(--safe-top) + 32px) 40px 48px; }
+  .lg-cuerpo { padding-top: 4vh; }
+  .lg-hola { font-size: 52px; }
+}
+/* Mac / iPad horizontal: dos columnas, centradas en la pantalla */
 @media (min-width: 1000px) and (min-aspect-ratio: 5/4) {
-  .lg { display: grid; grid-template-columns: 58fr 42fr; grid-template-rows: auto 1fr; padding: 56px 64px; overflow-y: hidden; }
-  .lg-cab { grid-column: 1 / -1; grid-row: 1; }
-  .lg-boaz { font-size: 64px; }
-  .lg-heroe { grid-column: 1; grid-row: 1 / 3; margin: -56px 0 -56px -64px; min-height: 0; }
-  .lg-corazon { height: 118%; }
-  .lg-aureola { width: 210%; }
-  .lg-lado { grid-column: 2; grid-row: 2; width: 420px; align-self: center; justify-self: center; }
-  .lg-hola { display: block; }
+  .lg { display: flex; flex-direction: column; padding: 32px 48px; }
+  .lg-cuerpo { flex: 1; max-width: 980px; width: 100%; padding: 0; display: grid; grid-template-columns: 1fr 400px; gap: 48px; align-items: center; }
+  .lg-hola { margin-top: 0; font-size: 60px; }
+  .lg-verso { height: 230px; }
+  .lv-texto { font-size: 24px; } .lv-texto.largo { font-size: 18px; }
+  .lg-tarjeta { margin-top: 0; padding: 26px; }
 }
 
-/* ---------- Al entrar: la entrada se disuelve en la luz y la app aparece ---------- */
-.lg-sale { pointer-events: none; animation: lg-fondo 1.4s ease forwards; z-index: 90; }
-@keyframes lg-fondo { 0%, 40% { background-color: #0A0A08 } 100% { background-color: rgba(10,10,8,0) } }
-.lg-sale .lg-cab, .lg-sale .lg-lado { transition: opacity .45s ease, transform .5s ease; opacity: 0; transform: translateY(14px); }
-.lg-sale .lg-grano { transition: opacity 1s ease .4s; opacity: 0; }
-.lg-sale .lg-corazon { animation: lg-cor 1.35s cubic-bezier(.5,0,.2,1) forwards; }
-@keyframes lg-cor { 0% { transform: translate(-50%,-47%) scale(1); opacity: 1; filter: none } 45% { opacity: 1; filter: blur(2px) brightness(1.35) } 100% { transform: translate(-50%,-62%) scale(1.45); opacity: 0; filter: blur(16px) brightness(1.7) } }
-.lg-sale .lg-aureola { animation: lg-aur 1.45s ease forwards; }
-@keyframes lg-aur { 0% { opacity: 1; transform: translate(-50%,-50%) scale(1) } 40% { opacity: 1; transform: translate(-50%,-55%) scale(1.15) } 100% { opacity: 0; transform: translate(-50%,-75%) scale(1.35) } }
+/* ---------- Al entrar: la entrada sube y se desvanece, y la app aparece ---------- */
+.lg-sale { pointer-events: none; z-index: 90; }
+.lg-sale .lg-cab, .lg-sale .lg-izq, .lg-sale .lg-tarjeta { transition: opacity .5s ease, transform .6s cubic-bezier(.5,0,.2,1), filter .6s ease; opacity: 0; transform: translateY(-18px); filter: blur(6px); }
+.lg-sale .lg-tarjeta { transition-delay: .08s; }
 @keyframes app-entra { from { opacity: 0; transform: translateY(22px); filter: blur(6px) } to { opacity: 1; transform: none; filter: none } }
-.entrando .ambient { animation: fade-in 1.6s ease .5s both; }
 @keyframes fade-in { from { opacity: 0 } to { opacity: 1 } }
-.entrando #app .screen > :not(.solo-movil):not(.solo-mac), .entrando #app .solo-movil > *, .entrando #app .solo-mac > * { animation: app-entra .8s cubic-bezier(.2,.7,.2,1) both; animation-delay: 1.05s; }
-.entrando #app .solo-movil > :nth-child(1), .entrando #app .solo-mac > :nth-child(1), .entrando #app .screen > :nth-child(1):not(.solo-movil):not(.solo-mac) { animation-delay: .7s; }
-.entrando #app .solo-movil > :nth-child(2), .entrando #app .solo-mac > :nth-child(2) { animation-delay: .78s; }
-.entrando #app .solo-movil > :nth-child(3), .entrando #app .solo-mac > :nth-child(3) { animation-delay: .86s; }
-.entrando #app .solo-movil > :nth-child(4), .entrando #app .solo-mac > :nth-child(4) { animation-delay: .94s; }
-.entrando #app .solo-movil > :nth-child(5), .entrando #app .solo-mac > :nth-child(5) { animation-delay: 1s; }
-.entrando .nav { animation: nav-entra .7s cubic-bezier(.2,.7,.2,1) 1s both; }
+.entrando #app .screen > :not(.solo-movil):not(.solo-mac), .entrando #app .solo-movil > *, .entrando #app .solo-mac > * { animation: app-entra .8s cubic-bezier(.2,.7,.2,1) both; animation-delay: 0.65s; }
+.entrando #app .solo-movil > :nth-child(1), .entrando #app .solo-mac > :nth-child(1), .entrando #app .screen > :nth-child(1):not(.solo-movil):not(.solo-mac) { animation-delay: 0.3s; }
+.entrando #app .solo-movil > :nth-child(2), .entrando #app .solo-mac > :nth-child(2) { animation-delay: 0.38s; }
+.entrando #app .solo-movil > :nth-child(3), .entrando #app .solo-mac > :nth-child(3) { animation-delay: 0.46s; }
+.entrando #app .solo-movil > :nth-child(4), .entrando #app .solo-mac > :nth-child(4) { animation-delay: 0.54s; }
+.entrando #app .solo-movil > :nth-child(5), .entrando #app .solo-mac > :nth-child(5) { animation-delay: 0.6s; }
+.entrando .nav { animation: nav-entra .7s cubic-bezier(.2,.7,.2,1) .6s both; }
 @keyframes nav-entra { from { opacity: 0; transform: translate(-50%, 30px) } to { opacity: 1; transform: translateX(-50%) } }
-.entrando .side { animation: side-entra .7s cubic-bezier(.2,.7,.2,1) .8s both; }
+.entrando .side { animation: side-entra .7s cubic-bezier(.2,.7,.2,1) .4s both; }
 @keyframes side-entra { from { opacity: 0; transform: translateX(-24px) } to { opacity: 1; transform: none } }
 
 /* ---------- Finanzas · billetera de tarjetas ---------- */
