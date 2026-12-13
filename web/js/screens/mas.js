@@ -117,50 +117,6 @@ export async function renderConfiguracion(el, resto, refrescar) {
   el.querySelector('[data-salir]').addEventListener('click', () => cerrarSesion(refrescar));
 }
 
-// ===================== Buscar en todo =====================
-export async function renderBuscar(el, resto) {
-  let q = decodeURIComponent(resto[0] || '');
-  el.innerHTML = `<div class="screen vd">
-    ${cabeza('Buscar', { nuevo: '' })}
-    <label style="margin-top: 16px; height: 50px; border-radius: 25px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; gap: 10px; padding: 0 18px; color: rgba(255,255,255,0.55)">${icon('search', 17)}<input data-q value="${esc(q)}" placeholder="Tareas, gastos, notas, journal, personas…" autocomplete="off" enterkeyhint="search" style="flex: 1; border: 0; background: transparent; outline: none; color: #F2F2EE; font-size: 16px"></label>
-    <div data-res></div>
-  </div>`;
-  const inp = el.querySelector('[data-q]'), res = el.querySelector('[data-res]');
-  setTimeout(() => inp.focus(), 50);
-  // Se carga todo una vez y se filtra mientras escribes
-  const norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  const fuentes = [];
-  const add = (grupo, ic, xs) => fuentes.push([grupo, ic, xs]);
-  await Promise.all([
-    db.select('tareas', { where: [['eliminada_en', 'is', null]] }).then(xs => add('Tareas', 'check', xs.map(t => ({ t: t.titulo, s: [t.hecha ? 'hecha' : t.fecha ? C.fechaMini(t.fecha) : 'algún día', t.notas].filter(Boolean).join(' · '), txt: `${t.titulo} ${t.notas || ''}`, tarea: t })))).catch(() => {}),
-    import('../finanzas.js').then(async F => { const [ms, cats] = await Promise.all([F.todosMovimientos(), F.categorias()]); add('Finanzas', 'finanzas', ms.filter(m => m.descripcion || m.tipo !== 'transferencia').map(m => { const c = cats.find(x => x.id === m.categoria_id); return { t: m.descripcion || c?.nombre || 'Movimiento', s: `${F.dinero(m.monto, m.moneda)} · ${C.fechaConAnio(m.fecha)}${c && m.descripcion ? ' · ' + c.nombre : ''}`, txt: `${m.descripcion || ''} ${c?.nombre || ''}`, href: `#/finanzas/movimientos/${m.fecha.slice(0, 7)}` }; })); }).catch(() => {}),
-    import('../journal.js').then(async J => add('Journal', 'journal', (await J.todas()).map(e => ({ t: (e.texto || '').slice(0, 80), s: `${C.fechaConAnio(J.fechaDe(e))}${(e.etiquetas || []).length ? ' · ' + e.etiquetas.join(', ') : ''}`, txt: `${e.texto} ${e.pregunta || ''} ${(e.etiquetas || []).join(' ')}`, href: `#/journal/${e.id}` })))).catch(() => {}),
-    C.todas().then(xs => { const RUTA = { nota: '#/notas', libro: '#/lecturas', curso: '#/estudios', logro: '#/logros', persona: '#/personas', documento: '#/documentos', hogar: '#/hogar', cita: '#/salud', comida: '#/nutricion' }; const N = { nota: 'Nota', libro: 'Libro', curso: 'Curso', logro: 'Logro', persona: 'Persona', documento: 'Documento', hogar: 'Hogar', cita: 'Cita', comida: 'Comida' }; add('Más', 'mas', xs.filter(x => RUTA[x.tipo]).map(x => ({ t: x.titulo || (x.texto || '').slice(0, 60) || N[x.tipo], s: [N[x.tipo], x.texto && x.titulo ? x.texto.slice(0, 60) : ''].filter(Boolean).join(' · '), txt: `${x.titulo} ${x.texto || ''} ${x.estado || ''}`, href: RUTA[x.tipo] }))); }).catch(() => {}),
-    import('../viajes.js').then(async V => add('Viajes', 'viaje', (await V.todos()).map(v => ({ t: v.destino, s: [v.pais, V.rangoCorto(v)].filter(Boolean).join(' · '), txt: `${v.destino} ${v.pais || ''}`, href: V.soloPais(v) ? '#/viajes/mapa' : `#/viajes/${v.id}` })))).catch(() => {}),
-    import('../metas.js').then(async M => add('Metas', 'meta', (await M.todas()).map(m => ({ t: m.titulo, s: `${m.anio === M.LARGO ? 'Largo plazo' : m.anio}${m.grupo ? ' · ' + m.grupo : ''}`, txt: `${m.titulo} ${m.grupo || ''}`, href: '#/metas' })))).catch(() => {}),
-    import('../habitos.js').then(async H => add('Hábitos', 'habito', (await H.todo()).habitos.map(x => ({ t: x.nombre, s: 'Hábito', txt: x.nombre, href: '#/habitos' })))).catch(() => {}),
-  ]);
-  const pintar = () => {
-    const t = norm(q.trim());
-    if (t.length < 2) { res.innerHTML = nota('Escribe al menos dos letras. Busca en tareas, gastos, journal, notas, personas, documentos, viajes, metas y hábitos.'); return; }
-    const partes = t.split(/\s+/);
-    let total = 0;
-    const html = fuentes.map(([g, ic, xs]) => {
-      const ys = xs.filter(x => { const n = norm(x.txt); return partes.every(p => n.includes(p)); });
-      total += ys.length;
-      return ys.length ? `${h2(g, `<span style="font-size: 13px; color: rgba(255,255,255,0.6)">${ys.length}</span>`)}<section style="margin-top: 12px; padding: 2px 18px; ${CARD}">${ys.slice(0, 15).map((x, i) => `<button data-i="${g}|${xs.indexOf(x)}" style="width: 100%; text-align: left; display: flex; align-items: center; gap: 12px; padding: 12px 0; ${i ? LINEA : ''}"><span style="width: 34px; height: 34px; flex: none; border-radius: 11px; background: rgba(255,255,255,0.07); display: grid; place-items: center">${icon(ic, 16)}</span><div style="flex: 1; min-width: 0"><div style="font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(x.t)}</div><div style="font-size: 12px; color: rgba(255,255,255,0.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(x.s)}</div></div></button>`).join('')}${ys.length > 15 ? `<div style="padding: 10px 0; ${LINEA} font-size: 12px; color: rgba(255,255,255,0.5)">y ${ys.length - 15} más… escribe algo más preciso</div>` : ''}</section>` : '';
-    }).join('');
-    res.innerHTML = total ? html : vacio(`Nada con “${esc(q)}”`, 'Prueba con otra palabra.');
-    res.querySelectorAll('[data-i]').forEach(b => b.addEventListener('click', async () => {
-      const [g, i] = b.dataset.i.split('|'); const x = fuentes.find(f => f[0] === g)[2][+i];
-      if (x.tarea) { const { abrirTarea } = await import('./tarea.js'); abrirTarea({ tarea: x.tarea, alGuardar: pintar }); }
-      else location.hash = x.href;
-    }));
-  };
-  inp.addEventListener('input', () => { q = inp.value; history.replaceState(null, '', '#/buscar' + (q ? '/' + encodeURIComponent(q) : '')); pintar(); });
-  pintar();
-}
-
 // ===================== Papelera =====================
 export async function renderPapelera(el) {
   const re = conScroll(() => renderPapelera(el));
