@@ -81,7 +81,11 @@ export async function renderMas(el, refrescar) {
 export async function cerrarSesion(refrescar) {
   if (!(await confirmar('¿Cerrar sesión?', 'Cerrar sesión'))) return;
   await db.signOut();
-  if (db.DEMO) toast('En modo de prueba no hay sesión que cerrar'); else refrescar();
+  if (db.DEMO) return toast('En modo de prueba no hay sesión que cerrar');
+  // La app se aleja y se desvanece; luego aparece la pantalla de entrada.
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return refrescar();
+  document.body.classList.add('saliendo');
+  setTimeout(async () => { scrollTo(0, 0); await refrescar(); document.body.classList.remove('saliendo'); }, 650);
 }
 
 // ===================== Configuración (apartado propio) =====================

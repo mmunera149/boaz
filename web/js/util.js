@@ -143,7 +143,13 @@ export function openOverlay(html, { center = false, onClose } = {}) {
   ov.className = 'overlay' + (center ? ' center' : '');
   ov.innerHTML = center ? `<div class="modal" role="dialog" aria-modal="true">${html}</div>`
                         : `<div class="sheet" role="dialog" aria-modal="true"><span class="handle" aria-hidden="true"></span>${html}</div>`;
-  const close = () => { ov.remove(); document.removeEventListener('keydown', onKey); onClose?.(); };
+  const close = () => {
+    if (ov.classList.contains('cerrando')) return;
+    document.removeEventListener('keydown', onKey);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) ov.remove();
+    else { ov.classList.add('cerrando'); setTimeout(() => ov.remove(), 260); }
+    onClose?.();
+  };
   const onKey = e => { if (e.key === 'Escape') close(); };
   ov.addEventListener('click', e => { if (e.target === ov) close(); });
   document.addEventListener('keydown', onKey);
@@ -153,7 +159,7 @@ export function openOverlay(html, { center = false, onClose } = {}) {
   if (first) first.focus({ preventScroll: true });
   return { el: ov, close };
 }
-export function closeOverlay() { document.querySelector('.overlay')?._close?.(); }
+export function closeOverlay() { document.querySelector('.overlay:not(.cerrando)')?._close?.(); }
 
 export function confirmar(texto, si = 'Sí') {
   return new Promise(res => {

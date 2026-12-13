@@ -45,7 +45,50 @@ function shell(activa) {
     <nav aria-label="Cuenta" class="side-abajo">${link(['configuracion', 'Configuración', '#/configuracion', 'engrane'])}<button data-salir-menu>${icon('logout', 18)}Cerrar sesión</button></nav>`;
   side.querySelector('[data-salir-menu]').onclick = () => cerrarSesion(route);
   side.querySelector('[data-rapido]').onclick = () => abrirRapido(route);
+  nav.insertAdjacentHTML('afterbegin', '<span class="nav-pill" aria-hidden="true"></span>');
+  side.insertAdjacentHTML('afterbegin', '<span class="side-pill" aria-hidden="true"></span>');
   document.body.append(nav, side);
+  deslizar(nav, '.nav-pill', 'a.on', 'nav');
+  deslizar(side, '.side-pill', 'nav a.on', 'side');
+}
+
+// La marca verde del menú se desliza desde donde estaba hasta la sección nueva.
+const antes = {};
+function deslizar(cont, selPill, selOn, clave) {
+  const pill = cont.querySelector(selPill), on = cont.querySelector(selOn);
+  if (!pill) return;
+  if (!on) { pill.style.opacity = 0; antes[clave] = null; return; }
+  const pos = { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight };
+  if (!pos.w) return; // menú escondido en esta pantalla
+  const poner = p => { pill.style.transform = `translate(${p.x}px, ${p.y}px)`; pill.style.width = p.w + 'px'; pill.style.height = p.h + 'px'; };
+  const prev = antes[clave];
+  pill.style.transition = 'none';
+  if (prev) poner(prev); else { poner(pos); pill.style.opacity = 0; pill.style.scale = '.6'; }
+  pill.getBoundingClientRect();
+  pill.style.transition = '';
+  requestAnimationFrame(() => { poner(pos); pill.style.opacity = 1; pill.style.scale = '1'; });
+  antes[clave] = pos;
+}
+
+// Animación al cambiar de pantalla: más adentro entra desde la derecha, al volver desde la izquierda,
+// y entre secciones sube desde un desenfoque. Al refrescar la misma pantalla no se anima.
+let rutaPrevia = null;
+function tipoTransicion() {
+  const r = (location.hash || '#/inicio').split('?')[0];
+  const prev = rutaPrevia; rutaPrevia = r;
+  if (prev === null || prev === r) return null;
+  const a = prev.split('/').filter(Boolean), b = r.split('/').filter(Boolean);
+  if (a[1] !== b[1]) return 'cambio';
+  return b.length >= a.length ? 'adelante' : 'atras';
+}
+function animarEntrada() {
+  const t = tipoTransicion();
+  if (!t || matchMedia('(prefers-reduced-motion: reduce)').matches || document.body.classList.contains('entrando')) return;
+  app.classList.remove('tr-cambio', 'tr-adelante', 'tr-atras');
+  void app.offsetWidth;
+  app.classList.add('tr-' + t);
+  clearTimeout(animarEntrada.t);
+  animarEntrada.t = setTimeout(() => app.classList.remove('tr-' + t), 1200);
 }
 
 const PANTALLAS = {
@@ -60,6 +103,7 @@ async function route() {
   const user = await db.currentUser();
   if (!user) {
     document.querySelector('.nav')?.remove(); document.querySelector('.side')?.remove();
+    rutaPrevia = null;
     return renderLogin(app, () => { location.hash = '#/inicio'; start(); });
   }
   if (db.estado.recuperando) {
@@ -68,6 +112,7 @@ async function route() {
   }
   const [, seccion = 'inicio', ...resto] = (location.hash || '#/inicio').split('/');
   shell(seccion);
+  animarEntrada();
   app.innerHTML = '';
   window.scrollTo(0, 0);
   try {
@@ -98,7 +143,7 @@ async function start() {
     const antes = JSON.stringify(ajustesLocal());
     ajustes().then(a => { const { _id, ...x } = a; if (JSON.stringify({ ...ajustesLocal(), ...x }) !== antes) window.dispatchEvent(new Event('boaz-accesos')); }).catch(() => {});
   }
-  route();
+  await route();
 }
 
 window.addEventListener('hashchange', () => { if (!location.hash.includes('access_token')) route(); });
@@ -118,4 +163,18 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
 }
 
-start();
+// Pantalla de apertura: el logo se arma y se desvanece cuando la primera pantalla ya está lista.
+const t0 = performance.now();
+function quitarSplash() {
+  const sp = document.getElementById('splash');
+  if (!sp || sp.classList.contains('fuera')) return;
+  setTimeout(() => {
+    sp.classList.add('fuera'); setTimeout(() => sp.remove(), 700);
+    // Si ya hay sesión, la app aparece por partes (igual que al entrar)
+    if (!document.querySelector('.lg') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.body.classList.add('entrando'); setTimeout(() => document.body.classList.remove('entrando'), 2600);
+    }
+  }, Math.max(0, 1150 - (performance.now() - t0)));
+}
+start().catch(console.error).finally(quitarSplash);
+setTimeout(quitarSplash, 4000);
