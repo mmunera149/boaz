@@ -8,7 +8,7 @@ import { renderBienes } from './fin-bienes.js';
 import * as P from './fin-panel.js';
 import * as PL from '../plan.js';
 import { renderPlan, panelResumen, abrirCuadrar } from './fin-plan.js';
-import { renderCreditos, renderCredito, abrirPagoCredito, filaCredito } from './fin-creditos.js';
+import { renderCreditos, renderCredito, abrirPagoCredito, filaCredito, abrirCredito } from './fin-creditos.js';
 import { abrirMovimiento, abrirCuenta, abrirInversion, abrirAporte, abrirValor, abrirMeta, abrirPresupuestos, abrirTasas, abrirPagoTarjeta } from './fin-hojas.js';
 
 // Achica la letra de los montos largos para que quepan en las tarjetas de cuentas.
@@ -88,7 +88,8 @@ async function resumen(el, mes, refrescar) {
   const enCuentas = normales.reduce((s, c) => s + sal[c.id] * F.tasaDe(t, c.moneda), 0);
   const deudaTarjetas = ctas.filter(c => c.tipo === 'tarjeta').reduce((s, c) => s + Math.max(0, -sal[c.id]) * F.tasaDe(t, c.moneda), 0);
   const deudas = deudaTarjetas + totCred.debes;
-  const credsActivos = creds.filter(c => !c.cerrado);
+  const credsActivos = creds.filter(c => !c.cerrado && c.sentido !== 'me_deben');
+  const prestados = creds.filter(c => !c.cerrado && c.sentido === 'me_deben');
   const esActual = textoMes(mes) === textoMes(F.mesDe());
   const disponible = r.ingresos - r.gasto;
   const fin = F.finMes(mes);
@@ -246,10 +247,12 @@ async function resumen(el, mes, refrescar) {
       <div class="b-deudas">
     ${h2('Tarjetas', `<span style="display: flex; align-items: baseline; gap: 14px">${tarjetas.length ? `<span style="font-size: 13px; color: rgba(255,255,255,0.6)">Debes ${F.cop(tarjetas.reduce((s, x) => s + Math.max(0, x.deuda) * F.tasaDe(t, x.c.moneda), 0))}</span>` : ''}<button data-nueva-tarjeta style="font-size: 13px; color: #D3B36A">+ Agregar</button></span>`)}
     ${tarjetas.length ? billetera() : `<button data-nueva-tarjeta style="margin-top: 12px; width: 100%; display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-radius: 24px; border: 1px dashed rgba(255,255,255,0.18); color: rgba(255,255,255,0.7); font-size: 13px; line-height: 1.4; text-align: left">${icon('tarjeta', 18)}<span>Agrega tus tarjetas de crédito para saber cuánto debes, cuándo pagar y el pago mínimo.</span></button>`}
-    ${h2('Créditos', `<a href="#/finanzas/creditos" style="font-size: 13px; color: #D3B36A">${creds.length ? 'Ver todo' : '+ Agregar'}</a>`)}
-
+    ${h2('Créditos', `<span style="display: flex; gap: 14px"><button data-nuevo-credito style="font-size: 13px; color: #D3B36A">+ Agregar</button>${creds.length ? '<a href="#/finanzas/creditos" style="font-size: 13px; color: rgba(255,255,255,0.6)">Ver todo</a>' : ''}</span>`)}
     ${credsActivos.length ? `<section style="margin-top: 12px; padding: 0 18px; ${CARD}">${credsActivos.slice(0, 3).map((c, k) => filaCredito(c, pagosCred, k === 0)).join('')}${credsActivos.length > 3 ? `<a href="#/finanzas/creditos" style="display: block; padding: 12px 0; ${LINEA} font-size: 13px; color: #D3B36A">Ver los ${credsActivos.length}</a>` : ''}</section>`
-      : `<a href="#/finanzas/creditos" style="margin-top: 12px; display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-radius: 24px; border: 1px dashed rgba(255,255,255,0.18); color: rgba(255,255,255,0.7); font-size: 13px; line-height: 1.4">${icon('banco', 18)}<span>Agrega tus créditos y préstamos (hipotecario, vehículo, libre inversión, con personas…) para saber cuánto debes y cuándo pagar.</span></a>`}
+      : `<button data-nuevo-credito style="margin-top: 12px; width: 100%; display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-radius: 24px; border: 1px dashed rgba(255,255,255,0.18); color: rgba(255,255,255,0.7); font-size: 13px; line-height: 1.4; text-align: left">${icon('banco', 18)}<span>Agrega tus créditos (hipotecario, vehículo, libre inversión, con personas…) para saber cuánto debes y cuándo pagar.</span></button>`}
+    ${h2('Te deben', `<span style="display: flex; gap: 14px; align-items: baseline">${prestados.length ? `<span style="font-size: 13px; color: ${UP}">${F.cop(totCred.teDeben)}</span>` : ''}<button data-nuevo-prestamo style="font-size: 13px; color: #D3B36A">+ Agregar</button></span>`)}
+    ${prestados.length ? `<section style="margin-top: 12px; padding: 0 18px; ${CARD}">${prestados.slice(0, 4).map((c, k) => filaCredito(c, pagosCred, k === 0)).join('')}${prestados.length > 4 ? `<a href="#/finanzas/creditos" style="display: block; padding: 12px 0; ${LINEA} font-size: 13px; color: #D3B36A">Ver los ${prestados.length}</a>` : ''}</section>`
+      : `<button data-nuevo-prestamo style="margin-top: 12px; width: 100%; display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-radius: 24px; border: 1px dashed rgba(255,255,255,0.18); color: rgba(255,255,255,0.7); font-size: 13px; line-height: 1.4; text-align: left">${icon('user', 18)}<span>¿Le prestaste plata a alguien? Agrégalo para llevar la cuenta de lo que te deben y de lo que te han devuelto.</span></button>`}
       </div>
     </div>
     ${nota(`Lo que pagas en dólares o euros se guarda en su moneda y se muestra también en pesos con la tasa del día. <button data-tasas style="color: #D3B36A; font-size: 12px">Tasa hoy · US$ ${t.USD.toLocaleString('es-CO')} · € ${t.EUR.toLocaleString('es-CO')}</button>`)}
@@ -260,6 +263,8 @@ async function resumen(el, mes, refrescar) {
   el.querySelector('[data-nuevo-ingreso]')?.addEventListener('click', () => abrirMovimiento({ tipo: 'ingreso', alGuardar: refrescar }));
   el.querySelector('[data-editar-presupuesto]')?.addEventListener('click', () => abrirPresupuestos({ alGuardar: refrescar }));
   el.querySelector('[data-nueva-cuenta]').onclick = () => abrirCuenta({ alGuardar: refrescar });
+  el.querySelectorAll('[data-nuevo-credito]').forEach(b => b.onclick = () => abrirCredito({ alGuardar: refrescar }));
+  el.querySelectorAll('[data-nuevo-prestamo]').forEach(b => b.onclick = () => abrirCredito({ sentido: 'me_deben', alGuardar: refrescar }));
   el.querySelectorAll('[data-nueva-tarjeta]').forEach(b => b.onclick = () => abrirCuenta({ tipo: 'tarjeta', alGuardar: refrescar }));
   el.querySelectorAll('[data-cuenta]').forEach(b => b.onclick = () => abrirCuenta({ cuenta: ctas.find(c => c.id === b.dataset.cuenta), alGuardar: refrescar }));
   el.querySelector('[data-tasas]').onclick = () => abrirTasas({ alGuardar: refrescar });

@@ -57,7 +57,7 @@ export async function renderCreditos(el, refrescar) {
       </div>
     </section>
     ${debo.length ? h2('Lo que debes') + seccion(debo) : ''}
-    ${meDeben.length ? h2('Lo que te deben') + seccion(meDeben) : ''}
+    ${h2('Lo que te deben', '<button data-nuevo-prestamo style="font-size: 13px; color: #D3B36A">+ Agregar</button>')}${meDeben.length ? seccion(meDeben) : `<button data-nuevo-prestamo style="margin-top: 12px; width: 100%; padding: 16px 18px; border-radius: 24px; border: 1px dashed rgba(255,255,255,0.18); color: rgba(255,255,255,0.7); font-size: 13px; text-align: left">Nadie te debe por ahora. Toca para agregar un préstamo que hiciste.</button>`}
     ${cerrados.length ? `<details style="margin-top: 22px"><summary style="font-size: 14px; color: #D3B36A; cursor: pointer">Ya pagados (${cerrados.length})</summary>${seccion(cerrados)}</details>` : ''}
     ${nota('Los valores de intereses y fechas de fin son un estimado con la cuota y la tasa que escribiste. El valor exacto está en el extracto de tu banco.')}`
     : `<section style="margin-top: 18px; padding: 24px 22px; ${CARD}">
@@ -69,6 +69,7 @@ export async function renderCreditos(el, refrescar) {
   </div>`;
   const nuevo = () => abrirCredito({ alGuardar: refrescar });
   el.querySelector('[data-nuevo]').onclick = nuevo;
+  el.querySelectorAll('[data-nuevo-prestamo]').forEach(b => b.onclick = () => abrirCredito({ sentido: 'me_deben', alGuardar: refrescar }));
   el.querySelector('[data-nuevo2]')?.addEventListener('click', nuevo);
 }
 
