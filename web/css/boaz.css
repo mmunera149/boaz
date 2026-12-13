@@ -338,6 +338,20 @@ a.ind:hover, .panel a:hover { filter: brightness(1.08); }
 
 /* ---------- Entrada (login): misma línea gráfica de la app ---------- */
 .lg { position: fixed; inset: 0; z-index: 20; overflow-x: hidden; overflow-y: auto; background: transparent; color: var(--text); padding: calc(var(--safe-top) + 22px) 18px calc(var(--safe-bottom) + 28px); box-sizing: border-box; -webkit-overflow-scrolling: touch; }
+.lg-luces { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.lg-luces i { position: absolute; border-radius: 50%; }
+.lg-luces .d1 { left: -160px; bottom: -180px; width: 560px; height: 500px; background: var(--olive); opacity: .5; filter: blur(110px); }
+.lg-luces .d2 { right: -140px; top: 14%; width: 400px; height: 380px; background: var(--olive-light); opacity: .3; filter: blur(100px); }
+.lg-luces .d3 { left: 34%; top: 70%; width: 180px; height: 180px; background: var(--olive-pale); opacity: .26; filter: blur(60px); }
+.lg-luces .d4 { right: 24%; bottom: 6%; width: 130px; height: 130px; background: var(--olive-light); opacity: .38; filter: blur(44px); }
+@media (max-width: 699px) {
+  .lg-luces .d1 { left: -120px; bottom: -120px; width: 300px; height: 280px; opacity: .4; filter: blur(80px); }
+  .lg-luces .d2 { right: -110px; top: 30%; width: 200px; height: 200px; opacity: .22; filter: blur(70px); }
+  .lg-luces .d3 { left: 8%; top: 46%; width: 90px; height: 90px; opacity: .2; filter: blur(40px); }
+  .lg-luces .d4 { right: 6%; bottom: 3%; width: 80px; height: 80px; opacity: .3; filter: blur(34px); }
+}
+.lg { isolation: isolate; }
+.lg-sale .lg-luces { transition: opacity .8s ease; opacity: 0; }
 .lg-cab { display: flex; align-items: center; gap: 12px; }
 .lg-logo { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; border: 1px solid rgba(169,182,119,.45); background: rgba(255,255,255,.04); line-height: 0; }
 .lg-boaz { font-size: 17px; letter-spacing: -.02em; }

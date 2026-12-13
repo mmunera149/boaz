@@ -23,6 +23,7 @@ function marco(el, titulo, formulario) {
   const h = hoy(), f = fraseDelDia(h);
   el.innerHTML = `
   <div class="lg">
+    <div class="lg-luces" aria-hidden="true"><i class="d1"></i><i class="d2"></i><i class="d3"></i><i class="d4"></i></div>
     <header class="lg-cab">
       <span class="lg-logo" role="img" aria-label="Logo de Boaz">${LOGO(30)}</span>
       <div><div class="lg-boaz">Boaz</div><div class="lg-lema">STRENGTH IN HIM</div></div>
