@@ -25,7 +25,6 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --sans: 'Geist', system-ui, -apple-system, sans-serif;
   --mono: 'Geist Mono', ui-monospace, monospace;
-  --dot: 'Doto', 'Geist Mono', ui-monospace, monospace;
   color-scheme: dark;
 }
 
@@ -37,31 +36,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 input, textarea, select { font: inherit; color: var(--text); }
 ::placeholder { color: rgba(255,255,255,0.45); }
 :focus-visible { outline: 2px solid var(--olive-light); outline-offset: 2px; }
-
-/* Letra de puntos (Doto, licencia OFL, guardada en la app) */
-@font-face { font-family: 'Doto'; src: url(../fonts/doto.woff2) format('woff2-variations'), url(../fonts/doto.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
-
-/* ===== Estilo puntos (lo aplica js/puntos.js) ===== */
-.px-dot { font-family: var(--dot) !important; font-weight: 900 !important; font-variation-settings: 'ROND' 100; letter-spacing: -0.01em !important; line-height: 1.02 !important; }
-.px-dot :not(.px-dot) { font-family: var(--sans) !important; font-weight: 400 !important; letter-spacing: 0 !important; }
-.px-sep { margin: 0 0.04em 0 0.02em; }
-.px-halftone { -webkit-mask-image: radial-gradient(circle, #000 1.7px, transparent 2.3px); mask-image: radial-gradient(circle, #000 1.7px, transparent 2.3px); -webkit-mask-size: 7px 7px; mask-size: 7px 7px; }
-.px-seg { -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 4px, transparent 4px 6px); mask-image: repeating-linear-gradient(90deg, #000 0 4px, transparent 4px 6px); border-radius: 1px !important; }
-.px-seg > * { border-radius: 0 !important; }
-.px-ticks { -webkit-mask-image: repeating-conic-gradient(#000 0 3.6deg, transparent 3.6deg 7.2deg); mask-image: repeating-conic-gradient(#000 0 3.6deg, transparent 3.6deg 7.2deg); }
-.px-mapa { -webkit-mask-image: radial-gradient(circle, #000 1.35px, transparent 1.75px); mask-image: radial-gradient(circle, #000 1.35px, transparent 1.75px); -webkit-mask-size: 4px 4px; mask-size: 4px 4px; }
-.px-hud::after { content: ''; position: absolute; inset: 12px; z-index: 3; pointer-events: none; opacity: .5;
-  background:
-    linear-gradient(#fff, #fff) left top / 12px 1px, linear-gradient(#fff, #fff) left top / 1px 12px,
-    linear-gradient(#fff, #fff) right top / 12px 1px, linear-gradient(#fff, #fff) right top / 1px 12px,
-    linear-gradient(#fff, #fff) left bottom / 12px 1px, linear-gradient(#fff, #fff) left bottom / 1px 12px,
-    linear-gradient(#fff, #fff) right bottom / 12px 1px, linear-gradient(#fff, #fff) right bottom / 1px 12px;
-  background-repeat: no-repeat; }
-/* Secciones numeradas tipo tablero: 01, 02, 03… */
-.screen { counter-reset: sec; }
-@media (max-width: 899px) { .screen h2::before { counter-increment: sec; content: counter(sec, decimal-leading-zero); display: inline-block; margin-right: 10px; padding: 3px 5px 2px; border: 1px solid rgba(211,179,106,.4); border-radius: 5px; font: 500 10px/1 var(--mono); letter-spacing: .06em; color: var(--gold-light); vertical-align: 4px; } }
-/* Campo de puntos de fondo */
-.ambient::before { content: ''; position: absolute; inset: 0; background-image: radial-gradient(circle, rgba(198,208,143,.22) 1px, transparent 1.5px); background-size: 10px 10px; -webkit-mask-image: linear-gradient(180deg, #000, transparent 45%); mask-image: linear-gradient(180deg, #000, transparent 45%); }
 
 /* Ambiente: brillos y grano */
 .ambient { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
