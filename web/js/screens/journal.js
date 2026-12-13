@@ -114,7 +114,7 @@ function renderEditor(el, xs, e, dictarYa = false, tipo = 'diario') {
   const st = e ? { animo: e.animo, pregunta: e.pregunta, texto: e.texto, etiquetas: J.etiquetasDe(e), versiculo: e.versiculo }
     : b && (b.fecha === h || tipo === 'frase') ? b : { animo: null, pregunta: tipo === 'diario' ? J.preguntaDe(h) : null, texto: '', etiquetas: [], versiculo: null, fecha: h };
   const fr = fraseDelDia(h);
-  const versoHoy = `${fr.texto} — ${fr.cita.replace(' · NVI', '')}`;
+  const versoHoy = `${fr.texto} — ${fr.ref}`;
   const cuando = e ? new Date(e.creado_en) : new Date();
   const cab = cuando.toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '').toUpperCase() + ' · ' + hhmm(cuando);
   const sugeridas = [...new Set([...J.etiquetasUsadas(xs.filter(x => J.tipoDe(x) === tipo)), ...(J.BASE_TIPO[tipo] || J.ETIQUETAS_BASE)])];

@@ -1,6 +1,6 @@
 // Más · Alma, mente y crecer: Notas, Versículos, Lecturas, Estudios y Logros.
 import * as C from '../cosas.js';
-import { esc, icon, hoy, toast, parseISO } from '../util.js';
+import { esc, icon, hoy, toast, parseISO, addDays } from '../util.js';
 import { ACC, ORO, UP, CARD, MONO, LINEA, h2, nota } from './estilo.js';
 import { cabeza, hero, TAG, barrita, lista, vacio, botonChico, errorV, conScroll, abrirForm } from './vida-form.js';
 
@@ -48,26 +48,26 @@ function abrirNota(n, re) {
 
 // ===================== Versículos =====================
 export async function renderVersiculos(el) {
-  const J = await import('../journal.js'), { FRASES, fraseDelDia } = await import('../frases.js');
+  const J = await import('../journal.js'), { fraseDelDia } = await import('../frases.js');
   let xs;
   try { xs = (await J.todas()).filter(e => J.tipoDe(e) === 'frase' && ((e.etiquetas || []).includes('Fe') || /\d+:\d+/.test(e.pregunta || ''))); } catch (e) { return err(el, 'Versículos', e); }
   J.olvidar();
   const re = conScroll(() => renderVersiculos(el));
   const h = hoy();
-  const biblia = FRASES.filter(f => f.cita.includes('NVI'));
-  const delDia = biblia[[...h].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 0) % biblia.length];
+  const delDia = fraseDelDia(h);
+  const biblia = [0, 1, 2, 3, 4, 5, 6].map(i => fraseDelDia(addDays(h, -i)));
   const guardado = f => xs.some(e => e.texto.trim() === f.texto.trim());
-  const cita = f => f.cita.replace(' · NVI', '');
+  const cita = f => f.ref;
   const tarjeta = (e, i) => `<a href="#/journal/${e.id}" style="display: block; color: #F2F2EE; padding: 20px 20px 18px; margin-top: ${i ? 10 : 12}px; border-radius: 24px; background: linear-gradient(160deg, rgba(201,162,74,0.12), rgba(255,255,255,0.02)); border: 1px solid rgba(201,162,74,0.25)">
       <div style="font-weight: 300; font-size: 18px; line-height: 1.45; letter-spacing: -0.01em">“${esc(e.texto)}”</div>
       ${e.pregunta ? `<div style="margin-top: 10px; font-size: 13px; color: #D3B36A">${esc(e.pregunta)}</div>` : ''}</a>`;
-  const porGuardar = biblia.filter(f => !guardado(f));
+  const porGuardar = biblia.slice(1).filter(f => !guardado(f));
   el.innerHTML = `<div class="screen vd">
     ${cabeza('Versículos', { nuevo: 'Guardar un versículo' })}
     <div class="vd-cols"><div>
     ${hero(`<div style="${MONO}">VERSÍCULO DEL DÍA</div><div style="margin-top: 14px; font-weight: 300; font-size: 22px; line-height: 1.4; letter-spacing: -0.01em">“${esc(delDia.texto)}”</div>
       <div style="margin-top: 12px; display: flex; justify-content: space-between; align-items: center"><span style="font-size: 13px; color: #D3B36A">${esc(cita(delDia))}</span>${guardado(delDia) ? `<span style="font-size: 12px; color: ${UP}">Guardado</span>` : `<button data-guardar="${esc(delDia.texto)}" style="height: 34px; padding: 0 14px; border-radius: 17px; background: rgba(201,162,74,0.18); color: #D3B36A; font-size: 13px; display: inline-flex; align-items: center; gap: 6px">${icon('heart', 14)}Guardar</button>`}</div>`, { a: 'rgba(201,162,74,0.35)', b: 'rgba(110,123,79,0.4)' })}
-    ${porGuardar.length ? `${h2('Para guardar')}${lista(porGuardar.map((f, i) => `<div style="display: flex; align-items: flex-start; gap: 12px; padding: 14px 0; ${i ? LINEA : ''}"><div style="flex: 1; min-width: 0"><div style="font-size: 14px; line-height: 1.45">${esc(f.texto)}</div><div style="margin-top: 4px; font-size: 12px; color: #D3B36A">${esc(cita(f))}</div></div><button data-guardar="${esc(f.texto)}" aria-label="Guardar" style="width: 36px; height: 36px; flex: none; border-radius: 50%; background: rgba(255,255,255,0.06); color: #D3B36A; display: grid; place-items: center">${icon('heart', 16)}</button></div>`).join(''))}` : ''}
+    ${porGuardar.length ? `${h2('Días anteriores')}${lista(porGuardar.map((f, i) => `<div style="display: flex; align-items: flex-start; gap: 12px; padding: 14px 0; ${i ? LINEA : ''}"><div style="flex: 1; min-width: 0"><div style="font-size: 14px; line-height: 1.45">${esc(f.texto)}</div><div style="margin-top: 4px; font-size: 12px; color: #D3B36A">${esc(cita(f))}</div></div><button data-guardar="${esc(f.texto)}" aria-label="Guardar" style="width: 36px; height: 36px; flex: none; border-radius: 50%; background: rgba(255,255,255,0.06); color: #D3B36A; display: grid; place-items: center">${icon('heart', 16)}</button></div>`).join(''))}` : ''}
     </div><div>
     ${h2('Tus versículos', `<span style="font-size: 13px; color: rgba(255,255,255,0.6)">${xs.length}</span>`)}
     ${xs.length ? xs.map(tarjeta).join('') : vacio('Aún no has guardado versículos', 'Toca el corazón en el versículo del día (aquí o en Inicio), o guarda uno tuyo con el +.')}

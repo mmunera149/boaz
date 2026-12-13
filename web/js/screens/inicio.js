@@ -100,7 +100,7 @@ export async function renderInicio(el, refrescar) {
       <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 14px; font-weight: 500">Se viene ›</span><span style="font-size: 11px; ${MUTE}">${proximos.length}</span></div>
       ${proximos.slice(0, 4).map(o => `<div style="margin-top: 10px; display: flex; align-items: center; gap: 10px; font-size: 13px"><span style="width: 8px; height: 8px; flex: none; border-radius: 50%; background: ${o.color}"></span><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(o.txt)}</span><span style="${MUTE}">${cuandoD(o.d)}</span></div>`).join('')}
     </a>` : '';
-  const frase = fraseDelDia(h, misFrases);
+  const frase = fraseDelDia(h);
   try { const dh = await HB.todo(); if (dh.activos.length) hab = { xs: HB.delDia(dh, h).map(x => ({ x, ok: HB.hecho(dh, x, h) })), d: dh }; } catch (e) { console.error(e); }
   try { G.olvidar(); const dg = await G.todo(); if (dg.rutinas.length) { const t = G.hoyToca(dg, h), s = G.semana(dg, h); gym = { t, s, curso: G.enCurso(dg) }; } } catch (e) { console.error(e); }
   // Presupuesto del mes (si falla, la tarjeta queda en cero)
@@ -129,7 +129,7 @@ export async function renderInicio(el, refrescar) {
       <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 14px; font-weight: 500">Pagos de estos días ›</span><span style="font-size: 11px; color: #D3B36A">${avisos.length}</span></div>
       ${avisos.slice(0, 4).map(o => `<div style="margin-top: 10px; display: flex; align-items: center; gap: 10px; font-size: 13px"><span style="width: 8px; height: 8px; flex: none; border-radius: 50%; background: ${o.r.tipo === 'ingreso' ? '#A9B677' : '#C9A24A'}"></span><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(o.r.tipo === 'ingreso' ? `¿Llegó ${o.r.nombre.toLowerCase()}?` : o.r.nombre)} <span style="${MUTE}">· ${o.dias < 0 ? (o.dias === -1 ? 'ayer' : `hace ${-o.dias} días`) : o.dias === 0 ? 'hoy' : 'mañana'}</span></span><span>${F.dinero(o.r.monto, o.r.moneda)}</span></div>`).join('')}
     </a>` : '';
-  const cita = frase.cita.includes('NVI') ? frase.cita.toUpperCase() : frase.mia ? `TU FRASE · ${frase.cita.toUpperCase()}` : 'FRASE DEL DÍA';
+  const cita = frase.cita.toUpperCase();
   const hechas = delDia.filter(t => t.hecha).length;
   const enfoque = delDia.filter(t => t.hecha).reduce((s, t) => s + (t.duracion_min || 0), 0);
   const mes = parseISO(h).toLocaleDateString(LOCALE, { month: 'long' }).replace(/^./, c => c.toUpperCase());
@@ -197,7 +197,7 @@ export async function renderInicio(el, refrescar) {
   const gymNombre = gym ? esc(gym.curso ? 'En curso' : gym.t.descanso ? 'Descanso' : gym.t.r.nombre) : 'Sin rutina';
   const gymSub = gym ? (gym.t.descanso && !gym.curso ? `Toca ${esc(gym.t.r.nombre)} ${gym.t.cuando} · ${gym.s.n} esta semana` : `${gym.s.n} de ${gym.s.meta} esta semana`) : '0 esta semana';
 
-  const yaGuardada = frase.mia || misFrases.some(f => f.texto === frase.texto);
+  const yaGuardada = misFrases.some(f => f.texto.trim() === frase.texto.trim());
   const corazon = `<button data-fav aria-label="${yaGuardada ? 'Ya está en tus frases' : 'Guardar en mis frases'}" aria-pressed="${yaGuardada}" style="width: 36px; height: 36px; border-radius: 50%; background: ${yaGuardada ? 'rgba(201,162,74,0.35)' : 'rgba(255,255,255,0.14)'}; border: 1px solid ${yaGuardada ? '#C9A24A' : 'rgba(255,255,255,0.2)'}; color: ${yaGuardada ? '#F2E3B8' : 'inherit'}; display: flex; align-items: center; justify-content: center">${svg('<path d="M12 20s-7-4.5-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.5-7 10-7 10z"/>', 16, 1.7).replace('fill="none"', yaGuardada ? 'fill="currentColor"' : 'fill="none"')}</button>`;
   const versiculo = (alto, tam) => `<div style="height: ${alto}px; border-radius: 30px; position: relative; overflow: hidden; isolation: isolate; background: #0E0D0A; box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 20px 40px rgba(0,0,0,0.4)">
       <div aria-hidden="true" style="position: absolute; left: -40px; top: -60px; width: 260px; height: 260px; border-radius: 50%; background: ${ACC}; opacity: 0.75; filter: blur(60px)"></div>
@@ -206,7 +206,7 @@ export async function renderInicio(el, refrescar) {
       <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,9,7,0) 25%, rgba(10,9,7,0.88) 100%)"></div>
       <div style="position: absolute; left: 20px; right: 16px; top: 16px; display: flex; justify-content: space-between; align-items: center">
         <span style="${MONO}; font-size: 11px; letter-spacing: 0.06em; color: rgba(255,255,255,0.85)">${esc(cita)}</span>${corazon}</div>
-      <p style="position: absolute; left: 20px; right: 20px; bottom: 18px; margin: 0; font-weight: 400; font-size: ${tam}px; line-height: 1.25; letter-spacing: -0.02em">${esc(frase.texto)}</p>
+      <p style="position: absolute; left: 20px; right: 20px; bottom: 18px; margin: 0; font-weight: 400; font-size: ${Math.round(tam * (frase.texto.length > 170 ? 0.72 : frase.texto.length > 110 ? 0.84 : 1))}px; line-height: 1.25; letter-spacing: -0.02em">${esc(frase.texto)}</p>
     </div>`;
 
   // ===================== iPhone (Grano4) =====================
@@ -375,8 +375,8 @@ export async function renderInicio(el, refrescar) {
     ev.preventDefault(); ev.stopPropagation();
     if (yaGuardada) { location.hash = '#/journal'; return; }
     try {
-      await J.guardar({ texto: frase.texto, pregunta: frase.cita.replace(' · NVI', '').replace(/^(Frase|Palabra|Boaz)$/, '') || null, etiquetas: ['Frase', ...(frase.cita.includes('NVI') ? ['Fe'] : [])], animo: null, versiculo: null });
-      toast('Guardada en tus frases del Journal'); refrescar?.();
+      await J.guardar({ texto: frase.texto, pregunta: frase.ref, etiquetas: ['Frase', 'Fe'], animo: null, versiculo: null });
+      toast('Versículo guardado en tu Journal'); refrescar?.();
     } catch (e) { console.error(e); toast('No se pudo guardar'); }
   }));
   el.querySelectorAll('[data-pronto]').forEach(b => b.onclick = e => { e.preventDefault(); toast(b.dataset.pronto + ' llega en un próximo paso'); });
