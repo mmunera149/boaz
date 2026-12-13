@@ -3,6 +3,19 @@
 import * as db from '../db.js';
 import { LOGO, toast } from '../util.js';
 
+// Al entrar: el formulario se va, el corazón sube y se disuelve en la luz,
+// y la app aparece debajo (la luz de arriba se queda, como la del Inicio).
+function salir(el, listo) {
+  const lg = el.querySelector('.lg');
+  if (!lg || matchMedia('(prefers-reduced-motion: reduce)').matches) return listo();
+  document.body.appendChild(lg);
+  lg.classList.add('lg-sale');
+  document.body.classList.add('entrando');
+  listo();
+  setTimeout(() => lg.remove(), 1500);
+  setTimeout(() => document.body.classList.remove('entrando'), 3200);
+}
+
 const oculto = t => `<span class="lg-oculto">${t}</span>`;
 
 function marco(el, formulario) {
@@ -44,7 +57,7 @@ export function renderLogin(el, listo) {
     const email = f.email.value.trim();
     if (!email || !f.password.value) return toast('Escribe tu correo y tu contraseña');
     const b = f.querySelector('[type=submit]'); b.disabled = true; b.textContent = 'ENTRANDO…';
-    try { await db.signIn(email, f.password.value); listo(); }
+    try { await db.signIn(email, f.password.value); salir(el, listo); }
     catch { toast('Correo o contraseña incorrectos'); b.disabled = false; b.textContent = 'ENTRAR →'; }
   };
   el.querySelector('[data-olvido]').onclick = async () => {
