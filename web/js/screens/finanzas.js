@@ -15,6 +15,16 @@ import { abrirMovimiento, abrirCuenta, abrirInversion, abrirAporte, abrirValor, 
 const tamMonto = t => { const n = String(t).length; return n > 13 ? 15 : n > 11 ? 17 : 19; };
 const ICONO_CUENTA = { ahorros: 'banco', efectivo: 'efectivo', tarjeta: 'tarjeta', inversion: 'invest' };
 const ICONO_INV = { fondo: 'invest', cdt: 'cdt', pension: 'escudo', acciones: 'invest', divisas: 'efectivo', cripto: 'invest', otra: 'invest' };
+let tarjetaElegida = null;
+const TONOS = [
+  'linear-gradient(135deg, #46502C 0%, #252A18 55%, #14160E 100%)',
+  'linear-gradient(135deg, #5A4A24 0%, #2C2412 55%, #15120A 100%)',
+  'linear-gradient(135deg, #34402F 0%, #1B2218 55%, #0F130D 100%)',
+];
+const marcaDe = n => /visa/i.test(n) ? '<span style="font-style: italic; font-weight: 800; font-size: 17px; letter-spacing: 0.02em; color: rgba(255,255,255,0.88)">VISA</span>'
+  : /master/i.test(n) ? '<span style="display: inline-flex"><i style="width: 20px; height: 20px; border-radius: 50%; background: #C9A24A; opacity: 0.9"></i><i style="width: 20px; height: 20px; border-radius: 50%; background: #A9B677; opacity: 0.85; margin-left: -8px; mix-blend-mode: screen"></i></span>'
+  : /amex|american/i.test(n) ? '<span style="font-weight: 800; font-size: 14px; letter-spacing: 0.08em; color: rgba(255,255,255,0.85)">AMEX</span>' : '';
+const CHIP = '<svg width="38" height="30" viewBox="0 0 38 30" aria-hidden="true"><defs><linearGradient id="chp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EBDDB0"/><stop offset="0.5" stop-color="#C9A24A"/><stop offset="1" stop-color="#8E7434"/></linearGradient></defs><rect x="0.5" y="0.5" width="37" height="29" rx="6" fill="url(#chp)" stroke="rgba(0,0,0,0.25)"/><path d="M0 10h12M0 20h12M26 10h12M26 20h12M12 0v30M26 0v30M12 15h14" stroke="rgba(60,45,15,0.45)" stroke-width="1" fill="none"/></svg>';
 const esMes = s => /^\d{4}-\d{2}$/.test(s || '');
 const mesDeTexto = s => { const [y, m] = s.split('-').map(Number); return { y, m: m - 1 }; };
 const textoMes = ({ y, m }) => `${y}-${String(m + 1).padStart(2, '0')}`;
@@ -109,34 +119,52 @@ async function resumen(el, mes, refrescar) {
       <div style="margin-top: 2px; ${MONO}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${deuda ? 'DEUDA' : c.moneda}</div></button>`;
   };
 
+  // Billetera de tarjetas: plásticos apilados (la elegida al frente) + detalle de la elegida.
+  const plastico = ({ c, e, deuda }, k) => {
+    const usoCupo = c.cupo ? Math.max(0, deuda) / c.cupo : null;
+    const pill = !e ? 'SIN FECHAS' : e.vencida ? 'VENCIDA' : e.estado === 'pagada' ? 'PAGADA' : e.diasParaPagar <= 5 && e.faltaMinimo > 0 ? `PAGA EN ${e.diasParaPagar} D` : usoCupo !== null ? `CUPO ${Math.round(usoCupo * 100)}%` : c.moneda;
+    const pillColor = e?.vencida ? ROJO : e?.estado === 'pagada' ? UP : '#E4CF8F';
+    return `<button class="plastico" data-plast="${c.id}" aria-label="${esc(c.nombre)}" style="background: ${TONOS[k % TONOS.length]}">
+      <span class="pl-brillo" aria-hidden="true"></span>
+      <span class="pl-arriba"><span class="pl-nombre">${esc(c.nombre)}</span><span class="pl-mini">${F.dinero(Math.max(0, deuda), c.moneda)}</span></span>
+      <span class="pl-medio">${marcaDe(c.nombre) || `<span style="${MONO}">TARJETA</span>`}${CHIP}</span>
+      <span class="pl-abajo"><span><span class="pl-etq">${deuda > 0 ? 'Debes' : 'Saldo a favor'}</span><span class="pl-monto" style="--n: ${F.dinero(Math.abs(deuda), c.moneda).length}">${F.dinero(Math.abs(deuda), c.moneda)}</span></span>
+        <span class="pl-pill" style="color: ${pillColor}">${pill}</span></span>
+    </button>`;
+  };
+
   const tarjetaCard = ({ c, e, deuda }) => {
     const din = v => F.dinero(v, c.moneda);
     const usoCupo = c.cupo ? Math.max(0, deuda) / c.cupo : null;
-    if (!e) return `<button data-cuenta="${c.id}" style="width: 100%; margin-top: 12px; padding: 16px 18px; ${CARD}; display: flex; align-items: center; gap: 14px; text-align: left; color: #F2F2EE">
-      ${chip('tarjeta', 42, 14)}<div style="flex: 1; min-width: 0"><div style="font-size: 15px">${esc(c.nombre)} · ${din(Math.max(0, deuda))}</div><div style="font-size: 12px; color: rgba(255,255,255,0.6)">Agrega la fecha de corte y de pago para saber cuándo y cuánto pagar</div></div>
-      <span style="font-size: 13px; color: #D3B36A">Agregar</span></button>`;
+    const editar = `<button data-cuenta="${c.id}" class="bt-sec">${icon('pencil', 15)}Editar</button>`;
+    const ultimos = todos.filter(m => m.cuenta_id === c.id || m.cuenta_destino_id === c.id).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 3);
+    const recientes = ultimos.length ? `<div style="margin-top: 16px; display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 15px">Últimos movimientos</span></div><div>${ultimos.map((m, i) => filaMov(m, cats, ctas, i === 0)).join('')}</div>` : '';
+    if (!e) return `<div style="margin-top: 16px; font-size: 13px; line-height: 1.45; color: rgba(255,255,255,0.65)">Agrega la fecha de corte y de pago para saber cuándo y cuánto pagar.</div>
+      <div class="bt-fila"><button data-cuenta="${c.id}" class="bt-pri">${icon('cal', 15)}Agregar fechas</button>${editar}</div>${recientes}`;
     const urgente = !e.vencida && e.estado === 'pendiente' && e.diasParaPagar <= 5 && e.faltaMinimo > 0;
-    const borde = e.vencida ? 'rgba(210,105,79,0.5)' : urgente ? 'rgba(201,162,74,0.45)' : 'rgba(255,255,255,0.1)';
     const cuandoPago = e.vencida ? `<span style="color: ${ROJO}">Venció el ${fechaCorta(e.pago)}</span>` : e.diasParaPagar === 0 ? '<span style="color: #D3B36A">Paga hoy</span>' : e.diasParaPagar === 1 ? '<span style="color: #D3B36A">Paga mañana</span>' : `Paga antes del ${fechaCorta(e.pago)}${urgente ? ` · <span style="color: #D3B36A">en ${e.diasParaPagar} días</span>` : ''}`;
-    const etiqueta = e.estado === 'pagada' ? `<span style="${MONO}; color: ${UP}">PAGADA</span>` : e.estado === 'minimo' ? `<span style="${MONO}; color: ${UP}">MÍNIMO PAGADO</span>` : e.vencida ? `<span style="${MONO}; color: ${ROJO}">PAGO VENCIDO</span>` : e.proyectado ? `<span style="${MONO}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">CORTE ${fechaCorta(e.corte).toUpperCase()} · ESTIMADO</span>` : `<span style="${MONO}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">CORTÓ EL ${fechaCorta(e.corte).toUpperCase()}</span>`;
-    return `<section style="margin-top: 12px; padding: 18px; ${CARD}; border-color: ${borde}">
-      <div style="display: flex; align-items: center; gap: 12px">
-        <button data-cuenta="${c.id}" aria-label="Editar ${esc(c.nombre)}" style="display: contents">${chip(e.vencida ? 'alerta' : 'tarjeta', 42, 14)}</button>
-        <div style="flex: 1; min-width: 0"><div style="font-size: 15px">${esc(c.nombre)}</div><div style="font-size: 12px; color: rgba(255,255,255,0.6)">${cuandoPago}</div></div>
-        ${e.estado !== 'pagada' && (e.faltaMinimo > 0 || e.faltaTotal > 0) ? `<button data-pagar="${c.id}" style="height: 34px; padding: 0 16px; border-radius: 17px; background: ${ACC}; color: #10110C; font-size: 13px; font-weight: 600">Pagar</button>` : ''}
-      </div>
-      <div style="margin-top: 14px">${etiqueta}</div>
-      <div style="margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
-        <div style="padding: 12px 14px; border-radius: 18px; background: rgba(255,255,255,0.05)"><div style="font-size: 12px; color: rgba(255,255,255,0.6)">Pago mínimo</div><div style="margin-top: 4px; font-size: 19px; letter-spacing: -0.02em">${din(e.faltaMinimo)}</div>${e.intereses && e.faltaMinimo > 0 ? `<div style="font-size: 11px; color: rgba(255,255,255,0.5)">incluye ${din(e.intereses)} de interés</div>` : ''}</div>
-        <div style="padding: 12px 14px; border-radius: 18px; background: rgba(255,255,255,0.05)"><div style="font-size: 12px; color: rgba(255,255,255,0.6)">Pago total</div><div style="margin-top: 4px; font-size: 19px; letter-spacing: -0.02em">${din(e.faltaTotal)}</div><div style="font-size: 11px; color: rgba(255,255,255,0.5)">sin intereses nuevos</div></div>
+    const etiqueta = e.estado === 'pagada' ? `<span style="${MONO}; color: ${UP}">PAGADA</span>` : e.estado === 'minimo' ? `<span style="${MONO}; color: ${UP}">MÍNIMO PAGADO</span>` : e.vencida ? `<span style="${MONO}; color: ${ROJO}">PAGO VENCIDO</span>` : e.proyectado ? `<span style="${MONO}">CORTE ${fechaCorta(e.corte).toUpperCase()} · ESTIMADO</span>` : `<span style="${MONO}">CORTÓ EL ${fechaCorta(e.corte).toUpperCase()}</span>`;
+    const puedePagar = e.estado !== 'pagada' && (e.faltaMinimo > 0 || e.faltaTotal > 0);
+    return `<div class="bt-fila">${puedePagar ? `<button data-pagar="${c.id}" class="bt-pri">${icon('check', 15)}Pagar</button>` : ''}${editar}</div>
+      <div style="margin-top: 16px; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap"><span style="font-size: 13px; color: rgba(255,255,255,0.7)">${cuandoPago}</span>${etiqueta}</div>
+      <div style="margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+        <div style="padding: 12px 14px; border-radius: 18px; background: rgba(255,255,255,0.05); min-width: 0"><div style="font-size: 12px; color: rgba(255,255,255,0.6)">Pago mínimo</div><div style="margin-top: 4px; font-size: 19px; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${din(e.faltaMinimo)}</div>${e.intereses && e.faltaMinimo > 0 ? `<div style="font-size: 11px; color: rgba(255,255,255,0.5)">incluye ${din(e.intereses)} de interés</div>` : ''}</div>
+        <div style="padding: 12px 14px; border-radius: 18px; background: rgba(255,255,255,0.05); min-width: 0"><div style="font-size: 12px; color: rgba(255,255,255,0.6)">Pago total</div><div style="margin-top: 4px; font-size: 19px; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${din(e.faltaTotal)}</div><div style="font-size: 11px; color: rgba(255,255,255,0.5)">sin intereses nuevos</div></div>
       </div>
       ${usoCupo !== null ? `<div style="margin-top: 14px; display: flex; justify-content: space-between; font-size: 12px; color: rgba(255,255,255,0.6)"><span>Cupo usado ${Math.round(usoCupo * 100)}%</span><span>Disponible ${din(Math.max(0, c.cupo - Math.max(0, deuda)))}</span></div><div style="margin-top: 6px">${barra(Math.min(usoCupo, 1) * 100, usoCupo > 0.8 ? ORO : ACC)}</div>` : ''}
       ${e.detalle.length ? `<details style="margin-top: 12px"><summary style="font-size: 12px; color: #D3B36A; cursor: pointer">Ver de dónde sale el mínimo</summary><div style="margin-top: 8px">${[
         ...(e.compras ? [[`Compras a 1 cuota`, e.compras, 0]] : []),
         ...e.detalle.map(x => [`${x.mov.descripcion || 'Compra'} · cuota ${x.numero} de ${x.mov.cuotas}`, x.capital, x.interes])
       ].map(([n, cap, int]) => `<div style="display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; font-size: 12px; color: rgba(255,255,255,0.75)"><span>${esc(n)}</span><span style="text-align: right; white-space: nowrap">${din(cap)}${int ? `<br><span style="color: rgba(255,255,255,0.5)">+ ${din(int)} interés</span>` : ''}</span></div>`).join('')}</div></details>` : ''}
-    </section>`;
+      ${recientes}`;
   };
+
+  if (!tarjetas.some(x => x.c.id === tarjetaElegida)) tarjetaElegida = tarjetas[0]?.c.id || null;
+  const billetera = () => `<section class="billetera" style="margin-top: 12px; ${CARD}">
+    <div aria-hidden="true" class="bl-luz"></div>
+    <div class="bl-pila" data-pila style="--n: ${tarjetas.length}">${tarjetas.map(plastico).join('')}</div>
+    <div class="bl-det">${tarjetas.map(x => `<div data-det="${x.c.id}"${x.c.id === tarjetaElegida ? '' : ' hidden'}>${tarjetaCard(x)}</div>`).join('')}</div>
+  </section>`;
 
   // ----- datos para los recuadros interactivos -----
   const vista = localStorage.getItem('boaz-fin-vista') || '6';
@@ -216,7 +244,7 @@ async function resumen(el, mes, refrescar) {
     <div class="grid-cuentas">${normales.map(cuentaCard).join('')}</div>
       </div>
       <div class="b-deudas">
-    ${tarjetas.length ? h2('Tarjetas', `<span style="font-size: 13px; color: rgba(255,255,255,0.6)">Debes ${F.cop(tarjetas.reduce((s, x) => s + Math.max(0, x.deuda) * F.tasaDe(t, x.c.moneda), 0))}</span>`) + tarjetas.map(tarjetaCard).join('') : ''}
+    ${tarjetas.length ? h2('Tarjetas', `<span style="font-size: 13px; color: rgba(255,255,255,0.6)">Debes ${F.cop(tarjetas.reduce((s, x) => s + Math.max(0, x.deuda) * F.tasaDe(t, x.c.moneda), 0))}</span>`) + billetera() : ''}
     ${h2('Créditos', `<a href="#/finanzas/creditos" style="font-size: 13px; color: #D3B36A">${creds.length ? 'Ver todo' : '+ Agregar'}</a>`)}
 
     ${credsActivos.length ? `<section style="margin-top: 12px; padding: 0 18px; ${CARD}">${credsActivos.slice(0, 3).map((c, k) => filaCredito(c, pagosCred, k === 0)).join('')}${credsActivos.length > 3 ? `<a href="#/finanzas/creditos" style="display: block; padding: 12px 0; ${LINEA} font-size: 13px; color: #D3B36A">Ver los ${credsActivos.length}</a>` : ''}</section>`
@@ -235,6 +263,25 @@ async function resumen(el, mes, refrescar) {
   el.querySelector('[data-tasas]').onclick = () => abrirTasas({ alGuardar: refrescar });
   el.querySelectorAll('[data-pagar-credito]').forEach(b => b.onclick = () => { const c = creds.find(x => x.id === b.dataset.pagarCredito); abrirPagoCredito({ credito: c, saldoHoy: C.saldo(c, pagosCred), alGuardar: refrescar }); });
   el.querySelectorAll('[data-pagar]').forEach(b => b.onclick = () => { const x = tarjetas.find(x => x.c.id === b.dataset.pagar); abrirPagoTarjeta({ tarjeta: x.c, estado: x.e, alGuardar: refrescar }); });
+  const pila = el.querySelector('[data-pila]');
+  const acomodar = () => {
+    if (!pila) return;
+    const ps = [...pila.children], n = ps.length;
+    const orden = [...ps.filter(p => p.dataset.plast !== tarjetaElegida), ...ps.filter(p => p.dataset.plast === tarjetaElegida)];
+    orden.forEach((p, k) => {
+      const atras = n - 1 - k;
+      p.style.transform = `translateY(${k * 42}px) scale(${1 - atras * 0.05})`;
+      p.style.zIndex = k + 1;
+      p.classList.toggle('frente', atras === 0);
+    });
+    el.querySelectorAll('[data-det]').forEach(d => d.hidden = d.dataset.det !== tarjetaElegida);
+  };
+  acomodar();
+  pila?.querySelectorAll('[data-plast]').forEach(p => p.onclick = () => {
+    if (p.dataset.plast === tarjetaElegida) return abrirCuenta({ cuenta: ctas.find(c => c.id === p.dataset.plast), alGuardar: refrescar });
+    tarjetaElegida = p.dataset.plast; acomodar();
+  });
+  el.querySelectorAll('.bl-det [data-mov]').forEach(b => b.onclick = () => abrirMovimiento({ mov: todos.find(m => m.id === b.dataset.mov), alGuardar: refrescar }));
   P.enlazarFlujo(el);
   el.querySelectorAll('[data-vista]').forEach(b => b.onclick = () => { localStorage.setItem('boaz-fin-vista', b.dataset.vista); refrescar(); });
   el.querySelectorAll('[data-cuadrar]').forEach(b => b.addEventListener('click', () => abrirCuadrar({ ctas, saldos: sal, t, alGuardar: refrescar })));

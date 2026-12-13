@@ -407,3 +407,38 @@ a.ind:hover, .panel a:hover { filter: brightness(1.08); }
 @keyframes nav-entra { from { opacity: 0; transform: translate(-50%, 30px) } to { opacity: 1; transform: translateX(-50%) } }
 .entrando .side { animation: side-entra .7s cubic-bezier(.2,.7,.2,1) .8s both; }
 @keyframes side-entra { from { opacity: 0; transform: translateX(-24px) } to { opacity: 1; transform: none } }
+
+/* ---------- Finanzas · billetera de tarjetas ---------- */
+.billetera { position: relative; isolation: isolate; overflow: hidden; padding: 20px; container-type: inline-size; }
+.bl-luz { position: absolute; z-index: -1; inset: -40% -20% auto; height: 340px; background: radial-gradient(closest-side, rgba(221,197,137,.20), rgba(169,182,119,.07) 60%, transparent); filter: blur(10px); pointer-events: none; }
+.bl-pila { --alto: 196px; position: relative; height: calc(var(--alto) + (var(--n) - 1) * 42px); max-width: 420px; margin: 0 auto; }
+.plastico { position: absolute; left: 0; right: 0; top: 0; height: var(--alto); padding: 16px 18px; box-sizing: border-box; border-radius: 22px; border: 1px solid rgba(255,255,255,.13);
+  box-shadow: 0 -2px 0 rgba(255,255,255,.04) inset, 0 14px 34px rgba(0,0,0,.45); color: #F2F2EE; text-align: left; display: flex; flex-direction: column; overflow: hidden;
+  transform-origin: 50% 0; transition: transform .55s cubic-bezier(.2,.8,.2,1), filter .4s; filter: brightness(.72); cursor: pointer; container-type: inline-size; }
+.plastico.frente { filter: none; }
+.plastico:not(.frente):hover { filter: brightness(.85); }
+.pl-brillo { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 80% at 85% -10%, rgba(255,240,200,.16), transparent 55%), linear-gradient(115deg, transparent 40%, rgba(255,255,255,.05) 50%, transparent 60%); }
+.pl-arriba { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; color: rgba(255,255,255,.75); }
+.pl-nombre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-mini { font-family: 'Geist Mono', monospace; font-size: 11px; color: rgba(255,255,255,.6); white-space: nowrap; transition: opacity .3s; }
+.plastico.frente .pl-mini { opacity: 0; }
+.pl-medio { margin-top: 14px; display: flex; justify-content: space-between; align-items: center; }
+.pl-abajo { margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
+.pl-abajo > span:first-child { display: flex; flex-direction: column; min-width: 0; }
+.pl-etq { font-size: 12px; color: rgba(255,255,255,.65); }
+.pl-monto { font-weight: 300; letter-spacing: -.035em; line-height: 1.1; white-space: nowrap; font-size: clamp(20px, calc((100cqw - 130px) / (var(--n) * 0.58)), 34px); }
+.pl-pill { flex: none; padding: 5px 10px; border-radius: 12px; background: rgba(0,0,0,.3); border: 1px solid rgba(255,255,255,.1); font-family: 'Geist Mono', monospace; font-size: 10px; letter-spacing: .06em; }
+.bt-fila { margin-top: 18px; display: flex; gap: 10px; }
+.bt-fila > button { flex: 1; height: 44px; border-radius: 16px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; }
+.bt-pri { background: var(--olive); color: #10110C; font-weight: 600; }
+.bt-sec { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); color: #F2F2EE; }
+.bl-det { max-width: 420px; margin: 0 auto; }
+@container (min-width: 620px) {
+  .billetera > .bl-pila, .billetera > .bl-det { max-width: none; margin: 0; }
+}
+@media (min-width: 1100px) {
+  .billetera { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .billetera .bl-pila, .billetera .bl-det { max-width: none; margin: 0; }
+  .billetera .bt-fila { margin-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .plastico { transition: none; } }

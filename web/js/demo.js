@@ -50,6 +50,7 @@ function seedFinanzas(h, id) {
     { id: id('c1'), ...U, nombre: 'Ahorros', tipo: 'ahorros', moneda: 'COP', saldo_inicial: 4200000, orden: 1 },
     { id: id('c2'), ...U, nombre: 'Efectivo', tipo: 'efectivo', moneda: 'COP', saldo_inicial: 400000, orden: 2 },
     { id: id('c3'), ...U, nombre: 'Visa', tipo: 'tarjeta', moneda: 'COP', saldo_inicial: 0, orden: 3, cupo: 8000000, dia_corte: 20, dia_pago: 5, interes_ea: 28.5 },
+    { id: id('c4'), ...U, nombre: 'Mastercard', tipo: 'tarjeta', moneda: 'COP', saldo_inicial: 0, orden: 4, cupo: 5000000, dia_corte: 10, dia_pago: 25, interes_ea: 27.9 },
   ];
   const cat = (n, nombre, icono, tope, tipo = 'gasto') => ({ id: id('k' + n), ...U, nombre, icono, tipo, presupuesto_mensual: tope, orden: n });
   const categorias = [
@@ -68,6 +69,8 @@ function seedFinanzas(h, id) {
     mov('gasto', 90000, 'COP', 1, 'k5', 'c1', dm(2), 'Farmacia'),
     mov('gasto', 4200000, 'COP', 1, 'k8', 'c3', addDays(ini, -95), 'Portátil', 12),
     mov('transferencia', 500000, 'COP', 1, null, 'c1', dm(3), 'Pago tarjeta', 1, { cuenta_destino_id: id('c3') }),
+    mov('gasto', 230000, 'COP', 1, 'k6', 'c4', dm(5), 'Tiquetes de bus'),
+    mov('gasto', 89000, 'COP', 1, 'k4', 'c4', dm(1), 'Libros'),
   ];
   // Plan del mes: salario cada domingo, gastos fijos y suscripciones, y 3 meses de historia.
   const Y = Number(h.slice(0, 4)), M = Number(h.slice(5, 7)) - 1;
