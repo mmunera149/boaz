@@ -283,5 +283,77 @@ export function pendientes(recs, movs, t, hoyF = hoy(), dias = 30) {
 export async function cargar(mes = F.mesDe()) {
   const [recs, movs, creds, pagosCred, invs, aportes, cats, t, ctas] = await Promise.all([recurrentes(), F.todosMovimientos(), C.creditos(), C.todosPagos(), F.inversiones(), F.todosAportes(), F.categorias(), F.tasas(), F.cuentas()]);
   const saldos = await F.saldos(ctas, t);
-  return { recs, movs, t, cats, ctas, plan: calcular({ mes, recs, movs, creds, pagosCred, invs, aportes, cats, t, ctas, saldos }) };
+  return { recs, movs, t, cats, ctas, creds, pagosCred, invs, plan: calcular({ mes, recs, movs, creds, pagosCred, invs, aportes, cats, t, ctas, saldos }) };
+}
+
+// ---------- plan por pago: repartir los pagos del mes entre todos tus salarios ----------
+// Cada pago fijo (cuota, arriendo, suscripción…) se divide entre los salarios que te llegan desde
+// que venció la vez anterior hasta que vuelve a vencer. Así, en cada pago apartas un pedacito y
+// ninguna semana se queda sin plata porque le tocó una cuota grande.
+// `desde`: el día en que empezaste a apartar (los salarios de antes no cuentan).
+export function salarioPrincipal(recs, t) {
+  const ings = recs.filter(r => r.activo !== false && r.tipo === 'ingreso');
+  return ings.filter(r => r.clase === 'salario').sort((a, b) => alMes(b, t) - alMes(a, t))[0] || ings.sort((a, b) => alMes(b, t) - alMes(a, t))[0] || null;
+}
+const fechasEntre = (fn, desde, hasta) => {
+  const out = []; let mx = F.mesDe(desde);
+  const fin = F.mesDe(hasta);
+  for (let i = 0; i < 40 && (mx.y < fin.y || (mx.y === fin.y && mx.m <= fin.m)); i++, mx = F.sumarMes(mx, 1)) out.push(...fn(mx));
+  return out.filter(f => f >= desde && f <= hasta).sort();
+};
+export function porPago({ recs, movs, creds, pagosCred, t, ahorroPago = 0, diaADiaMes = 0, desde, hoyF = hoy(), semanas = 8 }) {
+  const sal = salarioPrincipal(recs, t);
+  if (!sal) return null;
+  const valorSal = Number(sal.monto) * F.tasaDe(t, sal.moneda);
+  const pagosMes = alMes(sal, t) / valorSal || 1;              // cuántos salarios llegan al mes en promedio
+  const ini = desde && desde <= hoyF ? desde : hoyF;
+  const lejos = addDays(hoyF, semanas * 7 + 70);
+  // Los salarios: el de esta semana (o el último que llegó) y los que vienen
+  const salarios = fechasEntre(mx => fechasEnMes({ ...sal, creado_en: null }, mx), addDays(hoyF, -40), lejos);
+  const actual = [...salarios].reverse().find(f => f <= hoyF) || salarios.find(f => f > hoyF);
+  const visibles = salarios.filter(f => f >= actual).slice(0, semanas);
+  const fin = visibles[visibles.length - 1] || hoyF;
+
+  // Todo lo que hay que pagar, con sus fechas (desde un ciclo atrás para saber dónde empieza cada ventana)
+  const usados = new Set();
+  const pagos = [];
+  for (const r of recs.filter(r => r.activo !== false && r.tipo === 'gasto')) {
+    const fechas = fechasEntre(mx => fechasEnMes({ ...r, creado_en: null }, mx), addDays(hoyF, -400), addDays(fin, 400));
+    const pagadas = new Set();
+    for (const mx of [F.sumarMes(F.mesDe(hoyF), -1), F.mesDe(hoyF), F.sumarMes(F.mesDe(hoyF), 1)]) for (const o of ocurrencias(r, mx, movs, t, usados)) if (o.mov) pagadas.add(o.fecha);
+    pagos.push({ nombre: r.nombre, ic: iconoClase(r), valor: Number(r.monto) * F.tasaDe(t, r.moneda), fechas, pagadas });
+  }
+  for (const c of creds.filter(c => !c.cerrado && c.sentido !== 'me_deben' && C.cuota(c) > 0 && c.dia_pago)) {
+    const fechas = fechasEntre(mx => [enMes(mx.y, mx.m, Number(c.dia_pago))], addDays(hoyF, -400), addDays(fin, 400));
+    const pagadas = new Set(fechas.filter(f => pagosCred.some(p => p.credito_id === c.id && !p.extra && p.fecha >= addDays(f, -20) && p.fecha <= addDays(f, 10))));
+    const valor = Math.min(C.cuota(c), C.saldo(c, pagosCred) * 1.05) * F.tasaDe(t, c.moneda);
+    pagos.push({ nombre: `Cuota ${c.nombre}`, ic: 'banco', valor, fechas, pagadas, credito: true });
+  }
+
+  // Cada vencimiento se reparte entre los salarios de su ventana (desde el vencimiento anterior)
+  const porFecha = Object.fromEntries(visibles.map(f => [f, []]));
+  const proximos = [];
+  for (const p of pagos) {
+    for (let i = 1; i < p.fechas.length; i++) {
+      const vence = p.fechas[i], antes = p.fechas[i - 1];
+      if (vence < hoyF || p.pagadas.has(vence)) continue;
+      // Los salarios que llegan después del vencimiento anterior y hasta el día que vence
+      let ventana = salarios.filter(f => f > antes && f <= vence && f >= ini);
+      if (!ventana.length) ventana = [[...salarios].reverse().find(f => f <= vence && f >= ini) || actual].filter(Boolean);
+      if (!ventana.length) continue;
+      const parte = p.valor / ventana.length;
+      for (const f of ventana) porFecha[f]?.push({ nombre: p.nombre, ic: p.ic, parte, vence, total: p.valor, n: ventana.length });
+      if (vence <= addDays(hoyF, 45)) proximos.push({ nombre: p.nombre, ic: p.ic, vence, total: p.valor, ventana, parte });
+      if (vence > lejos) break;
+    }
+  }
+  const diaADia = diaADiaMes / pagosMes;
+  const semanasOut = visibles.map(f => {
+    const ap = porFecha[f].sort((a, b) => a.vence.localeCompare(b.vence));
+    const apartar = ap.reduce((s, x) => s + x.parte, 0);
+    return { fecha: f, llega: valorSal, ahorro: ahorroPago, apartar, items: ap, diaADia, libre: valorSal - ahorroPago - apartar - diaADia };
+  });
+  // Lo que en promedio se va al mes en pagos fijos, dividido entre los salarios del mes
+  const promedio = pagos.reduce((s, p) => s + (p.fechas.length > 1 ? p.valor * 365 / 12 / Math.max(1, diffDays(p.fechas[p.fechas.length - 1], p.fechas[0]) / (p.fechas.length - 1)) : 0), 0) / pagosMes;
+  return { sal, valorSal, pagosMes, semanas: semanasOut, proximos: proximos.sort((a, b) => a.vence.localeCompare(b.vence)), promedio, diaADia, ahorroPago, desde: ini };
 }

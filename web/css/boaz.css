@@ -252,6 +252,10 @@ a.ind:hover, .panel a:hover { filter: brightness(1.08); }
   .pl-hero { grid-column: span 7; } .pl-ing { grid-column: span 5; align-self: stretch; }
   .pl-fijos, .pl-dia, .pl-cuotas, .pl-ocio { grid-column: span 6; }
 }
+.pl-sem-grid { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 32px; }
+.pl-sem-sig summary::-webkit-details-marker { display: none; }
+@media (min-width: 700px) { .pl-semana { grid-column: span 2; } }
+@media (min-width: 1100px) { .pl-semana { grid-column: span 12; } .pl-sem-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .plan-leyenda.uno { grid-template-columns: minmax(0, 1fr) !important; }
 
 /* Plan del mes: cuentas de la caja */

@@ -2,6 +2,7 @@
 // el día a día) y cuánto queda libre para ocio. Con recordatorios y registro de pagos en un toque.
 import * as F from '../finanzas.js';
 import * as PL from '../plan.js';
+import * as Cs from '../cosas.js';
 import { esc, icon, hoy, toast, confirmar, openOverlay, fechaCorta, diffDays, parseISO } from '../util.js';
 import { ACC, ORO, ROJO, UP, CARD, MONO, LINEA, h1, h2, volver, mas, chip, barra, nota, linkOro } from './estilo.js';
 import { numero, fmtInput, encabezado, campo, sel, cerrarCon, abrirMovimiento } from './fin-hojas.js';
@@ -55,7 +56,8 @@ const mini = (l, v, s) => `<div style="padding: 10px 12px; border-radius: 16px; 
 // ===================== Pantalla =====================
 export async function renderPlan(el, mesTxt, refrescar) {
   const mes = mesTxt && /^\d{4}-\d{2}$/.test(mesTxt) ? (([y, m]) => ({ y, m: m - 1 }))(mesTxt.split('-').map(Number)) : F.mesDe();
-  const { recs, movs, t, cats, plan: p } = await PL.cargar(mes);
+  const { recs, movs, t, cats, creds, pagosCred, invs, plan: p } = await PL.cargar(mes);
+  const aj = await Cs.ajustes();
   const hoyF = hoy();
   const esActual = p.esActual;
   const sinPlan = !recs.length;
@@ -97,6 +99,10 @@ export async function renderPlan(el, mesTxt, refrescar) {
     <div style="margin-top: 10px">${distribucion(p)}</div>
     <div style="margin-top: 12px; font-size: 12px; line-height: 1.5; color: rgba(255,255,255,0.55)">${p.ingresos.recs.length ? `Entra ${F.cop(p.ingresos.esperado)} de tus ingresos fijos${nSal ? ` (${nSal} ${nSal === 1 ? 'pago' : 'pagos'} este mes)` : ''}${p.ingresos.extra ? ` + ${F.cop(p.ingresos.extra)} extra` : ''}.` : p.ingresos.promIng ? `Sin salario registrado: uso tu promedio de ingresos de los últimos meses.` : 'Agrega tu salario para que el plan sea exacto.'} El día a día usa lo que normalmente gastas${p.diaADia.mesesCon ? ` (promedio de ${p.diaADia.mesesCon} ${p.diaADia.mesesCon === 1 ? 'mes' : 'meses'})` : ''} o tu tope si lo definiste.</div>
   </section>`;
+
+
+  // ----- Cada pago de tu salario -----
+  const semana = await seccionPorPago({ recs, movs, creds, pagosCred, invs, t, p, aj, hoyF });
 
   // ----- Ingresos -----
   const pillSalario = o => {
@@ -208,7 +214,7 @@ export async function renderPlan(el, mesTxt, refrescar) {
     ${PL.sinTabla() ? `<section role="alert" style="margin-top: 14px; padding: 14px 16px; border-radius: 22px; background: rgba(201,162,74,0.12); border: 1px solid rgba(201,162,74,0.45); font-size: 13px; line-height: 1.5">Falta un paso en Supabase para guardar tu salario y tus gastos fijos. Ejecuta el código del plan del mes en el SQL Editor.</section>` : ''}
     ${sinPlan ? `<section style="margin-top: 14px; padding: 18px; border-radius: 24px; border: 1px dashed rgba(255,255,255,0.2); font-size: 14px; line-height: 1.55; color: rgba(255,255,255,0.75)"><b style="font-weight: 500; color: #F2F2EE">Así funciona:</b> agrega lo que entra (tu salario) y lo que sale fijo cada mes (casa, gimnasio, suscripciones). Boaz suma tus cuotas y ahorros, calcula lo que normalmente gastas en el día a día, y lo que sobra es tu plata libre para ocio. Cuando un pago se acerque te lo recuerda, y lo registras con un toque.</section>` : ''}
     <div class="plan-grid">
-      ${hero}${ingresos}${fijos}${cuotas}${diaADia}${ocio}
+      ${hero}${ingresos}${semana.html}${fijos}${cuotas}${diaADia}${ocio}
     </div>
     ${nota('Un pago fijo se marca como pagado cuando registras un gasto con el mismo nombre cerca de su fecha. Con “Pagar” lo registras en un toque, todo o una parte: los abonos se suman hasta completar.')}
   </div>`;
@@ -230,8 +236,83 @@ export async function renderPlan(el, mesTxt, refrescar) {
     if (o) abrirPago({ o, t, alGuardar: refrescar });
   });
   enlazarCalendario(el, p, hoyF);
+  semana.enlazar(el, refrescar);
   el.querySelectorAll('[data-cuadrar]').forEach(b => b.addEventListener('click', async () => { const ctas = await F.cuentas(); abrirCuadrar({ ctas, saldos: await F.saldos(ctas, t), t, alGuardar: refrescar }); }));
   el.querySelector('[data-grupos]')?.addEventListener('click', () => abrirGrupos({ cats, alGuardar: refrescar }));
+}
+
+// ===================== Cada pago de tu salario =====================
+// Reparte los pagos del mes entre todos tus salarios: ahorro, lo que apartas para cada pago que viene,
+// el día a día y lo que queda libre. Así ninguna semana se queda en cero por una cuota grande.
+const COL_PAGO = { ahorro: '#5E6B3A', apartar: ORO, dia: ACC, libre: '#CDD17E' };
+async function seccionPorPago({ recs, movs, creds, pagosCred, invs, t, p, aj, hoyF }) {
+  const sal = PL.salarioPrincipal(recs, t);
+  if (!sal) return { html: '', enlazar() {} };
+  const pagosMes = PL.alMes(sal, t) / (Number(sal.monto) * F.tasaDe(t, sal.moneda)) || 1;
+  const ahorroDef = Math.round(invs.reduce((s2, i) => s2 + (Number(i.aporte_mensual) || 0) * F.tasaDe(t, i.moneda), 0) / pagosMes / 1000) * 1000;
+  const ahorroPago = aj.ahorroPago ?? ahorroDef;
+  const conDia = aj.diaEnPago !== false;
+  // Desde cuándo apartas: el primer salario desde que abriste esto (los de antes no cuentan)
+  let desde = aj.apartarDesde;
+  const r0 = PL.porPago({ recs, movs, creds, pagosCred, t, ahorroPago, diaADiaMes: conDia ? p.diaADia.total : 0, desde: desde || hoyF, hoyF });
+  if (!r0) return { html: '', enlazar() {} };
+  if (!desde) { desde = r0.semanas[0]?.fecha || hoyF; aj.apartarDesde = desde; await Cs.guardarAjustes(aj); }
+  const r = desde === r0.desde ? r0 : PL.porPago({ recs, movs, creds, pagosCred, t, ahorroPago, diaADiaMes: conDia ? p.diaADia.total : 0, desde, hoyF });
+  const [esta, ...siguientes] = r.semanas;
+  if (!esta) return { html: '', enlazar() {} };
+  const fc = f => corto(f).toLowerCase();
+  const fila = (l, v, signo, col, sub = '', attr = '') => `<${attr ? `button type="button" ${attr}` : 'div'} style="width: 100%; text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 11px 0; ${LINEA}; color: #F2F2EE"><span style="display: flex; gap: 10px; align-items: center; min-width: 0"><i style="width: 8px; height: 8px; flex: none; border-radius: 50%; background: ${col}"></i><span style="min-width: 0"><span style="font-size: 14px">${l}</span>${sub ? `<span style="display: block; font-size: 11px; color: rgba(255,255,255,0.5)">${sub}</span>` : ''}</span></span><span style="font-size: 15px; flex: none">${signo}${F.cop(v)}</span></${attr ? 'button' : 'div'}>`;
+  const barraPago = w => {
+    const tot = w.llega || 1, seg = (v, c) => v > 0 ? `<i style="display: block; flex: none; height: 100%; width: ${v / tot * 100}%; background: ${c}"></i>` : '';
+    return `<div style="display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: rgba(255,255,255,0.06)">${seg(w.ahorro, COL_PAGO.ahorro)}${seg(w.apartar, COL_PAGO.apartar)}${seg(w.diaADia, COL_PAGO.dia)}${seg(Math.max(0, w.libre), COL_PAGO.libre)}</div>`;
+  };
+  const items = w => w.items.length ? w.items.map(x => `<div style="display: flex; justify-content: space-between; gap: 10px; padding: 6px 0 6px 18px; font-size: 12px; color: rgba(255,255,255,0.7)"><span style="min-width: 0">${esc(x.nombre)} <span style="color: rgba(255,255,255,0.45)">· vence ${fc(x.vence)} · ${x.n === 1 ? 'todo en este pago' : `1 de ${x.n} partes`}</span></span><span style="flex: none">${F.cop(x.parte)}</span></div>`).join('') : `<div style="padding: 4px 0 6px 18px; font-size: 12px; color: rgba(255,255,255,0.5)">Nada que apartar en este pago.</div>`;
+  const yaLlego = esta.fecha <= hoyF;
+  const libreCol = esta.libre < 0 ? ROJO : '#CDD17E';
+  const grandes = r.proximos.filter(x => x.ventana.length > 1).sort((a, b) => b.total - a.total).slice(0, 4);
+  const html = `<section class="pl-semana" style="padding: 20px; ${CARD}">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px"><h3 style="margin: 0; font-weight: 400; font-size: 17px">Cada pago de tu salario</h3>${linkOro('data-ahorro-pago', 'Ajustar')}</div>
+    <div style="margin-top: 6px; font-size: 12px; line-height: 1.5; color: rgba(255,255,255,0.6)">Tu salario de ${F.cop(r.valorSal)} (${PL.cadaCuanto(sal).toLowerCase()}) se reparte igual siempre: primero el ahorro, luego un pedacito para cada pago que viene, y lo demás es tuyo. Así ninguna semana se queda en cero por una cuota grande.</div>
+    <div class="pl-sem-grid">
+      <div>
+        <div style="margin-top: 18px; ${MONO}">${yaLlego ? 'ESTE PAGO' : 'TU PRÓXIMO PAGO'} · ${corto(esta.fecha).toUpperCase()}</div>
+        <div style="margin-top: 8px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap"><span style="font-weight: 300; font-size: 44px; line-height: 1; letter-spacing: -0.04em; color: ${libreCol}">${F.cop(esta.libre)}</span><span style="font-size: 13px; color: rgba(255,255,255,0.6)">libre para gastar hasta el siguiente pago</span></div>
+        <div style="margin-top: 14px">${barraPago(esta)}</div>
+        <div style="margin-top: 8px">
+          <div style="display: flex; justify-content: space-between; padding: 11px 0; font-size: 14px"><span>Te llega</span><span style="color: ${UP}">+${F.cop(esta.llega)}</span></div>
+          ${fila('Ahorro', esta.ahorro, '−', COL_PAGO.ahorro, esta.ahorro ? 'siempre, apenas llega' : 'toca “Ajustar” para poner cuánto', 'data-ahorro-pago')}
+          ${fila('Apartar para pagos', esta.apartar, '−', COL_PAGO.apartar, `${esta.items.length} ${esta.items.length === 1 ? 'pago' : 'pagos'} que vienen`)}
+          ${items(esta)}
+          ${conDia ? fila('Día a día', esta.diaADia, '−', COL_PAGO.dia, 'comida, transporte… lo normal de una semana') : ''}
+          <div style="display: flex; justify-content: space-between; padding: 12px 0; border-top: 1px solid rgba(255,255,255,0.18); font-size: 14px"><span>Libre</span><span style="font-size: 16px; color: ${libreCol}">${F.cop(esta.libre)}</span></div>
+        </div>
+        ${esta.libre < 0 ? (esta.fecha === desde && esta.items.some(x => x.n === 1)
+          ? `<div role="alert" style="margin-top: 6px; font-size: 13px; line-height: 1.5; color: #D3B36A">Esta primera semana pesa más porque empiezas a apartar con pagos ya encima (${esc(esta.items.filter(x => x.n === 1).map(x => `${x.nombre} el ${fc(x.vence)}`).join(', '))}). Cúbrelos con lo que ya tienes en tus cuentas: desde el siguiente pago todo queda parejo.</div>`
+          : `<div role="alert" style="margin-top: 6px; font-size: 13px; line-height: 1.5; color: ${ROJO}">Este pago no alcanza para todo: faltan ${F.cop(-esta.libre)}. Baja el ahorro de esta semana o usa algo de lo que ya tienes guardado.</div>`) : ''}
+      </div>
+      <div>
+        <div style="margin-top: 18px; ${MONO}">LOS PRÓXIMOS PAGOS</div>
+        <div style="margin-top: 4px">${siguientes.map((w, i) => `<details class="pl-sem-sig" style="${i ? LINEA : ''}"><summary style="list-style: none; cursor: pointer; padding: 11px 0"><div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px"><span style="font-size: 14px">${corto(w.fecha)}</span><span style="font-size: 12px; color: rgba(255,255,255,0.55)">apartas ${F.cop(w.apartar)} · <span style="color: ${w.libre < 0 ? ROJO : '#CDD17E'}">libre ${F.cop(w.libre)}</span></span></div><div style="margin-top: 7px">${barraPago(w)}</div></summary>${items(w)}</details>`).join('')}</div>
+        ${grandes.length ? `<div style="margin-top: 18px; ${MONO}">ASÍ SE CUBREN LOS PAGOS QUE VIENEN</div>
+        <div style="margin-top: 4px">${grandes.map((x, i) => `<div style="padding: 10px 0; ${i ? LINEA : ''}"><div style="display: flex; justify-content: space-between; gap: 10px; font-size: 14px"><span>${esc(x.nombre)}</span><span>${F.cop(x.total)}</span></div><div style="margin-top: 2px; font-size: 12px; line-height: 1.45; color: rgba(255,255,255,0.55)">Vence el ${fc(x.vence)} · ${x.ventana.length} partes de ${F.cop(x.parte)} (pagos del ${x.ventana.map(f => parseISO(f).getDate()).join(', ').replace(/, (\d+)$/, ' y $1')})</div></div>`).join('')}</div>` : ''}
+      </div>
+    </div>
+    ${nota('Lo que apartas, pásalo a otra cuenta o bolsillo apenas llega el salario y úsalo solo para esos pagos. Las primeras semanas puede ser un poco más, porque empezaste a apartar con los pagos ya cerca.')}
+  </section>`;
+  const enlazar = (root, refrescar) => root.querySelectorAll('[data-ahorro-pago]').forEach(b => b.addEventListener('click', () => {
+    const { el, close } = openOverlay(`
+      ${encabezado('CADA PAGO', 'Guardar')}
+      <div class="group mt16">${campo('invest', 'Ahorro de cada pago', `<input name="ahorro" inputmode="decimal" value="${fmtInput(ahorroPago)}" placeholder="0">`)}</div>
+      <p class="tiny faint" style="margin: 8px 4px 0; line-height: 1.5">Lo que guardas sí o sí cada vez que te llega el salario. ${ahorroDef ? `Tus aportes de inversión equivalen a unos ${F.cop(ahorroDef)} por pago.` : ''}</p>
+      <label style="margin-top: 16px; display: flex; align-items: center; gap: 12px; font-size: 14px"><input type="checkbox" name="dia" ${conDia ? 'checked' : ''} style="width: 20px; height: 20px; accent-color: ${ACC}">Restar también el día a día (comida, transporte…)</label>
+      <button type="button" data-reiniciar style="margin-top: 18px; font-size: 13px; color: #D3B36A">Empezar a apartar desde este pago</button>
+      <p class="tiny faint" style="margin: 6px 4px 0; line-height: 1.5">Úsalo si no apartaste en los pagos anteriores: Boaz reparte lo que falta entre los pagos que quedan.</p>`);
+    const sheet = el.querySelector('.sheet');
+    const guardar = async extra => { Object.assign(aj, { ahorroPago: numero(sheet.querySelector('[name=ahorro]').value) || 0, diaEnPago: sheet.querySelector('[name=dia]').checked, ...extra }); await Cs.guardarAjustes(aj); close(); toast('Listo'); refrescar(); };
+    sheet.querySelector('[data-reiniciar]').onclick = () => guardar({ apartarDesde: esta.fecha });
+    cerrarCon(sheet, close, () => guardar({}));
+  }));
+  return { html, enlazar };
 }
 
 // Calendario del mes con los días de pago (verde: entra plata, oro: sale)
