@@ -12,7 +12,9 @@ export const CLASES = [
   ['fijo', 'Gasto fijo', 'gasto', 'hogar'],
   ['suscripcion', 'Suscripción', 'gasto', 'repeat'],
 ];
-export const FRECUENCIAS = [['semanal', 'Cada semana'], ['quincenal', 'Cada quincena'], ['mensual', 'Cada mes'], ['anual', 'Cada año']];
+export const FRECUENCIAS = [['semanal', 'Cada semana'], ['quincenal', 'Cada quincena'], ['mensual', 'Cada mes'], ['anual', 'Cada año'], ['repartido', 'Durante el mes (se va gastando)']];
+// Un gasto que se va dando en el mes (gasolina, mercado): no tiene fecha, se reparte parejo en cada salario.
+export const esRepartido = r => r.frecuencia === 'repartido';
 export const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 export const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 export const iconoClase = r => (CLASES.find(c => c[0] === r.clase) || CLASES[2])[3];
@@ -32,6 +34,7 @@ export function cadaCuanto(r) {
   if (r.frecuencia === 'semanal') return `Cada ${DIAS_SEMANA[Number(r.dia) || 0]}`;
   if (r.frecuencia === 'quincenal') return `Los ${r.dia || 15} y ${r.dia2 || 30} de cada mes`;
   if (r.frecuencia === 'anual') return `Cada año, el ${r.dia || 1} de ${MESES[(Number(r.mes) || 1) - 1]}`;
+  if (esRepartido(r)) return 'Se va gastando en el mes';
   return `Cada mes, el ${r.dia || 1}`;
 }
 
@@ -47,6 +50,7 @@ export function fechasEnMes(r, { y, m }) {
   }
   if (r.frecuencia === 'quincenal') return [...new Set([enMes(y, m, Number(r.dia) || 15), enMes(y, m, Number(r.dia2) || 30)])].sort();
   if (r.frecuencia === 'anual') return (Number(r.mes) || 1) - 1 === m ? [enMes(y, m, Number(r.dia) || 1)] : [];
+  if (esRepartido(r)) return [enMes(y, m, 31)];   // se cuenta al final del mes
   return [enMes(y, m, Number(r.dia) || 1)];
 }
 // Lo que tocaba antes de que lo agregaras ya está reflejado en tus saldos: no se pide ni se cuenta.
@@ -65,9 +69,10 @@ export function coincide(r, m, t) {
   const a = norm(m.descripcion), b = norm(r.nombre);
   if (a && b && (a === b || a.startsWith(b + ' ') || a.startsWith(b))) return true;
   const v = Number(r.monto) * F.tasaDe(t, r.moneda);
+  if (esRepartido(r)) return !!r.categoria_id && m.categoria_id === r.categoria_id;   // cada tanqueada cuenta, sea del valor que sea
   return !!r.categoria_id && m.categoria_id === r.categoria_id && Math.abs(F.montoCop(m) - v) <= v * 0.03;
 }
-const ventana = r => r.frecuencia === 'semanal' ? [3, 3] : r.frecuencia === 'quincenal' ? [6, 6] : [12, 18];
+const ventana = r => r.frecuencia === 'semanal' ? [3, 3] : r.frecuencia === 'quincenal' ? [6, 6] : esRepartido(r) ? [30, 0] : [12, 18];
 
 // Cada fecha del mes con lo que ya registraste. Se puede pagar por partes (300 y luego 200):
 // se suman los pagos hasta completar. `mov` solo existe cuando está completo.
@@ -79,8 +84,9 @@ export function ocurrencias(r, mes, movs, t, usados = new Set()) {
     const a = addDays(fecha, -antes);
     // Los pagos por partes pueden llegar más tarde en el mismo mes
     const fm = F.finMes(F.mesDe(fecha)), b0 = addDays(fecha, despues);
+    const a2 = esRepartido(r) ? F.inicioMes(F.mesDe(fecha)) : a;
     const b = r.frecuencia === 'mensual' || r.frecuencia === 'anual' ? (fm > b0 ? fm : b0) : b0;
-    const cand = movs.filter(m => !usados.has(m.id) && m.fecha >= a && m.fecha <= b && coincide(r, m, t))
+    const cand = movs.filter(m => !usados.has(m.id) && m.fecha >= a2 && m.fecha <= b && coincide(r, m, t))
       .sort((x, y) => Math.abs(diffDays(x.fecha, fecha)) - Math.abs(diffDays(y.fecha, fecha)));
     const pagos = [];
     let pagado = 0;
@@ -238,7 +244,7 @@ export function calcular({ mes, recs, movs, creds, pagosCred, invs, aportes, cat
     const porPagarFijos = fijosPend.reduce((s, o) => s + o.falta, 0);
     const cuotasPend = cuotasCred.filter(x => !x.pagada);
     const tarjetas = ctas.filter(c => c.tipo === 'tarjeta').map(c => ({ c, e: F.estadoTarjeta(c, movs, t, hoyF) }))
-      .filter(x => x.e && x.e.pago <= fin && x.e.faltaTotal > 0).map(x => ({ ...x, valor: x.e.faltaTotal * F.tasaDe(t, x.c.moneda) }));
+      .filter(x => x.e && x.e.pago <= fin && x.e.faltaMinimo > 0).map(x => ({ ...x, valor: x.e.faltaMinimo * F.tasaDe(t, x.c.moneda) }));
     const porPagarCuotas = cuotasPend.reduce((s, x) => s + x.valor, 0) + tarjetas.reduce((s, x) => s + x.valor, 0);
     const ahorroPend = ahorroItems.filter(x => !x.hecho).reduce((s, x) => s + x.valor, 0);
     const diaFalta = necesarios.reduce((s, x) => s + Math.max(0, x.proy - x.gastado), 0);
@@ -271,7 +277,7 @@ export function pendientes(recs, movs, t, hoyF = hoy(), dias = 30) {
   const mes = F.mesDe(hoyF), usados = new Set(), out = [];
   for (const k of [-1, 0, 1]) {
     const mx = F.sumarMes(mes, k);
-    for (const r of recs.filter(r => r.activo !== false)) for (const o of ocurrencias(r, mx, movs, t, usados)) {
+    for (const r of recs.filter(r => r.activo !== false && !esRepartido(r))) for (const o of ocurrencias(r, mx, movs, t, usados)) {
       const d = diffDays(o.fecha, hoyF);
       if (!o.mov && d >= -7 && d <= dias) out.push({ ...o, dias: d });
     }
@@ -317,7 +323,8 @@ export function porPago({ recs, movs, creds, pagosCred, ctas = [], t, ahorroPago
   // Todo lo que hay que pagar, con sus fechas (desde un ciclo atrás para saber dónde empieza cada ventana)
   const usados = new Set();
   const pagos = [];
-  for (const r of recs.filter(r => r.activo !== false && r.tipo === 'gasto')) {
+  const repartidos = recs.filter(r => r.activo !== false && r.tipo === 'gasto' && esRepartido(r));
+  for (const r of recs.filter(r => r.activo !== false && r.tipo === 'gasto' && !esRepartido(r))) {
     const fechas = fechasEntre(mx => fechasEnMes({ ...r, creado_en: null }, mx), addDays(hoyF, -400), addDays(fin, 400));
     const pagadas = new Set();
     for (const mx of [F.sumarMes(F.mesDe(hoyF), -1), F.mesDe(hoyF), F.sumarMes(F.mesDe(hoyF), 1)]) for (const o of ocurrencias(r, mx, movs, t, usados)) if (o.mov) pagadas.add(o.fecha);
@@ -341,7 +348,8 @@ export function porPago({ recs, movs, creds, pagosCred, ctas = [], t, ahorroPago
     const valores = {}, fechas = [];
     // El pago anterior (para saber desde qué salario se empieza a apartar)
     const pAnt = parseISO(e0.pago); fechas.push(enMes(pAnt.getFullYear(), pAnt.getMonth() - 1, Number(c.dia_pago)));
-    if (e0.faltaTotal > 0) { fechas.push(e0.pago); valores[e0.pago] = e0.faltaTotal * tasa; }
+    // Lo que toca pagar: el pago mínimo (compras de contado + la cuota del mes de lo diferido + intereses)
+    if (e0.faltaMinimo > 0) { fechas.push(e0.pago); valores[e0.pago] = e0.faltaMinimo * tasa; }
     // Los meses que siguen: cortes futuros con lo que ya está en cuotas
     let corte = e0.corte;
     for (let k = 0; k < 4; k++) {
@@ -374,7 +382,7 @@ export function porPago({ recs, movs, creds, pagosCred, ctas = [], t, ahorroPago
   }
   const diaADia = diaADiaMes / pagosMes;
   const semanasOut = visibles.map(f => {
-    const ap = porFecha[f].sort((a, b) => a.vence.localeCompare(b.vence));
+    const ap = [...porFecha[f].sort((a, b) => a.vence.localeCompare(b.vence)), ...repartidos.map(r => ({ nombre: r.nombre, ic: iconoClase(r), parte: alMes(r, t) / pagosMes, total: alMes(r, t), durante: true }))];
     const apartar = ap.reduce((s, x) => s + x.parte, 0);
     return { fecha: f, llega: valorSal, ahorro: ahorroPago, apartar, items: ap, diaADia, libre: valorSal - ahorroPago - apartar - diaADia };
   });
@@ -388,7 +396,12 @@ export function faltanDatos({ creds, pagosCred, ctas, movs }) {
   const out = [];
   for (const c of creds.filter(c => !c.cerrado && c.sentido !== 'me_deben' && C.saldo(c, pagosCred) > 0 && !(C.cuota(c) > 0 && c.dia_pago) && !(c.tipo === 'persona' && !(C.cuota(c) > 0) && !c.dia_pago)))
     out.push({ tipo: 'credito', id: c.id, nombre: c.nombre, falta: [!(C.cuota(c) > 0) && 'la cuota mensual', !c.dia_pago && 'el día de pago'].filter(Boolean) });
-  for (const c of ctas.filter(c => c.tipo === 'tarjeta' && (!c.dia_corte || !c.dia_pago) && (Number(c.saldo_inicial) || movs.some(m => m.cuenta_id === c.id))))
-    out.push({ tipo: 'tarjeta', id: c.id, nombre: c.nombre, falta: [!c.dia_corte && 'el día de corte', !c.dia_pago && 'el día de pago'].filter(Boolean) });
+  for (const c of ctas.filter(c => c.tipo === 'tarjeta')) {
+    const falta = [!c.dia_corte && 'el día de corte', !c.dia_pago && 'el día de pago'].filter(Boolean);
+    if (falta.length && !(Number(c.saldo_inicial) || movs.some(m => m.cuenta_id === c.id))) continue;
+    // La deuda que ya traía la tarjeta: hay que saber a cuántas cuotas está para apartar solo la del mes
+    if (Number(c.saldo_inicial)) falta.push(`a cuántas cuotas está la deuda de ${F.dinero(Math.abs(c.saldo_inicial), c.moneda)}`);
+    if (falta.length) out.push({ tipo: 'tarjeta', id: c.id, nombre: c.nombre, falta });
+  }
   return out;
 }

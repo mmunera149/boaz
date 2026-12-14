@@ -101,6 +101,7 @@ export async function abrirCuenta({ cuenta = null, tipo = 'ahorros', alGuardar }
       ${campo('banco', 'Tipo', sel('tipo', TIPOS_CUENTA, c.tipo))}
       ${campo('finanzas', 'Moneda', sel('moneda', F.MONEDAS.map(m => [m, m]), c.moneda))}
       ${tj ? campo('alerta', 'Lo que debes hoy', `<input name="saldo_inicial" inputmode="decimal" value="${fmtInput(Math.abs(numero(c.saldo_inicial)) || '')}" placeholder="0">`)
+        + campo('cuotas', '¿A cuántas cuotas?', sel('cuotas_deuda', [['', 'Elegir'], [1, 'Se paga completa'], ...Array.from({ length: 71 }, (_, i) => [i + 2, `${i + 2} cuotas`])], c.cuotas_deuda || ''))
         : campo('efectivo', 'Saldo inicial', `<input name="saldo_inicial" inputmode="decimal" value="${fmtInput(c.saldo_inicial)}" placeholder="0">`)}
     </div>
     ${tj ? `
@@ -111,7 +112,7 @@ export async function abrirCuenta({ cuenta = null, tipo = 'ahorros', alGuardar }
       ${campo('clock', 'Pagar antes del', sel('dia_pago', dias, c.dia_pago))}
       ${campo('cuotas', 'Interés (% E.A.)', `<input name="interes_ea" inputmode="decimal" value="${fmtInput(c.interes_ea)}" placeholder="Ej: 28,5">`)}
     </div>
-    <p class="tiny faint" style="margin:10px 4px 0;line-height:1.5">Lo que debes hoy es la deuda que ya tenía la tarjeta antes de empezar a registrar compras aquí. El interés lo encuentras en tu extracto como "tasa E.A."${im ? ` · equivale a <span style="color:#D3B36A">${(im * 100).toLocaleString('es-CO', { maximumFractionDigits: 2 })}% al mes</span>` : ''}. Las compras de 1 cuota no pagan interés si pagas el total.</p>`
+    <p class="tiny faint" style="margin:10px 4px 0;line-height:1.5">Lo que debes hoy es la deuda que ya tenía la tarjeta antes de empezar a registrar compras aquí. Si está diferida (por ejemplo a 36 meses), elige las cuotas: así el plan aparta solo la cuota de cada mes y no la deuda completa. El interés lo encuentras en tu extracto como "tasa E.A."${im ? ` · equivale a <span style="color:#D3B36A">${(im * 100).toLocaleString('es-CO', { maximumFractionDigits: 2 })}% al mes</span>` : ''}. Las compras de 1 cuota no pagan interés si pagas el total.</p>`
     : `<p class="tiny faint" style="margin:10px 4px 0;line-height:1.5">El saldo inicial es lo que tenía la cuenta antes de empezar a registrar movimientos.</p>`}
     ${cuenta ? `<button class="btn glass block mt16" data-borrar style="color:var(--text-2)">${icon('trash', 16)} Eliminar cuenta</button>` : ''}`;
   };
@@ -124,8 +125,17 @@ export async function abrirCuenta({ cuenta = null, tipo = 'ahorros', alGuardar }
     const datos = { ...(cuenta ? { id: cuenta.id } : { orden: 99 }), nombre: c.nombre.trim(), tipo: c.tipo, moneda: c.moneda,
       saldo_inicial: tj ? -Math.abs(numero(c.saldo_inicial)) : numero(c.saldo_inicial) };
     if (tj) Object.assign(datos, { cupo: numero(c.cupo) || null, dia_corte: Number(c.dia_corte) || null, dia_pago: Number(c.dia_pago) || null, interes_ea: numero(c.interes_ea) || null });
+    // La deuda que traía, a cuotas: queda como una compra diferida en la tarjeta (el saldo no cambia)
+    const deuda = tj ? Math.abs(numero(c.saldo_inicial)) : 0, nCuotas = Number(c.cuotas_deuda) || 0;
+    if (tj && deuda > 0 && nCuotas) datos.saldo_inicial = 0;
     try {
       const completo = await F.guardarCuentaSegura(datos);
+      if (tj && deuda > 0 && nCuotas) {
+        const id = cuenta?.id || completo?.id || (await F.cuentas()).find(x => x.nombre === datos.nombre && x.tipo === 'tarjeta')?.id;
+        const t = await F.tasas();
+        await F.guardarMovimiento({ tipo: 'gasto', monto: deuda, moneda: c.moneda, tasa: F.tasaDe(t, c.moneda), categoria_id: null, cuenta_id: id, cuenta_destino_id: null, fecha: hoy(), descripcion: 'Deuda que traía la tarjeta', cuotas: nCuotas });
+        F.olvidar();
+      }
       close(); toast(completo ? 'Cuenta guardada' : 'Guardada, pero falta un paso en Supabase para las fechas de la tarjeta'); alGuardar?.();
     } catch (e) { console.error(e); toast('No se pudo guardar'); }
   };

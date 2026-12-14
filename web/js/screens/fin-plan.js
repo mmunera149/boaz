@@ -136,7 +136,8 @@ export async function renderPlan(el, mesTxt, refrescar) {
     const d = pend ? diffDays(pend.fecha, hoyF) : null;
     const tono = pend && d < 0 ? ORO : pend && d <= 3 ? ORO : null;
     const antesPlan = !occ.length && esActual ? PL.fechasEnMes(r, p.mes).filter(f => f < PL.desdeDia(r)) : [];
-    const sub = antesPlan.length ? `Tocaba el ${corto(antesPlan[0]).toLowerCase()}, antes de agregarlo · <span style="color: ${UP}">se dio por pagado</span>`
+    const sub = PL.esRepartido(r) ? (pend ? `Se va gastando · llevas ${F.cop(pend.pagado)} de ${F.cop(pend.esperado)}` : `<span style="color: ${UP}">Completo este mes</span>`)
+      : antesPlan.length ? `Tocaba el ${corto(antesPlan[0]).toLowerCase()}, antes de agregarlo · <span style="color: ${UP}">se dio por pagado</span>`
       : !occ.length ? `${PL.cadaCuanto(r)} · no toca este mes`
       : pagado ? `<span style="color: ${UP}">Pagado</span> · ${PL.cadaCuanto(r).toLowerCase()}`
       : pend.anterior && d >= 0 ? `<span style="color: #D3B36A">Toca ${cuandoDias(d)}</span> · se cubre con la plata del mes anterior`
@@ -147,7 +148,7 @@ export async function renderPlan(el, mesTxt, refrescar) {
       <button data-editar="${r.id}" style="display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; text-align: left; color: #F2F2EE">${chip(pagado ? 'check' : PL.iconoClase(r), 38, 12, pagado ? `color: ${UP}` : tono ? 'color: #D3B36A' : '')}<div style="flex: 1; min-width: 0"><div style="font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${esc(r.nombre)}</div><div style="font-size: 12px; line-height: 1.35; color: rgba(255,255,255,0.55)">${sub}</div></div></button>
       <div style="text-align: right; flex: none"><div style="font-size: 15px">${F.dinero(r.monto, r.moneda)}</div>${pend?.pagado ? `<div style="margin-top: 5px; width: 64px; margin-left: auto">${barra(pct(pend.pagado, pend.esperado), ACC)}</div>` : r.moneda !== 'COP' ? `<div style="font-size: 11px; color: rgba(255,255,255,0.5)">≈ ${F.cop(Number(r.monto) * F.tasaDe(t, r.moneda))}</div>` : ''}</div>
       ${antesPlan.length ? `<button data-nopague="${r.id}|${antesPlan[0]}" style="flex: none; height: 32px; padding: 0 12px; border-radius: 16px; background: rgba(255,255,255,0.08); color: #F2F2EE; font-size: 12px">No lo he pagado</button>` : ''}
-      ${pend ? `<button data-registrar="${r.id}|${pend.fecha}" style="flex: none; height: 32px; padding: 0 14px; border-radius: 16px; ${tono ? `background: ${ACC}; color: #10110C; font-weight: 600` : 'background: rgba(255,255,255,0.08); color: #F2F2EE'}; font-size: 12px">${pend.pagado ? 'Abonar' : 'Pagar'}</button>` : ''}
+      ${pend ? `<button data-registrar="${r.id}|${pend.fecha}" style="flex: none; height: 32px; padding: 0 14px; border-radius: 16px; ${tono ? `background: ${ACC}; color: #10110C; font-weight: 600` : 'background: rgba(255,255,255,0.08); color: #F2F2EE'}; font-size: 12px">${PL.esRepartido(r) ? 'Anotar' : pend.pagado ? 'Abonar' : 'Pagar'}</button>` : ''}
     </div>`;
   };
   const fijosR = p.fijos.recs.filter(r => r.clase !== 'suscripcion');
@@ -283,7 +284,7 @@ async function seccionPorPago({ recs, movs, creds, pagosCred, ctas, invs, t, p, 
     const tot = w.llega || 1, seg = (v, c) => v > 0 ? `<i style="display: block; flex: none; height: 100%; width: ${v / tot * 100}%; background: ${c}"></i>` : '';
     return `<div style="display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: rgba(255,255,255,0.06)">${seg(w.ahorro, COL_PAGO.ahorro)}${seg(w.apartar, COL_PAGO.apartar)}${seg(w.diaADia, COL_PAGO.dia)}${seg(Math.max(0, w.libre), COL_PAGO.libre)}</div>`;
   };
-  const items = w => w.items.length ? w.items.map(x => `<div style="display: flex; justify-content: space-between; gap: 10px; padding: 6px 0 6px 18px; font-size: 12px; color: rgba(255,255,255,0.7)"><span style="min-width: 0">${esc(x.nombre)} <span style="color: rgba(255,255,255,0.45)">· vence ${fc(x.vence)} · ${x.n === 1 ? 'todo en este pago' : `1 de ${x.n} partes`}</span></span><span style="flex: none">${F.cop(x.parte)}</span></div>`).join('') : `<div style="padding: 4px 0 6px 18px; font-size: 12px; color: rgba(255,255,255,0.5)">Nada que apartar en este pago.</div>`;
+  const items = w => w.items.length ? w.items.map(x => `<div style="display: flex; justify-content: space-between; gap: 10px; padding: 6px 0 6px 18px; font-size: 12px; color: rgba(255,255,255,0.7)"><span style="min-width: 0">${esc(x.nombre)} <span style="color: rgba(255,255,255,0.45)">· ${x.durante ? `se va gastando · ${F.cop(x.total)} al mes` : `vence ${fc(x.vence)} · ${x.n === 1 ? 'todo en este pago' : `1 de ${x.n} partes`}`}</span></span><span style="flex: none">${F.cop(x.parte)}</span></div>`).join('') : `<div style="padding: 4px 0 6px 18px; font-size: 12px; color: rgba(255,255,255,0.5)">Nada que apartar en este pago.</div>`;
   const yaLlego = esta.fecha <= hoyF;
   const libreCol = esta.libre < 0 ? ROJO : '#CDD17E';
   const grandes = r.proximos.filter(x => x.ventana.length > 1).sort((a, b) => b.total - a.total).slice(0, 4);
@@ -338,7 +339,7 @@ function eventos(p) {
   const ev = {};
   const add = (fecha, x) => (ev[fecha] ||= []).push(x);
   for (const o of p.ingresos.occ) add(o.fecha, { n: o.r.nombre, v: o.valor, ing: true, ok: !!o.mov });
-  for (const o of p.fijos.occ) add(o.fecha, { n: o.r.nombre, v: o.valor, ok: !!o.mov });
+  for (const o of p.fijos.occ.filter(o => !PL.esRepartido(o.r))) add(o.fecha, { n: o.r.nombre, v: o.valor, ok: !!o.mov });
   for (const x of p.cuotas.creditos) add(x.fecha, { n: `Cuota ${x.c.nombre}`, v: x.valor, ok: x.pagada });
   return ev;
 }
@@ -486,13 +487,14 @@ export async function abrirRecurrente({ rec = null, clase = 'fijo', occ = [], al
     const diaCampo = r.frecuencia === 'semanal' ? campo('cal', 'Día', sel('dia', PL.DIAS_SEMANA.map((d, i) => [i, d.charAt(0).toUpperCase() + d.slice(1)]), r.dia ?? 0))
       : r.frecuencia === 'quincenal' ? campo('cal', 'Días', `<span style="display:flex;gap:8px;align-items:center;justify-content:flex-end">${sel('dia', DIAS_MES, r.dia || 15)}<span class="faint">y</span>${sel('dia2', DIAS_MES, r.dia2 || 30)}</span>`)
       : r.frecuencia === 'anual' ? campo('cal', 'Fecha', `<span style="display:flex;gap:8px;align-items:center;justify-content:flex-end">${sel('dia', DIAS_MES, r.dia || 1)}${sel('mes', PL.MESES.map((m, i) => [i + 1, m]), r.mes || 1)}</span>`)
+      : r.frecuencia === 'repartido' ? ''
       : campo('cal', 'Día del mes', sel('dia', DIAS_MES, r.dia || 1));
     return `
     ${encabezado(rec ? 'EDITAR' : (PL.CLASES.find(c => c[0] === r.clase) || [])[1]?.toUpperCase() || 'NUEVO')}
     <div class="seg mt16" style="font-size: 12px">${PL.CLASES.map(([k, n]) => `<button type="button" data-clase="${k}" class="${r.clase === k ? 'on' : ''}">${{ salario: 'Salario', ingreso: 'Ingreso', fijo: 'Fijo', suscripcion: 'Suscripción' }[k]}</button>`).join('')}</div>
     <input name="nombre" value="${esc(r.nombre || '')}" placeholder="${ph}" ${rec ? '' : 'autofocus'} style="width:100%;margin-top:16px;border:0;background:transparent;font-size:24px;letter-spacing:-0.03em;outline:none;padding:0;color:#F2F2EE">
     <div class="group mt16">
-      ${campo('efectivo', r.clase === 'salario' && r.frecuencia === 'semanal' ? 'Cuánto, cada semana' : r.frecuencia === 'quincenal' ? 'Cuánto, cada quincena' : 'Cuánto', `<input name="monto" inputmode="decimal" value="${esc(r.monto)}" placeholder="0">`)}
+      ${campo('efectivo', r.clase === 'salario' && r.frecuencia === 'semanal' ? 'Cuánto, cada semana' : r.frecuencia === 'quincenal' ? 'Cuánto, cada quincena' : r.frecuencia === 'repartido' ? 'Cuánto, en todo el mes' : 'Cuánto', `<input name="monto" inputmode="decimal" value="${esc(r.monto)}" placeholder="0">`)}
       ${campo('finanzas', 'Moneda', sel('moneda', F.MONEDAS.map(m => [m, m]), r.moneda))}
       ${campo('repeat', 'Cada cuánto', sel('frecuencia', PL.FRECUENCIAS, r.frecuencia))}
       ${diaCampo}
@@ -501,7 +503,7 @@ export async function abrirRecurrente({ rec = null, clase = 'fijo', occ = [], al
       ${campo(tipo === 'ingreso' ? 'ingreso' : 'otros', 'Categoría', sel('categoria_id', [['', r.clase === 'suscripcion' ? 'Suscripciones' : 'Automática'], ...catsTipo.map(c => [c.id, c.nombre])], r.categoria_id))}
       ${campo('banco', tipo === 'ingreso' ? 'Llega a' : 'Sale de', sel('cuenta_id', [['', 'La principal'], ...ctas.map(c => [c.id, c.nombre])], r.cuenta_id))}
     </div>
-    <p class="tiny faint" style="margin:10px 4px 0;line-height:1.5">${r.clase === 'salario' ? 'Si te pagan cada semana, Boaz cuenta cuántos de ese día trae cada mes (hay meses con 5 domingos). Cuando llegue, márcalo con un toque.' : tipo === 'gasto' ? 'Te lo recuerda unos días antes en Finanzas y en Inicio. Cuando lo pagues, tócalo y queda registrado.' : 'Cuando llegue, márcalo con un toque y queda registrado.'}</p>
+    <p class="tiny faint" style="margin:10px 4px 0;line-height:1.5">${r.frecuencia === 'repartido' ? 'Para lo que se va gastando en el mes (gasolina, mercado…): en cada salario se aparta una parte igual. Elige su categoría para que Boaz sume lo que vas gastando.' : r.clase === 'salario' ? 'Si te pagan cada semana, Boaz cuenta cuántos de ese día trae cada mes (hay meses con 5 domingos). Cuando llegue, márcalo con un toque.' : tipo === 'gasto' ? 'Te lo recuerda unos días antes en Finanzas y en Inicio. Cuando lo pagues, tócalo y queda registrado.' : 'Cuando llegue, márcalo con un toque y queda registrado.'}</p>
     ${rec && pagosMes.length ? `<div style="margin-top: 18px; ${MONO}; font-size: 11px; padding: 0 4px">PAGOS REGISTRADOS ESTE MES</div>
     <div class="group mt8">${pagosMes.map(m => `<button type="button" data-mov="${m.id}" class="field" style="width: 100%; text-align: left">${icon('gasto')}<label class="lbl">${esc(m.descripcion || r.nombre)} · ${fechaCorta(m.fecha).toLowerCase()}</label><span style="font-size: 15px">${F.dinero(m.monto, m.moneda)}</span></button>`).join('')}</div>
     <p class="tiny faint" style="margin: 8px 4px 0; line-height: 1.5">¿Uno de estos no era el pago? Tócalo para cambiarle el nombre o eliminarlo.</p>` : ''}
@@ -523,7 +525,10 @@ export async function abrirRecurrente({ rec = null, clase = 'fijo', occ = [], al
       dia: r.dia === '' || r.dia == null ? null : Number(r.dia), dia2: r.frecuencia === 'quincenal' ? Number(r.dia2) || 30 : null, mes: r.frecuencia === 'anual' ? Number(r.mes) || 1 : null,
       categoria_id: r.categoria_id || null, cuenta_id: r.cuenta_id || null,
     };
-    if (!datos.categoria_id) datos.categoria_id = (await PL.categoriaPara(datos).catch(() => null))?.id || null;
+    // Un gasto que se va dando en el mes se reconoce por su categoría: solo se usa una que se llame parecido (Gasolina, Mercado…)
+    const nn = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    if (!datos.categoria_id && datos.frecuencia === 'repartido') datos.categoria_id = cats.find(c => c.tipo === 'gasto' && (nn(c.nombre) === nn(nombre) || nn(c.nombre).includes(nn(nombre)) || nn(nombre).includes(nn(c.nombre))))?.id || null;
+    else if (!datos.categoria_id) datos.categoria_id = (await PL.categoriaPara(datos).catch(() => null))?.id || null;
     try { await PL.guardarRecurrente(datos); close(); toast(rec ? 'Guardado' : tipo === 'ingreso' ? 'Ingreso fijo agregado' : 'Agregado a tu plan'); alGuardar?.(); }
     catch (e) { console.error(e); toast(/recurrentes|relation|schema cache/i.test(e.message || '') ? 'Falta un paso en Supabase para el plan del mes' : 'No se pudo guardar'); }
   };
