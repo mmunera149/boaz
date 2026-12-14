@@ -199,27 +199,41 @@ export function dona(porCat, cats, total) {
 }
 
 // ===================== Próximos pagos (línea de tiempo) =====================
+let ultimo = null;
 export function pagos(items) {
   const dias = 30;
   const visibles = items.slice(0, 5);
+  // Pagos el mismo día o a 1 día se juntan en un solo punto, para que no queden uno encima del otro
+  const grupos = [];
+  for (const x of items) { const g = grupos[grupos.length - 1], d = Math.min(dias, x.dias); if (g && Math.abs(d - Math.min(dias, g[0].dias)) <= 1) g.push(x); else grupos.push([x]); }
+  ultimo = { items, grupos };
   return panel('Próximos pagos', `<span style="${MONO}">30 DÍAS</span>`, items.length ? `
     <div style="position: relative; margin: 18px 6px 0; height: 34px">
       <div style="position: absolute; left: 0; right: 0; top: 15px; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.08)"></div>
       <div style="position: absolute; left: 0; top: 4px; ${MONO}; transform: translate(-2px, -100%)"></div>
       <span style="position: absolute; left: 0; top: 9px; width: 2px; height: 16px; border-radius: 1px; background: #F2F2EE"></span>
-      ${items.map((x, i) => `<button data-pago-i="${i}" title="${esc(x.nombre)} · ${esc(x.cuando)}" style="position: absolute; left: ${Math.max(0, Math.min(dias, x.dias)) / dias * 100}%; top: 10px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: ${x.vencida ? ROJO : x.ingreso ? UP : x.dias <= 5 ? ORO : ACC}; border: 2px solid #0E0E0B"></button>`).join('')}
+      ${grupos.map((g, k) => { const x = g[0], n = g.length, t = n > 1 ? 18 : 14; const c = g.some(y => y.vencida) ? ROJO : g.every(y => y.ingreso) ? UP : x.dias <= 5 ? ORO : ACC; return `<button data-pago-i="${k}" aria-label="${esc(g.map(y => y.nombre).join(', '))} · ${esc(x.cuando)}" style="position: absolute; left: ${Math.max(0, Math.min(dias, x.dias)) / dias * 100}%; top: ${17 - t / 2}px; width: ${t}px; height: ${t}px; margin-left: -${t / 2}px; padding: 0; border-radius: 50%; background: ${c}; border: 2px solid #0E0E0B; font-size: 9px; font-weight: 700; color: #0E0E0B; display: grid; place-items: center">${n > 1 ? n : ''}</button>`; }).join('')}
       <span style="position: absolute; left: 0; bottom: -6px; font-size: 10px; color: rgba(255,255,255,0.5)">Hoy</span><span style="position: absolute; right: 0; bottom: -6px; font-size: 10px; color: rgba(255,255,255,0.5)">${fechaCorta(F.addDays(hoy(), dias)).replace(/^\S+ /, '')}</span>
     </div>
+    <div data-pago-info aria-live="polite" style="display: none; margin-top: 14px; padding: 10px 12px; border-radius: 12px; background: rgba(201,162,74,0.12); font-size: 13px; line-height: 1.6"></div>
     <div style="margin-top: 14px">${visibles.map((x, i) => `<${x.href ? `a href="${x.href}"` : `button ${x.accion}`} data-fila-pago="${i}" style="width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 0; text-align: left; color: #F2F2EE; ${i ? LINEA : ''}">
       <span style="width: 34px; height: 34px; flex: none; border-radius: 11px; display: grid; place-items: center; background: ${x.vencida ? 'rgba(210,105,79,0.16)' : x.ingreso ? 'rgba(140,154,85,0.2)' : x.dias <= 5 ? 'rgba(201,162,74,0.16)' : 'rgba(255,255,255,0.07)'}; color: ${x.vencida ? ROJO : x.ingreso ? UP : x.dias <= 5 ? '#D3B36A' : '#F2F2EE'}">${icon(x.vencida ? 'alerta' : x.icono, 16)}</span>
       <div style="flex: 1; min-width: 0"><div style="font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">${esc(x.nombre)}</div><div style="font-size: 11px; color: ${x.vencida ? ROJO : 'rgba(255,255,255,0.55)'}">${x.cuando}</div></div>
       <span style="font-size: 14px; ${x.ingreso ? `color: ${UP}` : ''}">${x.monto ? (x.ingreso ? '+' : '') + F.dinero(x.monto, x.moneda || 'COP') : ''}</span></${x.href ? 'a' : 'button'}>`).join('')}
-    ${items.length > 5 ? `<div style="padding-top: 8px; font-size: 12px; color: rgba(255,255,255,0.5)">y ${items.length - 5} más</div>` : ''}</div>
+    ${items.length > 5 ? `<a href="#/finanzas/plan" style="display: inline-block; padding: 10px 0 2px; font-size: 13px; color: #D3B36A">Ver los otros ${items.length - 5} →</a>` : ''}</div>
     <div style="margin-top: 10px; padding-top: 10px; ${LINEA} display: flex; justify-content: space-between; font-size: 13px"><span style="color: rgba(255,255,255,0.6)">Total en 30 días</span><span>${F.cop(items.reduce((s, x) => s + (x.montoCop || 0), 0))}</span></div>`
     : `<div style="margin-top: 16px; font-size: 14px; line-height: 1.5; color: rgba(255,255,255,0.6)">No tienes pagos en los próximos 30 días. Agrega tus gastos fijos en el Plan del mes y fechas a tus tarjetas y créditos para verlos aquí.</div>`);
 }
 export function enlazarPagos(root) {
-  root.querySelectorAll('[data-pago-i]').forEach(b => b.onclick = () => { const f = root.querySelector(`[data-fila-pago="${b.dataset.pagoI}"]`); if (f) { f.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); f.animate([{ background: 'rgba(201,162,74,0.18)' }, { background: 'transparent' }], { duration: 900 }); } });
+  const datos = ultimo, info = root.querySelector('[data-pago-info]');
+  root.querySelectorAll('[data-pago-i]').forEach(b => b.onclick = () => {
+    const g = datos?.grupos[+b.dataset.pagoI] || [];
+    if (info && g.length) {
+      info.style.display = 'block';
+      info.innerHTML = g.map(y => `<div style="display: flex; justify-content: space-between; gap: 10px"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">${esc(y.nombre)} <span style="color: rgba(255,255,255,0.55)">· ${y.cuando}</span></span><span style="flex: none">${y.monto ? (y.ingreso ? '+' : '') + F.dinero(y.monto, y.moneda || 'COP') : ''}</span></div>`).join('');
+    }
+    g.forEach(y => { const f = root.querySelector(`[data-fila-pago="${datos.items.indexOf(y)}"]`); if (f) f.animate([{ background: 'rgba(201,162,74,0.18)' }, { background: 'transparent' }], { duration: 900 }); });
+  });
 }
 
 // ===================== Recomendaciones =====================
