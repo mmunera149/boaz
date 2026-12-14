@@ -201,6 +201,8 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   let recargado = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (habia && !recargado) { recargado = true; location.reload(); } });
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+  // Cada vez que vuelves a la app, revisa si hay una versión nueva (no solo al abrirla)
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') navigator.serviceWorker.getRegistration().then(r => r?.update()).catch(() => {}); });
 }
 
 // Pantalla de apertura: el logo se arma y se desvanece cuando la primera pantalla ya está lista.
