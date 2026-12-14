@@ -45,7 +45,7 @@ export async function abrirMovimiento({ mov = null, tipo = 'gasto', alGuardar, p
       ${campo('tarjeta', m.tipo === 'transferencia' ? 'Desde' : 'Cuenta', sel('cuenta_id', ctas.map(c => [c.id, c.nombre]), m.cuenta_id))}
       ${m.tipo === 'transferencia' ? campo('transfer', 'Hacia', sel('cuenta_destino_id', [['', 'Elegir'], ...ctas.map(c => [c.id, c.nombre])], m.cuenta_destino_id)) : ''}
       ${campo('cal', 'Fecha', `<input type="date" name="fecha" value="${m.fecha}">`)}
-      ${m.tipo === 'gasto' ? campo('cuotas', 'Cuotas', sel('cuotas', [[1, '1 (de contado)'], ...[2, 3, 6, 9, 12, 18, 24, 36].map(n => [n, n + ' cuotas'])], m.cuotas)) : ''}
+      ${m.tipo === 'gasto' ? campo('cuotas', 'Cuotas', sel('cuotas', [[1, '1 (de contado)'], ...Array.from({ length: 47 }, (_, i) => [i + 2, (i + 2) + ' cuotas']), ...(m.cuotas > 48 ? [[m.cuotas, m.cuotas + ' cuotas']] : [])], m.cuotas)) : ''}
     </div>
     <button class="btn primary block mt16" data-ok2>${mov ? 'Guardar cambios' : m.tipo === 'gasto' ? 'Guardar gasto' : m.tipo === 'ingreso' ? 'Guardar ingreso' : 'Guardar transferencia'}</button>
     ${mov ? `<button class="btn glass block mt8" data-borrar style="color:var(--text-2)">${icon('trash', 16)} Eliminar</button>` : ''}`;
