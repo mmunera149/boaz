@@ -56,7 +56,8 @@ const mini = (l, v, s) => `<div style="padding: 10px 12px; border-radius: 16px; 
 // ===================== Pantalla =====================
 export async function renderPlan(el, mesTxt, refrescar) {
   const mes = mesTxt && /^\d{4}-\d{2}$/.test(mesTxt) ? (([y, m]) => ({ y, m: m - 1 }))(mesTxt.split('-').map(Number)) : F.mesDe();
-  const { recs, movs, t, cats, creds, pagosCred, invs, plan: p } = await PL.cargar(mes);
+  const { recs, movs, t, cats, ctas, creds, pagosCred, invs, plan: p } = await PL.cargar(mes);
+  const faltan = PL.faltanDatos({ creds, pagosCred, ctas, movs });
   const aj = await Cs.ajustes();
   const hoyF = hoy();
   const esActual = p.esActual;
@@ -102,7 +103,7 @@ export async function renderPlan(el, mesTxt, refrescar) {
 
 
   // ----- Cada pago de tu salario -----
-  const semana = await seccionPorPago({ recs, movs, creds, pagosCred, invs, t, p, aj, hoyF });
+  const semana = await seccionPorPago({ recs, movs, creds, pagosCred, ctas, invs, t, p, aj, hoyF, faltan });
 
   // ----- Ingresos -----
   const pillSalario = o => {
@@ -166,10 +167,12 @@ export async function renderPlan(el, mesTxt, refrescar) {
     ...p.cuotas.creditos.map(x => `<a href="#/finanzas/credito/${x.c.id}" style="display: flex; align-items: center; gap: 12px; padding: 12px 0; color: #F2F2EE">${chip(x.pagada ? 'check' : 'banco', 36, 12, x.pagada ? `color: ${UP}` : '')}<div style="flex: 1; min-width: 0"><div style="font-size: 14px">Cuota ${esc(x.c.nombre)}</div><div style="font-size: 12px; color: ${x.pagada ? UP : 'rgba(255,255,255,0.55)'}">${x.pagada ? 'Pagada' : `Toca el ${corto(x.fecha).toLowerCase()}`}${x.anterior ? ' · sale de la plata del mes anterior' : ''}</div></div><span style="font-size: 14px">${F.cop(x.valor)}</span></a>`),
     ...(p.cuotas.compras ? [`<div style="display: flex; align-items: center; gap: 12px; padding: 12px 0">${chip('cuotas', 36, 12)}<div style="flex: 1; min-width: 0"><div style="font-size: 14px">Compras a cuotas</div><div style="font-size: 12px; color: rgba(255,255,255,0.55)">${p.cuotas.nCompras} ${p.cuotas.nCompras === 1 ? 'compra' : 'compras'} con tarjeta</div></div><span style="font-size: 14px">${F.cop(p.cuotas.compras)}</span></div>`] : []),
     ...(p.fijos.reserva.length || p.cuotas.reserva.length ? [`<div style="padding: 12px 0"><div style="${MONO}">PARA EL INICIO DE ${PL.MESES[p.sig.m].toUpperCase()}</div><div style="margin-top: 4px; font-size: 12px; line-height: 1.45; color: rgba(255,255,255,0.55)">Se pagan antes de tu primer salario${p.primerIngresoSig ? ` (${corto(p.primerIngresoSig).toLowerCase()})` : ''}, así que se guardan de este mes.</div>${[...p.cuotas.reserva.map(x => [`Cuota ${x.c.nombre}`, x.fecha, x.valor, x.pagada]), ...p.fijos.reserva.map(o => [o.r.nombre, o.fecha, o.valor, !!o.mov])].map(([n, f, v, ok]) => `<div style="margin-top: 8px; display: flex; justify-content: space-between; gap: 10px; font-size: 13px"><span>${esc(n)} <span style="color: rgba(255,255,255,0.5)">· ${corto(f).toLowerCase()}</span>${ok ? ` <span style="color: ${UP}">· listo</span>` : ''}</span><span>${F.cop(v)}</span></div>`).join('')}</div>`] : []),
+    ...ctas.filter(c => c.tipo === 'tarjeta').map(c => ({ c, e: F.estadoTarjeta(c, movs, t, hoyF) })).filter(x => x.e && (x.e.faltaTotal > 0 || x.e.vencida)).map(({ c, e }) => `<a href="#/finanzas" style="display: flex; align-items: center; gap: 12px; padding: 12px 0; color: #F2F2EE">${chip('tarjeta', 36, 12, e.vencida ? `color: ${ROJO}` : '')}<div style="flex: 1; min-width: 0"><div style="font-size: 14px">Tarjeta ${esc(c.nombre)}</div><div style="font-size: 12px; color: ${e.vencida ? ROJO : 'rgba(255,255,255,0.55)'}">${e.vencida ? 'Pago vencido' : `Paga el ${corto(e.pago).toLowerCase()}`} · mínimo ${F.dinero(e.faltaMinimo, c.moneda)}</div></div><div style="text-align: right"><div style="font-size: 14px">${F.dinero(e.faltaTotal, c.moneda)}</div><div style="font-size: 11px; color: rgba(255,255,255,0.5)">total</div></div></a>`),
     ...p.ahorro.items.map(x => `<a href="#/finanzas/inversion/${x.i.id}" style="display: flex; align-items: center; gap: 12px; padding: 12px 0; color: #F2F2EE">${chip(x.hecho ? 'check' : 'invest', 36, 12, x.hecho ? `color: ${UP}` : '')}<div style="flex: 1; min-width: 0"><div style="font-size: 14px">Aporte ${esc(x.i.nombre)}</div><div style="font-size: 12px; color: ${x.hecho ? UP : 'rgba(255,255,255,0.55)'}">${x.hecho ? 'Hecho' : 'Ahorro del mes'}</div></div><span style="font-size: 14px">${F.cop(x.valor)}</span></a>`),
   ];
   const cuotas = `<section class="pl-cuotas" style="padding: 20px; ${CARD}">
-    <div style="display: flex; justify-content: space-between; align-items: center"><h3 style="margin: 0; font-weight: 400; font-size: 17px">Cuotas y ahorro</h3><span style="font-size: 13px; color: rgba(255,255,255,0.6)">${F.cop(p.cuotas.total + p.ahorro.total)}</span></div>
+    <div style="display: flex; justify-content: space-between; align-items: center"><h3 style="margin: 0; font-weight: 400; font-size: 17px">Cuotas, tarjetas y ahorro</h3><span style="font-size: 13px; color: rgba(255,255,255,0.6)">${F.cop(p.cuotas.total + p.ahorro.total)}</span></div>
+    ${semana.html ? '' : avisoFaltan(faltan)}
     ${cuotasHtml.length ? `<div style="margin-top: 4px">${cuotasHtml.map((h, i) => i ? h.replace('padding: 12px 0', `padding: 12px 0; ${LINEA}`) : h).join('')}</div>` : `<div style="margin-top: 12px; font-size: 13px; line-height: 1.5; color: rgba(255,255,255,0.6)">Aquí aparecen las cuotas de tus créditos, las compras a cuotas y los aportes de tus inversiones.</div>`}
   </section>`;
 
@@ -237,15 +240,29 @@ export async function renderPlan(el, mesTxt, refrescar) {
   });
   enlazarCalendario(el, p, hoyF);
   semana.enlazar(el, refrescar);
+  enlazarFaltan(el, { creds, ctas, refrescar });
   el.querySelectorAll('[data-cuadrar]').forEach(b => b.addEventListener('click', async () => { const ctas = await F.cuentas(); abrirCuadrar({ ctas, saldos: await F.saldos(ctas, t), t, alGuardar: refrescar }); }));
   el.querySelector('[data-grupos]')?.addEventListener('click', () => abrirGrupos({ cats, alGuardar: refrescar }));
+}
+
+// Aviso: créditos y tarjetas que no se pueden contar porque les falta un dato
+const avisoFaltan = faltan => faltan.length ? `<div role="alert" style="margin-top: 14px; padding: 14px 16px; border-radius: 20px; background: rgba(201,162,74,0.12); border: 1px solid rgba(201,162,74,0.45)">
+  <div style="font-size: 14px; line-height: 1.45">${faltan.length === 1 ? 'Esto no se está contando' : 'Estos no se están contando'} porque les falta un dato:</div>
+  ${faltan.map(x => `<div style="margin-top: 10px; display: flex; align-items: center; gap: 10px"><div style="flex: 1; min-width: 0; font-size: 13px; line-height: 1.4"><b style="font-weight: 500">${x.tipo === 'tarjeta' ? 'Tarjeta ' : ''}${esc(x.nombre)}</b><span style="color: rgba(255,255,255,0.65)"> · falta ${x.falta.join(' y ')}</span></div><button type="button" data-completar="${x.tipo}|${x.id}" style="flex: none; height: 32px; padding: 0 14px; border-radius: 16px; background: ${ACC}; color: #10110C; font-size: 12px; font-weight: 600">Completar</button></div>`).join('')}
+</div>` : '';
+function enlazarFaltan(root, { creds, ctas, refrescar }) {
+  root.querySelectorAll('[data-completar]').forEach(b => b.addEventListener('click', async () => {
+    const [tipo, id] = b.dataset.completar.split('|');
+    if (tipo === 'tarjeta') { const { abrirCuenta } = await import('./fin-hojas.js'); abrirCuenta({ cuenta: ctas.find(c => c.id === id), alGuardar: refrescar }); }
+    else { const { abrirCredito } = await import('./fin-creditos.js'); abrirCredito({ credito: creds.find(c => c.id === id), alGuardar: refrescar }); }
+  }));
 }
 
 // ===================== Cada pago de tu salario =====================
 // Reparte los pagos del mes entre todos tus salarios: ahorro, lo que apartas para cada pago que viene,
 // el día a día y lo que queda libre. Así ninguna semana se queda en cero por una cuota grande.
 const COL_PAGO = { ahorro: '#5E6B3A', apartar: ORO, dia: ACC, libre: '#CDD17E' };
-async function seccionPorPago({ recs, movs, creds, pagosCred, invs, t, p, aj, hoyF }) {
+async function seccionPorPago({ recs, movs, creds, pagosCred, ctas, invs, t, p, aj, hoyF, faltan }) {
   const sal = PL.salarioPrincipal(recs, t);
   if (!sal) return { html: '', enlazar() {} };
   const pagosMes = PL.alMes(sal, t) / (Number(sal.monto) * F.tasaDe(t, sal.moneda)) || 1;
@@ -254,10 +271,10 @@ async function seccionPorPago({ recs, movs, creds, pagosCred, invs, t, p, aj, ho
   const conDia = aj.diaEnPago !== false;
   // Desde cuándo apartas: el primer salario desde que abriste esto (los de antes no cuentan)
   let desde = aj.apartarDesde;
-  const r0 = PL.porPago({ recs, movs, creds, pagosCred, t, ahorroPago, diaADiaMes: conDia ? p.diaADia.total : 0, desde: desde || hoyF, hoyF });
+  const r0 = PL.porPago({ recs, movs, creds, pagosCred, ctas, t, ahorroPago, diaADiaMes: conDia ? p.diaADia.total : 0, desde: desde || hoyF, hoyF });
   if (!r0) return { html: '', enlazar() {} };
   if (!desde) { desde = r0.semanas[0]?.fecha || hoyF; aj.apartarDesde = desde; await Cs.guardarAjustes(aj); }
-  const r = desde === r0.desde ? r0 : PL.porPago({ recs, movs, creds, pagosCred, t, ahorroPago, diaADiaMes: conDia ? p.diaADia.total : 0, desde, hoyF });
+  const r = desde === r0.desde ? r0 : PL.porPago({ recs, movs, creds, pagosCred, ctas, t, ahorroPago, diaADiaMes: conDia ? p.diaADia.total : 0, desde, hoyF });
   const [esta, ...siguientes] = r.semanas;
   if (!esta) return { html: '', enlazar() {} };
   const fc = f => corto(f).toLowerCase();
@@ -273,6 +290,7 @@ async function seccionPorPago({ recs, movs, creds, pagosCred, invs, t, p, aj, ho
   const html = `<section class="pl-semana" style="padding: 20px; ${CARD}">
     <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px"><h3 style="margin: 0; font-weight: 400; font-size: 17px">Cada pago de tu salario</h3>${linkOro('data-ahorro-pago', 'Ajustar')}</div>
     <div style="margin-top: 6px; font-size: 12px; line-height: 1.5; color: rgba(255,255,255,0.6)">Tu salario de ${F.cop(r.valorSal)} (${PL.cadaCuanto(sal).toLowerCase()}) se reparte igual siempre: primero el ahorro, luego un pedacito para cada pago que viene, y lo demás es tuyo. Así ninguna semana se queda en cero por una cuota grande.</div>
+    ${avisoFaltan(faltan)}
     <div class="pl-sem-grid">
       <div>
         <div style="margin-top: 18px; ${MONO}">${yaLlego ? 'ESTE PAGO' : 'TU PRÓXIMO PAGO'} · ${corto(esta.fecha).toUpperCase()}</div>

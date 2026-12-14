@@ -301,7 +301,7 @@ const fechasEntre = (fn, desde, hasta) => {
   for (let i = 0; i < 40 && (mx.y < fin.y || (mx.y === fin.y && mx.m <= fin.m)); i++, mx = F.sumarMes(mx, 1)) out.push(...fn(mx));
   return out.filter(f => f >= desde && f <= hasta).sort();
 };
-export function porPago({ recs, movs, creds, pagosCred, t, ahorroPago = 0, diaADiaMes = 0, desde, hoyF = hoy(), semanas = 8 }) {
+export function porPago({ recs, movs, creds, pagosCred, ctas = [], t, ahorroPago = 0, diaADiaMes = 0, desde, hoyF = hoy(), semanas = 8 }) {
   const sal = salarioPrincipal(recs, t);
   if (!sal) return null;
   const valorSal = Number(sal.monto) * F.tasaDe(t, sal.moneda);
@@ -323,11 +323,35 @@ export function porPago({ recs, movs, creds, pagosCred, t, ahorroPago = 0, diaAD
     for (const mx of [F.sumarMes(F.mesDe(hoyF), -1), F.mesDe(hoyF), F.sumarMes(F.mesDe(hoyF), 1)]) for (const o of ocurrencias(r, mx, movs, t, usados)) if (o.mov) pagadas.add(o.fecha);
     pagos.push({ nombre: r.nombre, ic: iconoClase(r), valor: Number(r.monto) * F.tasaDe(t, r.moneda), fechas, pagadas });
   }
+  const faltan = faltanDatos({ creds, pagosCred, ctas, movs });
   for (const c of creds.filter(c => !c.cerrado && c.sentido !== 'me_deben' && C.cuota(c) > 0 && c.dia_pago)) {
     const fechas = fechasEntre(mx => [enMes(mx.y, mx.m, Number(c.dia_pago))], addDays(hoyF, -400), addDays(fin, 400));
     const pagadas = new Set(fechas.filter(f => pagosCred.some(p => p.credito_id === c.id && !p.extra && p.fecha >= addDays(f, -20) && p.fecha <= addDays(f, 10))));
     const valor = Math.min(C.cuota(c), C.saldo(c, pagosCred) * 1.05) * F.tasaDe(t, c.moneda);
     pagos.push({ nombre: `Cuota ${c.nombre}`, ic: 'banco', valor, fechas, pagadas, credito: true });
+  }
+
+  // Tarjetas de crédito: el próximo pago es lo que debes hoy (el extracto); los meses siguientes,
+  // las cuotas e intereses de las compras a cuotas. Lo que compres de aquí en adelante sale del día a día.
+  for (const c of ctas.filter(c => c.tipo === 'tarjeta')) {
+    if (!c.dia_corte || !c.dia_pago) continue;
+    const e0 = F.estadoTarjeta(c, movs, t, hoyF);
+    if (!e0) continue;
+    const tasa = F.tasaDe(t, c.moneda);
+    const valores = {}, fechas = [];
+    // El pago anterior (para saber desde qué salario se empieza a apartar)
+    const pAnt = parseISO(e0.pago); fechas.push(enMes(pAnt.getFullYear(), pAnt.getMonth() - 1, Number(c.dia_pago)));
+    if (e0.faltaTotal > 0) { fechas.push(e0.pago); valores[e0.pago] = e0.faltaTotal * tasa; }
+    // Los meses que siguen: cortes futuros con lo que ya está en cuotas
+    let corte = e0.corte;
+    for (let k = 0; k < 4; k++) {
+      const d = parseISO(corte); corte = enMes(d.getFullYear(), d.getMonth() + 1, Number(c.dia_corte));
+      const e = F.estadoTarjeta(c, movs, t, corte);
+      if (!e || e.pago <= e0.pago) continue;
+      fechas.push(e.pago); valores[e.pago] = (e.cuotas + e.intereses) * tasa;
+    }
+    const fs = [...new Set(fechas)].sort();
+    pagos.push({ nombre: `Tarjeta ${c.nombre}`, ic: 'tarjeta', valor: 0, valores, fechas: fs, pagadas: new Set(), tarjeta: true, vencida: e0.vencida });
   }
 
   // Cada vencimiento se reparte entre los salarios de su ventana (desde el vencimiento anterior)
@@ -336,14 +360,15 @@ export function porPago({ recs, movs, creds, pagosCred, t, ahorroPago = 0, diaAD
   for (const p of pagos) {
     for (let i = 1; i < p.fechas.length; i++) {
       const vence = p.fechas[i], antes = p.fechas[i - 1];
-      if (vence < hoyF || p.pagadas.has(vence)) continue;
+      const valor = p.valores ? p.valores[vence] || 0 : p.valor;
+      if (valor < 1 || (vence < hoyF && !p.vencida) || p.pagadas.has(vence)) continue;
       // Los salarios que llegan después del vencimiento anterior y hasta el día que vence
       let ventana = salarios.filter(f => f > antes && f <= vence && f >= ini);
       if (!ventana.length) ventana = [[...salarios].reverse().find(f => f <= vence && f >= ini) || actual].filter(Boolean);
       if (!ventana.length) continue;
-      const parte = p.valor / ventana.length;
-      for (const f of ventana) porFecha[f]?.push({ nombre: p.nombre, ic: p.ic, parte, vence, total: p.valor, n: ventana.length });
-      if (vence <= addDays(hoyF, 45)) proximos.push({ nombre: p.nombre, ic: p.ic, vence, total: p.valor, ventana, parte });
+      const parte = valor / ventana.length;
+      for (const f of ventana) porFecha[f]?.push({ nombre: p.nombre, ic: p.ic, parte, vence, total: valor, n: ventana.length });
+      if (vence <= addDays(hoyF, 45)) proximos.push({ nombre: p.nombre, ic: p.ic, vence, total: valor, ventana, parte });
       if (vence > lejos) break;
     }
   }
@@ -354,6 +379,16 @@ export function porPago({ recs, movs, creds, pagosCred, t, ahorroPago = 0, diaAD
     return { fecha: f, llega: valorSal, ahorro: ahorroPago, apartar, items: ap, diaADia, libre: valorSal - ahorroPago - apartar - diaADia };
   });
   // Lo que en promedio se va al mes en pagos fijos, dividido entre los salarios del mes
-  const promedio = pagos.reduce((s, p) => s + (p.fechas.length > 1 ? p.valor * 365 / 12 / Math.max(1, diffDays(p.fechas[p.fechas.length - 1], p.fechas[0]) / (p.fechas.length - 1)) : 0), 0) / pagosMes;
-  return { sal, valorSal, pagosMes, semanas: semanasOut, proximos: proximos.sort((a, b) => a.vence.localeCompare(b.vence)), promedio, diaADia, ahorroPago, desde: ini };
+  const promedio = pagos.filter(p => !p.valores).reduce((s, p) => s + (p.fechas.length > 1 ? p.valor * 365 / 12 / Math.max(1, diffDays(p.fechas[p.fechas.length - 1], p.fechas[0]) / (p.fechas.length - 1)) : 0), 0) / pagosMes;
+  return { sal, valorSal, pagosMes, semanas: semanasOut, proximos: proximos.sort((a, b) => a.vence.localeCompare(b.vence)), promedio, diaADia, ahorroPago, desde: ini, faltan };
+}
+
+// Créditos y tarjetas a los que les falta un dato para poder contarlos en el plan (se avisan, no se ignoran en silencio)
+export function faltanDatos({ creds, pagosCred, ctas, movs }) {
+  const out = [];
+  for (const c of creds.filter(c => !c.cerrado && c.sentido !== 'me_deben' && C.saldo(c, pagosCred) > 0 && !(C.cuota(c) > 0 && c.dia_pago) && !(c.tipo === 'persona' && !(C.cuota(c) > 0) && !c.dia_pago)))
+    out.push({ tipo: 'credito', id: c.id, nombre: c.nombre, falta: [!(C.cuota(c) > 0) && 'la cuota mensual', !c.dia_pago && 'el día de pago'].filter(Boolean) });
+  for (const c of ctas.filter(c => c.tipo === 'tarjeta' && (!c.dia_corte || !c.dia_pago) && (Number(c.saldo_inicial) || movs.some(m => m.cuenta_id === c.id))))
+    out.push({ tipo: 'tarjeta', id: c.id, nombre: c.nombre, falta: [!c.dia_corte && 'el día de corte', !c.dia_pago && 'el día de pago'].filter(Boolean) });
+  return out;
 }
