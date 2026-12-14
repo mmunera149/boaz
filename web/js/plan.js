@@ -84,7 +84,9 @@ export function ocurrencias(r, mes, movs, t, usados = new Set()) {
     const a = addDays(fecha, -antes);
     // Los pagos por partes pueden llegar más tarde en el mismo mes
     const fm = F.finMes(F.mesDe(fecha)), b0 = addDays(fecha, despues);
-    const a2 = esRepartido(r) ? F.inicioMes(F.mesDe(fecha)) : a;
+    // Un pago mensual hecho con anticipación (desde el 1.º del mes) también cuenta
+    const ini = F.inicioMes(F.mesDe(fecha));
+    const a2 = esRepartido(r) || ((r.frecuencia === 'mensual' || r.frecuencia === 'anual') && ini < a) ? ini : a;
     const b = r.frecuencia === 'mensual' || r.frecuencia === 'anual' ? (fm > b0 ? fm : b0) : b0;
     const cand = movs.filter(m => !usados.has(m.id) && m.fecha >= a2 && m.fecha <= b && coincide(r, m, t))
       .sort((x, y) => Math.abs(diffDays(x.fecha, fecha)) - Math.abs(diffDays(y.fecha, fecha)));
@@ -326,9 +328,11 @@ export function porPago({ recs, movs, creds, pagosCred, ctas = [], t, ahorroPago
   const repartidos = recs.filter(r => r.activo !== false && r.tipo === 'gasto' && esRepartido(r));
   for (const r of recs.filter(r => r.activo !== false && r.tipo === 'gasto' && !esRepartido(r))) {
     const fechas = fechasEntre(mx => fechasEnMes({ ...r, creado_en: null }, mx), addDays(hoyF, -400), addDays(fin, 400));
-    const pagadas = new Set();
-    for (const mx of [F.sumarMes(F.mesDe(hoyF), -1), F.mesDe(hoyF), F.sumarMes(F.mesDe(hoyF), 1)]) for (const o of ocurrencias(r, mx, movs, t, usados)) if (o.mov) pagadas.add(o.fecha);
-    pagos.push({ nombre: r.nombre, ic: iconoClase(r), valor: Number(r.monto) * F.tasaDe(t, r.moneda), fechas, pagadas });
+    const pagadas = new Set(), abonos = {};
+    for (const mx of [F.sumarMes(F.mesDe(hoyF), -1), F.mesDe(hoyF), F.sumarMes(F.mesDe(hoyF), 1)]) for (const o of ocurrencias(r, mx, movs, t, usados)) {
+      if (o.mov) pagadas.add(o.fecha); else if (o.pagado > 0) abonos[o.fecha] = { pagado: o.pagado, falta: o.falta };
+    }
+    pagos.push({ nombre: r.nombre, ic: iconoClase(r), valor: Number(r.monto) * F.tasaDe(t, r.moneda), fechas, pagadas, abonos });
   }
   const faltan = faltanDatos({ creds, pagosCred, ctas, movs });
   for (const c of creds.filter(c => !c.cerrado && c.sentido !== 'me_deben' && C.cuota(c) > 0 && c.dia_pago)) {
@@ -368,21 +372,32 @@ export function porPago({ recs, movs, creds, pagosCred, ctas = [], t, ahorroPago
   for (const p of pagos) {
     for (let i = 1; i < p.fechas.length; i++) {
       const vence = p.fechas[i], antes = p.fechas[i - 1];
-      const valor = p.valores ? p.valores[vence] || 0 : p.valor;
+      const abono = p.abonos?.[vence];
+      const valor = abono ? abono.falta : p.valores ? p.valores[vence] || 0 : p.valor;
       if (valor < 1 || (vence < hoyF && !p.vencida) || p.pagadas.has(vence)) continue;
-      // Los salarios que llegan después del vencimiento anterior y hasta el día que vence
-      let ventana = salarios.filter(f => f > antes && f <= vence && f >= ini);
+      // Los salarios que llegan después del vencimiento anterior y hasta el día que vence.
+      // Si ya abonaste una parte, lo que falta se reparte desde este pago.
+      let ventana = salarios.filter(f => f > antes && f <= vence && f >= (abono ? actual : ini));
       if (!ventana.length) ventana = [[...salarios].reverse().find(f => f <= vence && f >= ini) || actual].filter(Boolean);
       if (!ventana.length) continue;
       const parte = valor / ventana.length;
-      for (const f of ventana) porFecha[f]?.push({ nombre: p.nombre, ic: p.ic, parte, vence, total: valor, n: ventana.length });
+      for (const f of ventana) porFecha[f]?.push({ nombre: p.nombre, ic: p.ic, parte, vence, total: valor, n: ventana.length, abonado: abono?.pagado || 0 });
       if (vence <= addDays(hoyF, 45)) proximos.push({ nombre: p.nombre, ic: p.ic, vence, total: valor, ventana, parte });
       if (vence > lejos) break;
     }
   }
   const diaADia = diaADiaMes / pagosMes;
   const semanasOut = visibles.map(f => {
-    const ap = [...porFecha[f].sort((a, b) => a.vence.localeCompare(b.vence)), ...repartidos.map(r => ({ nombre: r.nombre, ic: iconoClase(r), parte: alMes(r, t) / pagosMes, total: alMes(r, t), durante: true }))];
+    const ap = [...porFecha[f].sort((a, b) => a.vence.localeCompare(b.vence)), ...repartidos.map(r => {
+      const total = alMes(r, t);
+      // Este mes: lo que falta (ya descontado lo que gastaste), repartido en los salarios que quedan del mes
+      if (f.slice(0, 7) === hoyF.slice(0, 7)) {
+        const o = ocurrencias(r, F.mesDe(hoyF), movs, t, new Set())[0];
+        const quedan = salarios.filter(x => x >= actual && x.slice(0, 7) === hoyF.slice(0, 7)).length || 1;
+        return { nombre: r.nombre, ic: iconoClase(r), parte: (o ? o.falta : total) / quedan, total, durante: true, gastado: o?.pagado || 0 };
+      }
+      return { nombre: r.nombre, ic: iconoClase(r), parte: total / pagosMes, total, durante: true };
+    })];
     const apartar = ap.reduce((s, x) => s + x.parte, 0);
     return { fecha: f, llega: valorSal, ahorro: ahorroPago, apartar, items: ap, diaADia, libre: valorSal - ahorroPago - apartar - diaADia };
   });
