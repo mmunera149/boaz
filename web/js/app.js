@@ -3,7 +3,7 @@ import { icon, LOGO, esc, toast, closeOverlay } from './util.js';
 import { pasarPendientes } from './tareas.js';
 import { renderInicio } from './screens/inicio.js';
 import { renderAgenda } from './screens/agenda.js';
-import { renderLogin, renderNuevaClave } from './screens/login.js';
+import { renderLogin, renderNuevaClave, renderDosPasos } from './screens/login.js';
 import * as Cd from './candado.js';
 import { animarContenido } from './animar.js';
 import { renderBuscar } from './screens/buscar.js';
@@ -127,6 +127,12 @@ async function route() {
     document.querySelector('.nav')?.remove(); document.querySelector('.side')?.remove();
     rutaPrevia = null; Cd.sinSesion();
     return renderLogin(app, () => { location.hash = '#/inicio'; start(true); });
+  }
+  // Sesión abierta solo con contraseña pero la cuenta tiene verificación en dos pasos: falta el código
+  if ((await db.dosPasos().catch(() => ({}))).falta) {
+    document.querySelector('.nav')?.remove(); document.querySelector('.side')?.remove();
+    rutaPrevia = null;
+    return renderDosPasos(app, () => { location.hash = '#/inicio'; start(true); });
   }
   if (db.estado.recuperando) {
     document.querySelector('.nav')?.remove(); document.querySelector('.side')?.remove();

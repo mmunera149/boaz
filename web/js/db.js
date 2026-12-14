@@ -164,6 +164,36 @@ export async function cambiarClave(password) {
   estado.recuperando = false;
 }
 export async function signOut() { if (!DEMO) await sb.auth.signOut(); }
+// ---------- verificación en dos pasos (código de 6 números de una app como Contraseñas de Apple) ----------
+const factorListo = async () => { const { data, error } = await sb.auth.mfa.listFactors(); if (error) throw error; return data.totp[0] || null; };
+export async function dosPasos() {
+  if (DEMO) return { activa: false, falta: false };
+  const { data, error } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (error) throw error;
+  return { activa: data.nextLevel === 'aal2', falta: data.nextLevel === 'aal2' && data.currentLevel !== 'aal2' };
+}
+export async function dosPasosVerificar(code) {
+  const f = await factorListo(); if (!f) return;
+  const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: f.id, code }); if (error) throw error;
+}
+export async function dosPasosEmpezar() {
+  // Si quedó un intento a medias, se borra antes de empezar otro
+  const { data } = await sb.auth.mfa.listFactors();
+  for (const x of (data?.all || []).filter(x => x.status !== 'verified')) await sb.auth.mfa.unenroll({ factorId: x.id });
+  const r = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Boaz', issuer: 'Boaz' });
+  if (r.error) throw r.error;
+  // El QR llega como SVG sin codificar: se codifica para que el navegador siempre lo muestre
+  const svg = r.data.totp.qr_code.replace(/^data:image\/svg\+xml;[^,]*,/, '');
+  const qr = svg.startsWith('<') ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) : r.data.totp.qr_code;
+  return { id: r.data.id, qr, secreto: r.data.totp.secret, uri: r.data.totp.uri };
+}
+export async function dosPasosConfirmar(factorId, code) { const { error } = await sb.auth.mfa.challengeAndVerify({ factorId, code }); if (error) throw error; }
+export async function dosPasosQuitar(code) {
+  const f = await factorListo(); if (!f) return;
+  const v = await sb.auth.mfa.challengeAndVerify({ factorId: f.id, code }); if (v.error) throw v.error;
+  const { error } = await sb.auth.mfa.unenroll({ factorId: f.id }); if (error) throw error;
+  await sb.auth.refreshSession();
+}
 // Cierra la sesión en todos los dispositivos (invalida todas las sesiones de la cuenta)
 export async function signOutTodos() { if (DEMO) return; const { error } = await sb.auth.signOut({ scope: 'global' }); if (error) throw error; }
 export async function resetPassword(email) {

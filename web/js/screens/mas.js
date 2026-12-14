@@ -4,7 +4,7 @@ import * as C from '../cosas.js';
 import { esc, icon, hoy, toast, confirmar, addDays, weekStart, diffDays } from '../util.js';
 import { ACC, CARD, MONO, LINEA, h1, h2, nota } from './estilo.js';
 import { cabeza, vacio, errorV, conScroll, abrirForm } from './vida-form.js';
-import { abrirSeguridad, resumenBloqueo, salirDeTodos } from './seguridad.js';
+import { abrirSeguridad, resumenBloqueo, salirDeTodos, estadoDosPasos, abrirDosPasos } from './seguridad.js';
 
 // Todas las secciones de la app: [clave, nombre, ruta, ícono]
 export const MODULOS = [
@@ -91,6 +91,7 @@ export async function cerrarSesion(refrescar) {
 
 // ===================== Configuración (apartado propio) =====================
 export async function renderConfiguracion(el, resto, refrescar) {
+  const dos = db.DEMO ? { activa: false } : await estadoDosPasos();
   const fila = (attr, ic, t, sub, i) => `<${attr.startsWith('href') ? 'a' : 'button'} ${attr} style="width: 100%; text-align: left; display: flex; align-items: center; gap: 12px; padding: 13px 0; color: #F2F2EE; ${i ? LINEA : ''}"><span style="width: 36px; height: 36px; flex: none; border-radius: 12px; background: rgba(255,255,255,0.07); display: grid; place-items: center">${icon(ic, 17)}</span><span style="flex: 1; font-size: 15px">${t}</span>${sub ? `<span style="font-size: 12px; color: rgba(255,255,255,0.5); text-align: right">${sub}</span>` : ''}<span style="opacity: .4">${icon('next', 14)}</span></${attr.startsWith('href') ? 'a' : 'button'}>`;
   el.innerHTML = `<div class="screen vd mas-cfg">
     ${cabeza('Configuración', { nuevo: '' })}
@@ -108,7 +109,8 @@ export async function renderConfiguracion(el, resto, refrescar) {
     <div style="margin-top: 22px; ${MONO}">SEGURIDAD</div>
     <section style="margin-top: 10px; padding: 2px 18px; ${CARD}">
       ${fila('data-candado', 'candado', 'Bloqueo con código', resumenBloqueo(), 0)}
-      ${db.DEMO ? '' : fila('data-salir-todos', 'escudo', 'Cerrar sesión en todos lados', 'Si perdiste un dispositivo o crees que alguien entró', 1)}
+      ${db.DEMO ? '' : fila('data-dos-pasos', 'escudo', 'Verificación en dos pasos', dos.activa ? 'Activada' : 'Desactivada · muy recomendada', 1)}
+      ${db.DEMO ? '' : fila('data-salir-todos', 'logout', 'Cerrar sesión en todos lados', 'Si perdiste un dispositivo o crees que alguien entró', 1)}
     </section>
     <div style="margin-top: 22px; ${MONO}">CUENTA</div>
     <section style="margin-top: 10px; padding: 2px 18px; ${CARD}">
@@ -123,6 +125,7 @@ export async function renderConfiguracion(el, resto, refrescar) {
   el.querySelector('[data-salir]').addEventListener('click', () => cerrarSesion(refrescar));
   el.querySelector('[data-candado]').addEventListener('click', () => abrirSeguridad(refrescar));
   el.querySelector('[data-salir-todos]')?.addEventListener('click', salirDeTodos);
+  el.querySelector('[data-dos-pasos]')?.addEventListener('click', () => abrirDosPasos(dos.activa, refrescar));
 }
 
 // ===================== Papelera =====================

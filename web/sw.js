@@ -1,6 +1,6 @@
 // Guarda los archivos de la app para que abra rápido y sin conexión.
 // Los datos (Supabase) siempre van por la red.
-const VERSION = 'boaz-v64';
+const VERSION = 'boaz-v65';
 const ARCHIVOS = ['./', 'index.html', 'js/vendor/supabase.js', 'js/candado.js', 'js/screens/seguridad.js', 'css/boaz.css', 'manifest.webmanifest', 'icons/icon-192.png',
   'js/app.js', 'js/animar.js', 'js/config.js', 'js/db.js', 'js/util.js', 'js/demo.js', 'js/frases.js', 'js/tareas.js',
   'js/screens/inicio.js', 'js/screens/agenda.js', 'js/screens/tarea.js', 'js/screens/rapido.js', 'js/screens/login.js', 'js/screens/otros.js',

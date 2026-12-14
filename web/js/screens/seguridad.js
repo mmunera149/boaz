@@ -76,3 +76,53 @@ export async function salirDeTodos() {
   try { await db.signOutTodos(); location.reload(); }
   catch (e) { console.error(e); toast('No se pudo. Revisa tu conexión e intenta otra vez.'); }
 }
+
+// ---------- Verificación en dos pasos ----------
+export async function estadoDosPasos() { try { return await db.dosPasos(); } catch { return { activa: false }; } }
+
+export async function abrirDosPasos(activa, refrescar) {
+  if (activa) {
+    const { el, close } = openOverlay(`
+      <div class="between mt12"><span style="width: 60px"></span><span style="${MONO}; font-size: 11px">DOS PASOS</span><button style="width: 60px; text-align: right; font-size: 15px; color: #D3B36A" data-cerrar>Listo</button></div>
+      <p style="margin: 16px 2px 0; font-size: 14px; line-height: 1.55">Está <b style="font-weight: 500; color: ${ACC}">activada</b>. Para entrar en un dispositivo nuevo necesitas tu contraseña y el código de 6 números de tu app de códigos.</p>
+      <div style="margin-top: 18px; padding: 14px 16px; border-radius: 18px; background: rgba(255,255,255,0.05)">
+        <div style="font-size: 13px; color: rgba(255,255,255,0.65)">Para desactivarla, escribe el código que aparece ahora:</div>
+        <input class="input" data-code inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="margin-top: 10px; width: 100%; font-size: 22px; letter-spacing: .3em; text-align: center">
+        <button class="btn glass" data-quitar style="margin-top: 10px; width: 100%; color: #D2694F">Desactivar</button>
+      </div>`, { onClose: refrescar });
+    el.querySelector('[data-cerrar]').addEventListener('click', close);
+    el.querySelector('[data-quitar]').addEventListener('click', async () => {
+      const code = el.querySelector('[data-code]').value.replace(/\D/g, '');
+      if (code.length !== 6) return toast('El código tiene 6 números');
+      if (!(await confirmar('¿Desactivar la verificación en dos pasos? Tu cuenta quedará protegida solo con la contraseña.', 'Desactivar'))) return;
+      try { await db.dosPasosQuitar(code); toast('Verificación en dos pasos desactivada'); refrescar(); }
+      catch { toast('Código incorrecto o vencido'); }
+    });
+    return;
+  }
+  let f;
+  try { f = await db.dosPasosEmpezar(); }
+  catch (e) { console.error(e); return toast('No se pudo empezar. Revisa tu conexión.', 3200); }
+  const grupos = f.secreto.replace(/(.{4})/g, '$1 ').trim();
+  const { el, close } = openOverlay(`
+    <div class="between mt12"><button class="muted" data-cancel style="font-size:15px">Cancelar</button><span style="${MONO}; font-size: 11px">DOS PASOS</span><span style="width: 60px"></span></div>
+    <p style="margin: 16px 2px 0; font-size: 14px; line-height: 1.55">Así, aunque alguien sepa tu contraseña, no puede entrar sin el código que cambia cada 30 segundos en tu celular.</p>
+    <div style="margin-top: 16px; ${MONO}">1 · GUARDA BOAZ EN TU APP DE CÓDIGOS</div>
+    <a href="${f.uri.replace(/"/g, '%22')}" class="btn primary" style="margin-top: 10px; width: 100%; display: flex; justify-content: center; gap: 8px">${icon('candado', 17)}Agregar a Contraseñas</a>
+    <p class="tiny faint" style="margin: 8px 2px 0; line-height: 1.5">En el iPhone abre la app Contraseñas y guarda el código ahí (también te aparece en el iPad y el Mac). Si estás en otro dispositivo, escanea esto con la cámara del iPhone:</p>
+    <div style="margin: 12px auto 0; width: 176px; height: 176px; padding: 10px; border-radius: 16px; background: #fff"><img src="${f.qr}" alt="Código QR para tu app de códigos" width="156" height="156" style="display: block"></div>
+    <p class="tiny faint" style="margin: 10px 2px 0; text-align: center; line-height: 1.5">O escribe esta clave a mano:<br><span data-secreto style="font-family: 'Geist Mono', monospace; font-size: 13px; color: #F2F2EE; user-select: all; word-break: break-all">${grupos}</span></p>
+    <div style="margin-top: 18px; ${MONO}">2 · ESCRIBE EL CÓDIGO QUE TE APARECE</div>
+    <input class="input" data-code inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="margin-top: 10px; width: 100%; font-size: 22px; letter-spacing: .3em; text-align: center">
+    <button class="btn primary" data-activar style="margin-top: 12px; width: 100%">Activar</button>
+    <div style="height: 8px"></div>`, { onClose: refrescar });
+  el.querySelector('[data-cancel]').addEventListener('click', close);
+  const activar = async () => {
+    const code = el.querySelector('[data-code]').value.replace(/\D/g, '');
+    if (code.length !== 6) return toast('El código tiene 6 números');
+    try { await db.dosPasosConfirmar(f.id, code); close(); toast('Listo: verificación en dos pasos activada', 3200); }
+    catch { toast('Código incorrecto o vencido. Usa el que aparece ahora.', 3200); }
+  };
+  el.querySelector('[data-activar]').addEventListener('click', activar);
+  el.querySelector('[data-code]').addEventListener('input', e => { if (e.target.value.replace(/\D/g, '').length === 6) activar(); });
+}
