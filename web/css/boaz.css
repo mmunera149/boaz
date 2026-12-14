@@ -549,3 +549,26 @@ a[aria-label="Mes anterior"]::after, a[aria-label="Mes siguiente"]::after, a[ari
 .item-nuevo { animation: item-nuevo 1.4s cubic-bezier(.2,.8,.2,1); border-radius: 16px; }
 @keyframes item-nuevo { 0% { opacity: 0; transform: translateY(-8px) scale(.98); box-shadow: 0 0 0 0 rgba(201,162,74,0) } 30% { opacity: 1; transform: none; box-shadow: 0 0 0 3px rgba(201,162,74,.45), 0 0 24px rgba(201,162,74,.25) } 100% { box-shadow: 0 0 0 0 rgba(201,162,74,0) } }
 @media (prefers-reduced-motion: reduce) { .item-nuevo { animation: none; } }
+
+/* ===== Bloqueo con código / Face ID ===== */
+.candado { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom)); background: radial-gradient(120% 80% at 50% 0%, #1B1D13 0%, #0A0A08 60%, #070707 100%); color: #F2F2EE; overflow-y: auto; animation: cd-entra .22s ease-out; }
+.candado.cd-fuera { opacity: 0; transition: opacity .25s ease; }
+@keyframes cd-entra { from { opacity: 0 } }
+.cd-caja { width: 100%; max-width: 320px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.cd-logo { margin-bottom: 18px; }
+.cd-titulo { margin: 0; font-size: 22px; font-weight: 400; letter-spacing: -0.02em; }
+.cd-sub { margin: 8px 0 0; min-height: 20px; font-size: 14px; line-height: 1.4; color: rgba(255,255,255,0.6); }
+.cd-puntos { margin: 26px 0 30px; display: flex; gap: 16px; }
+.cd-puntos i { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.45); transition: background .12s, border-color .12s; }
+.cd-puntos i.on { background: #C9A24A; border-color: #C9A24A; }
+.cd-puntos.cd-mal { animation: cd-tiembla .42s; }
+.cd-puntos.cd-mal i { border-color: #D2694F; }
+@keyframes cd-tiembla { 20%, 60% { transform: translateX(-9px) } 40%, 80% { transform: translateX(9px) } }
+.cd-teclas { display: grid; grid-template-columns: repeat(3, 76px); gap: 16px 22px; justify-content: center; }
+.cd-teclas button { width: 76px; height: 76px; border-radius: 50%; background: rgba(255,255,255,0.08); font-size: 30px; font-weight: 300; color: #F2F2EE; display: grid; place-items: center; transition: background .12s; }
+.cd-teclas button:active { background: rgba(201,162,74,0.35); }
+.cd-teclas button.cd-sec { background: transparent; color: rgba(255,255,255,0.8); }
+.cd-link { margin-top: 26px; padding: 10px; font-size: 14px; color: #D3B36A; }
+@media (max-height: 640px) { .cd-teclas { grid-template-columns: repeat(3, 64px); gap: 10px 18px; } .cd-teclas button { width: 64px; height: 64px; font-size: 26px; } .cd-puntos { margin: 18px 0 20px; } .cd-logo { margin-bottom: 10px; } }
+/* Mientras está bloqueada o en segundo plano, no se ve nada de tus datos */
+body.bloqueado > *:not(.candado):not(.ambient), body.privado > *:not(.candado):not(.ambient) { visibility: hidden !important; }

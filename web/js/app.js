@@ -4,6 +4,7 @@ import { pasarPendientes } from './tareas.js';
 import { renderInicio } from './screens/inicio.js';
 import { renderAgenda } from './screens/agenda.js';
 import { renderLogin, renderNuevaClave } from './screens/login.js';
+import * as Cd from './candado.js';
 import { animarContenido } from './animar.js';
 import { renderBuscar } from './screens/buscar.js';
 import { renderMas, renderPapelera, renderAjustes, renderConfiguracion, cerrarSesion, MODULOS } from './screens/mas.js';
@@ -124,8 +125,8 @@ async function route() {
   const user = await db.currentUser();
   if (!user) {
     document.querySelector('.nav')?.remove(); document.querySelector('.side')?.remove();
-    rutaPrevia = null;
-    return renderLogin(app, () => { location.hash = '#/inicio'; start(); });
+    rutaPrevia = null; Cd.sinSesion();
+    return renderLogin(app, () => { location.hash = '#/inicio'; start(true); });
   }
   if (db.estado.recuperando) {
     document.querySelector('.nav')?.remove(); document.querySelector('.side')?.remove();
@@ -158,12 +159,15 @@ async function route() {
   } catch (e) {
     console.error(e);
     app.style.minHeight = '';
-    app.innerHTML = `<div class="screen"><div class="card"><b>Algo salió mal</b><p class="muted small">${esc(e.message || e)}</p><button class="btn glass sm" onclick="location.reload()">Reintentar</button></div></div>`;
+    app.innerHTML = `<div class="screen"><div class="card"><b>Algo salió mal</b><p class="muted small">${esc(e.message || e)}</p><button class="btn glass sm" data-reintentar>Reintentar</button></div></div>`;
+    app.querySelector('[data-reintentar]').addEventListener('click', () => location.reload());
   }
 }
 
-async function start() {
+async function start(recienEntro = false) {
   if (await db.currentUser()) {
+    // Bloqueo con código / Face ID en este dispositivo (si lo activaste en Configuración)
+    Cd.vigilar({ sesion: true, salir: () => db.signOut(), bloquearYa: !recienEntro });
     try {
       const n = await pasarPendientes();
       if (n) toast(n === 1 ? '1 tarea pendiente pasó a hoy' : `${n} tareas pendientes pasaron a hoy`);
@@ -182,6 +186,7 @@ document.addEventListener('visibilitychange', async () => {
   }
 });
 document.addEventListener('keydown', e => {
+  if (Cd.estaBloqueado()) return;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); abrirRapido(route); }
 });
 // Service worker: siempre busca la versión nueva; cuando llega, recarga una vez para mostrarla.

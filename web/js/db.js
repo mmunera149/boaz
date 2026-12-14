@@ -11,7 +11,7 @@ export const estado = { recuperando: !DEMO && location.hash.includes('type=recov
 
 let sb = null;
 if (!DEMO) {
-  const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2.120.0');
+  const { createClient } = await import('./vendor/supabase.js');
   sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
   sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') estado.recuperando = true; });
 }
@@ -164,6 +164,8 @@ export async function cambiarClave(password) {
   estado.recuperando = false;
 }
 export async function signOut() { if (!DEMO) await sb.auth.signOut(); }
+// Cierra la sesión en todos los dispositivos (invalida todas las sesiones de la cuenta)
+export async function signOutTodos() { if (DEMO) return; const { error } = await sb.auth.signOut({ scope: 'global' }); if (error) throw error; }
 export async function resetPassword(email) {
   const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
   if (error) throw error;

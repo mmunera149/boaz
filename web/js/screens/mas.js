@@ -4,6 +4,7 @@ import * as C from '../cosas.js';
 import { esc, icon, hoy, toast, confirmar, addDays, weekStart, diffDays } from '../util.js';
 import { ACC, CARD, MONO, LINEA, h1, h2, nota } from './estilo.js';
 import { cabeza, vacio, errorV, conScroll, abrirForm } from './vida-form.js';
+import { abrirSeguridad, resumenBloqueo, salirDeTodos } from './seguridad.js';
 
 // Todas las secciones de la app: [clave, nombre, ruta, ícono]
 export const MODULOS = [
@@ -104,6 +105,11 @@ export async function renderConfiguracion(el, resto, refrescar) {
       ${fila('data-exportar', 'descargar', 'Exportar mis datos', 'Copia en un archivo', 1)}
       ${db.DEMO ? fila('data-reset', 'repeat', 'Reiniciar datos de prueba', '', 1) : ''}
     </section>
+    <div style="margin-top: 22px; ${MONO}">SEGURIDAD</div>
+    <section style="margin-top: 10px; padding: 2px 18px; ${CARD}">
+      ${fila('data-candado', 'candado', 'Bloqueo con código', resumenBloqueo(), 0)}
+      ${db.DEMO ? '' : fila('data-salir-todos', 'escudo', 'Cerrar sesión en todos lados', 'Si perdiste un dispositivo o crees que alguien entró', 1)}
+    </section>
     <div style="margin-top: 22px; ${MONO}">CUENTA</div>
     <section style="margin-top: 10px; padding: 2px 18px; ${CARD}">
       ${fila('data-salir', 'logout', 'Cerrar sesión', db.DEMO ? 'Modo de prueba' : '', 0)}
@@ -115,6 +121,8 @@ export async function renderConfiguracion(el, resto, refrescar) {
     if (await confirmar('¿Borrar los datos de prueba y empezar de nuevo?', 'Reiniciar')) { db.resetDemo(); localStorage.removeItem('boaz-paso'); location.hash = '#/inicio'; location.reload(); }
   });
   el.querySelector('[data-salir]').addEventListener('click', () => cerrarSesion(refrescar));
+  el.querySelector('[data-candado]').addEventListener('click', () => abrirSeguridad(refrescar));
+  el.querySelector('[data-salir-todos]')?.addEventListener('click', salirDeTodos);
 }
 
 // ===================== Papelera =====================
