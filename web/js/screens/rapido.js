@@ -14,7 +14,7 @@ export async function abrirRapido(refrescar) {
       style="width:100%;margin-top:10px;border:0;background:transparent;font-size:24px;letter-spacing:-0.03em;outline:none;padding:0">
     <div data-vista class="row mt12" style="flex-wrap:wrap;gap:6px;min-height:22px"></div>
     <div class="pills mt16" data-areas>${areas.map(a => `<button class="pill" data-area="${a.id}"><span class="dot" style="background:${a.color}"></span>${esc(a.nombre)}</button>`).join('')}</div>
-    <p class="tiny faint" style="margin:14px 0 0;line-height:1.5">Puedes escribir: hoy, mañana, viernes, algún día, 8pm, 15:30, !! para urgente o #Trabajo.</p>
+    <p class="tiny faint" style="margin:14px 0 0;line-height:1.5">Puedes escribir: hoy, mañana, el viernes, el 20, 5 de enero, en 3 días, algún día, 8pm, a las 3, 7 de la mañana, ! para urgente o #Trabajo.</p>
     <div class="row mt16">
       <button class="btn glass grow" data-mas>Más detalles</button>
       <button class="btn primary grow" data-crear>Agregar</button>

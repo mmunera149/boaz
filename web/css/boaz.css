@@ -534,9 +534,9 @@ body.saliendo .nav { animation: sale-nav .5s ease forwards; }
 /* ---------- Accesibilidad y toque ---------- */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* Botones pequeños: el área que responde al dedo es más grande que lo que se ve */
-a[aria-label="Mes anterior"], a[aria-label="Mes siguiente"], a[aria-label="Semana anterior"], a[aria-label="Semana siguiente"], [data-marcar], .check, button[aria-label="Marcar pagado"], button[aria-label="Desmarcar"] { position: relative; }
+a[aria-label="Mes anterior"], a[aria-label="Mes siguiente"], a[aria-label="Semana anterior"], a[aria-label="Semana siguiente"], [data-marcar], [data-check], .check, button[aria-label="Marcar pagado"], button[aria-label="Desmarcar"] { position: relative; }
 a[aria-label="Mes anterior"]::after, a[aria-label="Mes siguiente"]::after, a[aria-label="Semana anterior"]::after, a[aria-label="Semana siguiente"]::after { content: ''; position: absolute; inset: -14px; }
-[data-marcar]::after, .check::after, button[aria-label="Marcar pagado"]::after, button[aria-label="Desmarcar"]::after, [data-pago-i]::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; }
+[data-marcar]::after, [data-check]::after, .check::after, button[aria-label="Marcar pagado"]::after, button[aria-label="Desmarcar"]::after, [data-pago-i]::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; }
 [data-pago-i]::after { inset: -12px; }
 :is([aria-label="¿Cómo se calcula?"], [aria-label="Día anterior"], [aria-label="Día siguiente"], [aria-label="Otra pregunta"], [aria-label="Escribir sin pregunta"]) { position: relative; }
 :is([aria-label="¿Cómo se calcula?"], [aria-label="Día anterior"], [aria-label="Día siguiente"], [aria-label="Otra pregunta"], [aria-label="Escribir sin pregunta"])::after { content: ''; position: absolute; inset: -10px; }
