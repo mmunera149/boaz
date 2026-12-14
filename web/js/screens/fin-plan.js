@@ -262,6 +262,26 @@ function enlazarFaltan(root, { creds, ctas, refrescar }) {
 // ===================== Cada pago de tu salario =====================
 // Reparte los pagos del mes entre todos tus salarios: ahorro, lo que apartas para cada pago que viene,
 // el día a día y lo que queda libre. Así ninguna semana se queda en cero por una cuota grande.
+// Aviso con tiempo: qué pagos que vienen te quedarían con el "Libre" en negativo, y qué hacer desde ya
+function avisoSemanasNegativas(sems, ahorro, fc) {
+  const malas = sems.filter(w => w.libre < 0);
+  if (!malas.length) return '';
+  const caja = t => `<div role="alert" style="margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: rgba(201,162,74,0.12); font-size: 13px; line-height: 1.5; color: #E6D3A3">${t}</div>`;
+  const mil = v => Math.ceil(v / 1000) * 1000;
+  if (malas.length >= 3) {
+    // No es una semana pesada: el plan entero no cabe en el salario
+    const prom = mil(malas.reduce((s, w) => s - w.libre, 0) / malas.length);
+    return caja(`<b style="font-weight: 600; color: #D3B36A">Ojo: ${malas.length} de los próximos ${sems.length} pagos te quedan en negativo</b>, desde el del ${fc(malas[0].fecha)}. En promedio faltan ${F.cop(prom)} por pago: lo que apartas para pagos, el día a día y el ahorro juntos son más de lo que te llega. ${ahorro > prom ? `Si bajas el ahorro a unos ${F.cop(Math.max(0, ahorro - prom))} por pago, cuadra.` : 'Revisa el día a día o los pagos fijos del plan: el ahorro solo no alcanza para cuadrarlo.'}`);
+  }
+  const peor = malas.reduce((a, w) => w.libre < a.libre ? w : a);
+  const pesado = [...peor.items].sort((a, b) => b.parte - a.parte)[0];
+  const antes = sems.indexOf(peor) + 1; // pagos que te quedan antes de esa semana, contando el actual
+  const falta = mil(malas.reduce((s, w) => s - w.libre, 0));
+  const consejo = antes > 1
+    ? `Para que no te coja de sorpresa, guarda unos ${F.cop(mil(falta / antes))} más en cada pago desde hoy${ahorro >= -peor.libre ? ', o baja el ahorro solo esa semana' : ''}.`
+    : ahorro >= -peor.libre ? 'Puedes bajar el ahorro solo esa semana.' : 'Usa algo de lo que ya tienes guardado para cubrir esa semana.';
+  return caja(`<b style="font-weight: 600; color: #D3B36A">Ojo con ${malas.length === 1 ? 'un pago que viene' : 'dos pagos que vienen'}:</b> ${malas.map(w => `el del ${fc(w.fecha)} te queda en ${F.cop(w.libre)}`).join(' y ')}${pesado ? ` (lo que más pesa: ${esc(pesado.nombre)})` : ''}. ${consejo}`);
+}
 const COL_PAGO = { ahorro: '#5E6B3A', apartar: ORO, dia: ACC, libre: '#CDD17E' };
 async function seccionPorPago({ recs, movs, creds, pagosCred, ctas, invs, t, p, aj, hoyF, faltan }) {
   const sal = PL.salarioPrincipal(recs, t);
@@ -308,6 +328,7 @@ async function seccionPorPago({ recs, movs, creds, pagosCred, ctas, invs, t, p, 
         ${esta.libre < 0 ? (esta.fecha === desde && esta.items.some(x => x.n === 1)
           ? `<div role="alert" style="margin-top: 6px; font-size: 13px; line-height: 1.5; color: #D3B36A">Esta primera semana pesa más porque empiezas a apartar con pagos ya encima (${esc(esta.items.filter(x => x.n === 1).map(x => `${x.nombre} el ${fc(x.vence)}`).join(', '))}). Cúbrelos con lo que ya tienes en tus cuentas: desde el siguiente pago todo queda parejo.</div>`
           : `<div role="alert" style="margin-top: 6px; font-size: 13px; line-height: 1.5; color: ${ROJO}">Este pago no alcanza para todo: faltan ${F.cop(-esta.libre)}. Baja el ahorro de esta semana o usa algo de lo que ya tienes guardado.</div>`) : ''}
+        ${avisoSemanasNegativas(siguientes, ahorroPago, fc)}
       </div>
       <div>
         <div style="margin-top: 18px; ${MONO}">LOS PRÓXIMOS PAGOS</div>

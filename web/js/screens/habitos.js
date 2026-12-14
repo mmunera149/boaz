@@ -87,7 +87,7 @@ function renderHoy(el, d, f, refrescar) {
     else if (x.tipo !== 'si_no') det.push(`<span>${esc(H.metaTxt(x, v))}</span>`);
     if (!ok && x.recordatorio) det.push(`<span>Recordatorio ${x.recordatorio.slice(0, 5)}</span>`);
     const boton = ok
-      ? `<button data-toggle="${x.id}" aria-label="Desmarcar ${esc(x.nombre)}" style="width: 40px; height: 40px; flex: none; border-radius: 50%; background: ${ACC}; color: #0A0A08; display: grid; place-items: center">${icon('check', 18, 2.2)}</button>`
+      ? `<button data-toggle="${x.id}" aria-label="${x.tipo === 'si_no' ? 'Desmarcar' : 'Quitar el último de'} ${esc(x.nombre)}" style="width: 40px; height: 40px; flex: none; border-radius: 50%; background: ${ACC}; color: #0A0A08; display: grid; place-items: center">${icon('check', 18, 2.2)}</button>`
       : x.tipo === 'si_no'
         ? `<button data-toggle="${x.id}" aria-label="Marcar ${esc(x.nombre)}" style="width: 40px; height: 40px; flex: none; box-sizing: border-box; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.3)"></button>`
         : `<button data-sumar="${x.id}" aria-label="Sumar a ${esc(x.nombre)}" style="position: relative; width: 40px; height: 40px; flex: none">${anillo(H.parte(d, x, f), 40, 17, 3)}<span style="position: absolute; inset: 0; display: grid; place-items: center; font-size: 15px">+</span></button>`;
@@ -130,7 +130,9 @@ function renderHoy(el, d, f, refrescar) {
   el.querySelectorAll('[data-toggle]').forEach(b => b.addEventListener('click', () => {
     const x = porId(b.dataset.toggle);
     const ok = H.hecho(d, x, f);
-    poner(x, ok ? 0 : H.meta(x), b);
+    // Sí/no: se desmarca del todo. De cantidad (vasos, minutos…): solo quita el último paso
+    if (!ok) poner(x, H.meta(x), b);
+    else poner(x, x.tipo === 'si_no' ? 0 : Math.max(0, Math.min(H.valor(d, x, f), H.meta(x)) - H.paso(x)), b);
   }));
   el.querySelectorAll('[data-sumar]').forEach(b => b.addEventListener('click', () => {
     const x = porId(b.dataset.sumar);
