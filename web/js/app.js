@@ -186,6 +186,19 @@ async function start(recienEntro = false) {
 }
 
 window.addEventListener('hashchange', () => { if (!location.hash.includes('access_token')) route(); });
+// Llegaron datos más nuevos que los que se mostraron (otro dispositivo, o cambios recientes):
+// se actualiza la pantalla en su sitio, pero nunca mientras escribes o tienes una hoja abierta.
+let pendienteDatos = false;
+const puedeRefrescar = () => !document.querySelector('.overlay, .candado') && !document.activeElement?.matches?.('input, textarea, select, [contenteditable]') && document.visibilityState === 'visible';
+window.addEventListener('boaz-datos', () => { if (puedeRefrescar()) route(); else pendienteDatos = true; });
+setInterval(() => { if (pendienteDatos && puedeRefrescar()) { pendienteDatos = false; route(); } }, 1200);
+// Al volver a la app después de un rato, se muestra lo guardado y se trae lo nuevo por detrás
+let ocultaDesde = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { ocultaDesde = Date.now(); return; }
+  if (ocultaDesde && Date.now() - ocultaDesde > 20000 && puedeRefrescar()) route();
+  ocultaDesde = 0;
+});
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState === 'visible' && localStorage.getItem('boaz-paso') !== new Date().toLocaleDateString('sv')) {
     await pasarPendientes().catch(console.error); route();
@@ -216,7 +229,7 @@ function quitarSplash() {
     if (!document.querySelector('.lg') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       document.body.classList.add('entrando'); setTimeout(() => document.body.classList.remove('entrando'), 2600);
     }
-  }, Math.max(0, 1150 - (performance.now() - t0)));
+  }, Math.max(0, 750 - (performance.now() - t0)));
 }
 start().catch(console.error).finally(quitarSplash);
 setTimeout(quitarSplash, 4000);

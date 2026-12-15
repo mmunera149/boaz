@@ -56,16 +56,64 @@ export async function select(table, { where = [], order, limit } = {}) {
     }
     return structuredClone(limit ? rows.slice(0, limit) : rows);
   }
+  // Lo que ya se trajo se muestra al instante y se vuelve a pedir por detrás
+  const key = table + '|' + JSON.stringify([where, order || null, limit || null]);
+  const c = memo.get(key);
+  if (c) {
+    if (Date.now() - c.t > 8000 && !enVuelo.has(key)) {
+      const antes = JSON.stringify(c.d);
+      pedir(key, table, { where, order, limit }).then(d => { if (JSON.stringify(d) !== antes) avisarCambio(); }).catch(() => {});
+    }
+    return structuredClone(c.d);
+  }
+  return structuredClone(await pedir(key, table, { where, order, limit }));
+}
+
+// ---------- memoria de lecturas ----------
+// Guarda en este dispositivo lo último que se trajo de cada consulta, para abrir las pantallas al instante.
+// Se borra al cerrar sesión. Si algo cambió (por ejemplo, desde otro dispositivo), la pantalla se actualiza sola.
+const MEMO_K = 'boaz-memoria-v1';
+let memo = new Map(), memoDe = null, tGuardar = 0, tAviso = 0;
+const enVuelo = new Map(), version = {};
+function memoCargar(uid) {
+  if (memoDe === uid) return;
+  memoDe = uid; memo = new Map();
+  try { const x = JSON.parse(localStorage.getItem(MEMO_K)); if (x?.u === uid) memo = new Map(x.e.map(([k, d]) => [k, { d, t: 0 }])); } catch {}
+}
+function memoGuardar() {
+  clearTimeout(tGuardar);
+  tGuardar = setTimeout(() => {
+    try { localStorage.setItem(MEMO_K, JSON.stringify({ u: memoDe, e: [...memo].map(([k, v]) => [k, v.d]) })); }
+    catch { try { localStorage.removeItem(MEMO_K); } catch {} }
+  }, 500);
+}
+export function olvidarMemoria() { memo = new Map(); memoDe = null; enVuelo.clear(); try { localStorage.removeItem(MEMO_K); } catch {} }
+// Después de guardar, borrar o editar en una tabla, lo de esa tabla se vuelve a pedir
+function tocar(table) {
+  version[table] = (version[table] || 0) + 1;
+  for (const k of [...memo.keys()]) if (k.startsWith(table + '|')) memo.delete(k);
+  for (const k of [...enVuelo.keys()]) if (k.startsWith(table + '|')) enVuelo.delete(k);
+  memoGuardar();
+}
+function avisarCambio() { clearTimeout(tAviso); tAviso = setTimeout(() => window.dispatchEvent(new Event('boaz-datos')), 300); }
+function pedir(key, table, { where, order, limit }) {
+  if (enVuelo.has(key)) return enVuelo.get(key);
+  const v = version[table] || 0;
   let q = sb.from(table).select('*');
-  for (const [c, op, v] of where) {
-    if (op === 'not.is') q = q.not(c, 'is', v);
-    else q = q[op](c, v);
+  for (const [c, op, val] of where) {
+    if (op === 'not.is') q = q.not(c, 'is', val);
+    else q = q[op](c, val);
   }
   if (order) q = q.order(order[0], { ascending: order[1] !== 'desc', nullsFirst: false });
   if (limit) q = q.limit(limit);
-  const { data, error } = await q;
-  if (error) throw error;
-  return data;
+  const p = Promise.resolve(q).then(({ data, error }) => {
+    if (error) throw error;
+    // Si mientras tanto se guardó algo en esa tabla, esta respuesta ya está vieja: no se guarda
+    if ((version[table] || 0) === v) { memo.set(key, { d: data, t: Date.now() }); memoGuardar(); }
+    return data;
+  }).finally(() => { if (enVuelo.get(key) === p) enVuelo.delete(key); });
+  enVuelo.set(key, p);
+  return p;
 }
 
 export async function insert(table, row) {
@@ -77,6 +125,7 @@ export async function insert(table, row) {
     return structuredClone(r);
   }
   const { data, error } = await sb.from(table).insert(row).select().single();
+  tocar(table);
   if (error) throw error;
   return data;
 }
@@ -90,6 +139,7 @@ export async function insertIgnore(table, row, onConflict) {
     return;
   }
   const { error } = await sb.from(table).upsert(row, { onConflict, ignoreDuplicates: true });
+  tocar(table);
   if (error) throw error;
 }
 
@@ -103,6 +153,7 @@ export async function upsert(table, row, onConflict) {
     save(s); return;
   }
   const { error } = await sb.from(table).upsert(row, { onConflict });
+  tocar(table);
   if (error) throw error;
 }
 
@@ -116,6 +167,7 @@ export async function update(table, id, patch) {
     return structuredClone(r);
   }
   const { data, error } = await sb.from(table).update(patch).eq('id', id).select().single();
+  tocar(table);
   if (error) throw error;
   return data;
 }
@@ -128,6 +180,7 @@ export async function remove(table, id) {
     save(s); return;
   }
   const { error } = await sb.from(table).delete().eq('id', id);
+  tocar(table); if (table === 'tareas') tocar('subtareas');
   if (error) throw error;
 }
 
@@ -145,6 +198,7 @@ export async function pasarPendientes(hoy) {
   }
   const { data, error } = await sb.rpc('pasar_pendientes', { hoy });
   if (error) throw error;
+  if (data) tocar('tareas');
   return data;
 }
 
@@ -152,7 +206,9 @@ export async function pasarPendientes(hoy) {
 export async function currentUser() {
   if (DEMO) return { id: 'demo', email: 'modo de prueba' };
   const { data } = await sb.auth.getSession();
-  return data.session?.user ?? null;
+  const u = data.session?.user ?? null;
+  if (u) memoCargar(u.id);
+  return u;
 }
 export async function signIn(email, password) {
   const { error } = await sb.auth.signInWithPassword({ email, password });
@@ -163,7 +219,7 @@ export async function cambiarClave(password) {
   if (error) throw error;
   estado.recuperando = false;
 }
-export async function signOut() { if (!DEMO) await sb.auth.signOut(); }
+export async function signOut() { olvidarMemoria(); if (!DEMO) await sb.auth.signOut(); }
 // ---------- verificación en dos pasos (código de 6 números de una app como Contraseñas de Apple) ----------
 const factorListo = async () => { const { data, error } = await sb.auth.mfa.listFactors(); if (error) throw error; return data.totp[0] || null; };
 export async function dosPasos() {
@@ -195,7 +251,7 @@ export async function dosPasosQuitar(code) {
   await sb.auth.refreshSession();
 }
 // Cierra la sesión en todos los dispositivos (invalida todas las sesiones de la cuenta)
-export async function signOutTodos() { if (DEMO) return; const { error } = await sb.auth.signOut({ scope: 'global' }); if (error) throw error; }
+export async function signOutTodos() { if (DEMO) return; olvidarMemoria(); const { error } = await sb.auth.signOut({ scope: 'global' }); if (error) throw error; }
 export async function resetPassword(email) {
   const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
   if (error) throw error;

@@ -21,13 +21,10 @@ export const montoCop = m => Number(m.monto_cop ?? m.monto * (m.tasa ?? 1));
 // ---------- tasas (pesos por 1 USD / 1 EUR) ----------
 const TASAS_LOCAL = 'boaz-tasas';
 const POR_DEFECTO = { USD: 3900, EUR: 4250 };
-let tasasMem = null;
-export async function tasas() {
-  if (tasasMem && tasasMem.fecha === hoy()) return tasasMem;
-  let t = null;
-  try { t = JSON.parse(localStorage.getItem(TASAS_LOCAL)); } catch {}
-  if (t?.fecha === hoy()) return (tasasMem = t);
-  // 1) servicio público gratis  2) respaldo  3) lo último guardado
+let tasasMem = null, buscando = null, intentoEn = 0;
+// Busca las tasas del día en internet (máximo 5 s por fuente). Devuelve las nuevas o null.
+async function tasasDeInternet() {
+  intentoEn = Date.now();
   const fuentes = [
     async () => { const r = await (await fetch('https://open.er-api.com/v6/latest/USD')).json(); return { USD: r.rates.COP, EUR: r.rates.COP / r.rates.EUR }; },
     async () => { const r = await (await fetch('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json')).json(); return { USD: r.usd.cop, EUR: r.usd.cop / r.usd.eur }; },
@@ -35,21 +32,41 @@ export async function tasas() {
   for (const f of fuentes) {
     try {
       const v = await Promise.race([f(), new Promise((_, no) => setTimeout(() => no(new Error('tiempo')), 5000))]);
-      if (v.USD > 100 && v.EUR > 100) {
-        t = { fecha: hoy(), USD: Math.round(v.USD), EUR: Math.round(v.EUR), fuente: 'auto' };
+      const USD = Math.round(Number(v.USD)), EUR = Math.round(Number(v.EUR));
+      if (USD > 100 && USD < 100000 && EUR > 100 && EUR < 100000) {
+        const t = { fecha: hoy(), USD, EUR, fuente: 'auto' };
         localStorage.setItem(TASAS_LOCAL, JSON.stringify(t));
         for (const m of ['USD', 'EUR']) db.insertIgnore('tasas', { fecha: hoy(), moneda: m, cop: t[m] }, 'fecha,moneda').catch(() => {});
-        return (tasasMem = t);
+        return t;
       }
     } catch {}
   }
-  if (!t) {
-    try {
-      const filas = await db.select('tasas', { order: ['fecha', 'desc'], limit: 6 });
-      const u = filas.find(r => r.moneda === 'USD'), e = filas.find(r => r.moneda === 'EUR');
-      if (u && e) t = { fecha: u.fecha, USD: Number(u.cop), EUR: Number(e.cop), fuente: 'guardada' };
-    } catch {}
+  return null;
+}
+const buscar = () => (buscando ||= tasasDeInternet().finally(() => { buscando = null; }));
+export async function tasas() {
+  if (tasasMem?.fecha === hoy()) return tasasMem;
+  let t = null;
+  try { t = JSON.parse(localStorage.getItem(TASAS_LOCAL)); } catch {}
+  if (t?.fecha === hoy()) return (tasasMem = t);
+  if (t) {
+    // Ya hay unas de otro día: se usan ya (la pantalla no espera) y se actualizan por detrás
+    tasasMem = t;
+    if (Date.now() - intentoEn > 10 * 60000) buscar().then(n => {
+      if (!n) return;
+      const antes = tasasMem; tasasMem = n;
+      if (n.USD !== antes.USD || n.EUR !== antes.EUR) window.dispatchEvent(new Event('boaz-datos'));
+    });
+    return t;
   }
+  // Primera vez en este dispositivo: toca esperar
+  const n = await buscar();
+  if (n) return (tasasMem = n);
+  try {
+    const filas = await db.select('tasas', { order: ['fecha', 'desc'], limit: 6 });
+    const u = filas.find(r => r.moneda === 'USD'), e = filas.find(r => r.moneda === 'EUR');
+    if (u && e) t = { fecha: u.fecha, USD: Number(u.cop), EUR: Number(e.cop), fuente: 'guardada' };
+  } catch {}
   return (tasasMem = t || { fecha: null, ...POR_DEFECTO, fuente: 'por defecto' });
 }
 export function fijarTasas(USD, EUR) {
