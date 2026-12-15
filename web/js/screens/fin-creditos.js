@@ -87,6 +87,7 @@ export async function renderCredito(el, id, refrescar) {
   const proy = C.proyeccion(c, s);
   const r = C.tasaMensual(c);
   const meDeben = c.sentido === 'me_deben';
+  const sinCuota = !meDeben && ['persona', 'otro'].includes(c.tipo) && !(cuota > 0) && !c.dia_pago;
   const din = v => F.dinero(v, c.moneda);
   const totalPagado = pagos.reduce((x, p) => x + Number(p.monto), 0);
   const interesPagado = pagos.reduce((x, p) => x + Number(p.interes || 0) + Number(p.seguro || 0), 0);
@@ -124,13 +125,13 @@ export async function renderCredito(el, id, refrescar) {
     ${h2(meDeben ? 'Pagos recibidos' : 'Pagos', pagos.length ? `<span style="font-size: 13px; color: rgba(255,255,255,0.6)">${din(totalPagado)}</span>` : '')}
     ${pagos.length ? `<section style="margin-top: 12px; padding: 4px 18px; ${CARD}">${pagos.map((p, k) => `<button data-pago="${p.id}" style="width: 100%; text-align: left; display: flex; align-items: center; gap: 12px; padding: 12px 0; ${k ? LINEA : ''}">
         <span style="width: 8px; height: 8px; flex: none; border-radius: 50%; background: ${p.extra ? ORO : meDeben ? ORO : ACC}"></span>
-        <div style="flex: 1; min-width: 0"><div style="font-size: 14px">${p.extra ? 'Abono a capital' : meDeben ? 'Pago recibido' : 'Cuota'} · ${fechaCorta(p.fecha).replace(/^\S+ /, '')}</div><div style="font-size: 11px; color: rgba(255,255,255,0.55)">${[`capital ${din(p.capital)}`, Number(p.interes) ? `interés ${din(p.interes)}` : '', Number(p.seguro) ? `seguro ${din(p.seguro)}` : ''].filter(Boolean).join(' · ')}</div></div>
+        <div style="flex: 1; min-width: 0"><div style="font-size: 14px">${p.extra ? 'Abono a capital' : meDeben ? 'Pago recibido' : sinCuota ? 'Pago' : 'Cuota'} · ${fechaCorta(p.fecha).replace(/^\S+ /, '')}</div><div style="font-size: 11px; color: rgba(255,255,255,0.55)">${[`capital ${din(p.capital)}`, Number(p.interes) ? `interés ${din(p.interes)}` : '', Number(p.seguro) ? `seguro ${din(p.seguro)}` : ''].filter(Boolean).join(' · ')}</div></div>
         <div style="font-size: 14px">${din(p.monto)}</div></button>`).join('')}</section>`
       : `<section style="margin-top: 12px; padding: 18px; ${CARD}; font-size: 14px; color: rgba(255,255,255,0.65)">Aún no hay pagos registrados.</section>`}
 
     ${c.cerrado ? '' : `<div style="margin-top: 18px; display: flex; gap: 10px">
-      ${meDeben ? '' : `<button data-abono style="flex: 1; height: 54px; border-radius: 27px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12); font-size: 15px">Abonar a capital</button>`}
-      <button data-pagar style="flex: 1; height: 54px; border-radius: 27px; background: ${ACC}; color: #0A0A08; font-size: 15px; font-weight: 600">${meDeben ? 'Registrar pago recibido' : 'Pagar cuota'}</button>
+      ${meDeben || sinCuota ? '' : `<button data-abono style="flex: 1; height: 54px; border-radius: 27px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12); font-size: 15px">Abonar a capital</button>`}
+      <button data-pagar style="flex: 1; height: 54px; border-radius: 27px; background: ${ACC}; color: #0A0A08; font-size: 15px; font-weight: 600">${meDeben ? 'Registrar pago recibido' : sinCuota ? 'Registrar un pago' : 'Pagar cuota'}</button>
     </div>`}
     ${c.notas ? nota(esc(c.notas)) : ''}
   </div>`;
@@ -162,13 +163,17 @@ export async function abrirCredito({ credito = null, sentido = 'debo', alGuardar
     const meDeben = c.sentido === 'me_deben';
     const tipos = meDeben ? C.TIPOS_ME_DEBEN : C.TIPOS_DEBO;
     if (!tipos.some(t => t[0] === c.tipo)) c.tipo = tipos[0][0];
-    const conBanco = !meDeben && c.tipo !== 'persona';
+    const conBanco = !meDeben && c.tipo !== 'persona' && c.tipo !== 'otro';
+    // Préstamos entre personas: pueden no tener cuota, ni fecha, ni intereses
+    if (c.libre === undefined) c.libre = !conBanco && !(Number(c.cuota) > 0) && !c.dia_pago && !Number(c.plazo_meses);
+    if (c.conInteres === undefined) c.conInteres = conBanco || Number(c.interes_ea) > 0;
+    const libre = !conBanco && c.libre, conInteres = conBanco || c.conInteres;
     const ea = c.tasa_tipo === 'MV' ? (Math.pow(1 + numero(c.interes_ea) / 100, 12) - 1) * 100 : numero(c.interes_ea);
     const calc = C.cuota({ ...c, cuota: 0, interes_ea: ea, monto: numero(c.monto), plazo_meses: Number(c.plazo_meses), seguro_mensual: numero(c.seguro_mensual) });
     return `
     ${encabezado(credito ? 'EDITAR' : meDeben ? 'NUEVO PRÉSTAMO' : 'NUEVO CRÉDITO')}
     ${credito ? '' : `<div class="seg mt16">${[['debo', 'Yo debo'], ['me_deben', 'Me deben']].map(([k, n]) => `<button type="button" data-sentido="${k}" class="${c.sentido === k ? 'on' : ''}">${n}</button>`).join('')}</div>`}
-    <input name="nombre" value="${esc(c.nombre || '')}" placeholder="${meDeben ? 'Ej: Préstamo a Juan' : c.tipo === 'hipotecario' ? 'Ej: Apartamento' : c.tipo === 'vehiculo' ? 'Ej: Carro' : 'Ej: Crédito Bancolombia'}" ${credito ? '' : 'autofocus'} style="width:100%;margin-top:16px;border:0;background:transparent;font-size:24px;letter-spacing:-0.03em;outline:none;padding:0;color:#F2F2EE">
+    <input name="nombre" value="${esc(c.nombre || '')}" placeholder="${meDeben ? 'Ej: Préstamo a Juan' : c.tipo === 'persona' ? 'Ej: Préstamo de mi mamá' : c.tipo === 'hipotecario' ? 'Ej: Apartamento' : c.tipo === 'vehiculo' ? 'Ej: Carro' : 'Ej: Crédito Bancolombia'}" ${credito ? '' : 'autofocus'} style="width:100%;margin-top:16px;border:0;background:transparent;font-size:24px;letter-spacing:-0.03em;outline:none;padding:0;color:#F2F2EE">
     <div class="group mt16">
       ${campo('banco', 'Tipo', sel('tipo', tipos.map(t => [t[0], t[1]]), c.tipo))}
       ${campo('user', meDeben ? 'A quién' : conBanco ? 'Banco o entidad' : 'Quién te prestó', `<input name="entidad" value="${esc(c.entidad || '')}" placeholder="${meDeben || !conBanco ? 'Nombre' : 'Ej: Davivienda'}">`)}
@@ -177,17 +182,20 @@ export async function abrirCredito({ credito = null, sentido = 'debo', alGuardar
       ${campo('alerta', meDeben ? 'Te debe hoy' : 'Debes hoy', `<input name="saldo_inicial" inputmode="decimal" value="${fmtInput(c.saldo_inicial)}" placeholder="Igual al monto">`)}
       ${campo('cal', 'Fecha del préstamo', `<input type="date" name="fecha_inicio" value="${esc(c.fecha_inicio || '')}">`)}
     </div>
-    <div style="margin: 18px 4px 8px; ${MONO}">CUOTAS E INTERÉS</div>
-    <div class="group">
-      ${campo('cuotas', 'Plazo (meses)', `<input name="plazo_meses" inputmode="numeric" value="${esc(c.plazo_meses || '')}" placeholder="${meDeben || !conBanco ? 'Libre' : 'Ej: 60'}">`)}
-      ${campo('repeat', 'Interés', `<span style="display:flex;gap:8px;align-items:center;justify-content:flex-end"><input name="interes_ea" inputmode="decimal" value="${fmtInput(c.interes_ea)}" placeholder="0" style="width:70px">${sel('tasa_tipo', [['EA', '% E.A.'], ['MV', '% mes']], c.tasa_tipo)}</span>`)}
+    <div style="margin: 18px 4px 8px; ${MONO}">${conBanco ? 'CUOTAS E INTERÉS' : 'CÓMO SE PAGA'}</div>
+    ${conBanco ? '' : `<div class="seg">${[[1, 'Cuando pueda'], [0, 'Cuota cada mes']].map(([k, n]) => `<button type="button" data-libre="${k}" class="${+libre === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <div class="seg mt8" style="margin-top: 8px">${[[0, 'Sin intereses'], [1, 'Con intereses']].map(([k, n]) => `<button type="button" data-interes="${k}" class="${+conInteres === k ? 'on' : ''}">${n}</button>`).join('')}</div>`}
+    ${libre && !conInteres ? '' : `<div class="group" style="margin-top: ${conBanco ? 0 : 10}px">
+      ${libre ? '' : campo('cuotas', 'Plazo (meses)', `<input name="plazo_meses" inputmode="numeric" value="${esc(c.plazo_meses || '')}" placeholder="${conBanco ? 'Ej: 60' : 'Libre'}">`)}
+      ${conInteres ? campo('repeat', 'Interés', `<span style="display:flex;gap:8px;align-items:center;justify-content:flex-end"><input name="interes_ea" inputmode="decimal" value="${fmtInput(c.interes_ea)}" placeholder="0" style="width:70px">${sel('tasa_tipo', [['EA', '% E.A.'], ['MV', '% mes']], c.tasa_tipo)}</span>`) : ''}
       ${conBanco ? campo('escudo', 'Seguros al mes', `<input name="seguro_mensual" inputmode="decimal" value="${fmtInput(c.seguro_mensual)}" placeholder="0">`) : ''}
-      ${campo('efectivo', 'Cuota mensual', `<input name="cuota" inputmode="decimal" value="${fmtInput(c.cuota)}" placeholder="${calc ? 'Calculada: ' + fmtInput(Math.round(calc)) : 'Opcional'}">`)}
-      ${campo('clock', 'Día de pago', sel('dia_pago', DIAS, c.dia_pago))}
-    </div>
+      ${libre ? '' : campo('efectivo', 'Cuota mensual', `<input name="cuota" inputmode="decimal" value="${fmtInput(c.cuota)}" placeholder="${calc ? 'Calculada: ' + fmtInput(Math.round(calc)) : 'Opcional'}">`)}
+      ${libre ? '' : campo('clock', 'Día de pago', sel('dia_pago', conBanco ? DIAS : DIAS.slice(1), c.dia_pago || (conBanco ? '' : 1)))}
+    </div>`}
     <p class="tiny faint" style="margin:10px 4px 0;line-height:1.5">${conBanco
       ? `Encuentras la tasa, la cuota y los seguros en el extracto o en la app del banco. Si dejas la cuota vacía, Boaz la calcula con el monto, el plazo y la tasa.${c.tipo === 'hipotecario' || c.tipo === 'leasing' ? ' Si tu crédito está en UVR, escribe la cuota que te cobran hoy y actualízala cuando cambie.' : ''}`
-      : meDeben ? 'Si no acordaron intereses, deja el interés en 0. Cada vez que te pague, regístralo en el préstamo.' : 'Si no hay intereses ni fecha fija, deja esos campos vacíos y registra los pagos cuando los hagas.'}</p>
+      : libre ? (meDeben ? 'Sin fecha fija: cada vez que te pague, regístralo en el préstamo.' : 'Sin fecha fija: no se aparta nada en tu plan. Cada vez que le pagues, regístralo en el préstamo.')
+      : meDeben ? 'Escribe cuánto te paga cada mes y qué día.' : 'Escribe cuánto le pagas cada mes y qué día; Boaz lo aparta en tu plan.'}</p>
     <div class="group mt16">${campo('note', 'Notas', `<input name="notas" value="${esc(c.notas || '')}" placeholder="Opcional">`)}</div>
     ${credito ? `<button class="btn glass block mt16" data-borrar style="color:var(--text-2)">${icon('trash', 16)} Eliminar</button>` : ''}`;
   };
@@ -199,6 +207,10 @@ export async function abrirCredito({ credito = null, sentido = 'debo', alGuardar
     if (!String(c.nombre || '').trim()) return toast('Ponle un nombre');
     const monto = numero(c.monto);
     if (!(monto > 0)) return toast('Escribe el monto prestado');
+    const conBanco = c.sentido !== 'me_deben' && c.tipo !== 'persona' && c.tipo !== 'otro';
+    const libre = !conBanco && c.libre;
+    if (!conBanco && !c.conInteres) c.interes_ea = '';
+    if (libre) Object.assign(c, { plazo_meses: '', cuota: '', dia_pago: '' });
     const tasa = numero(c.interes_ea);
     const datos = {
       ...(credito ? { id: credito.id } : {}),
@@ -206,15 +218,18 @@ export async function abrirCredito({ credito = null, sentido = 'debo', alGuardar
       monto, saldo_inicial: numero(c.saldo_inicial) || null, fecha_inicio: c.fecha_inicio || null,
       plazo_meses: Number(c.plazo_meses) || null,
       interes_ea: tasa ? (c.tasa_tipo === 'MV' ? Math.round((Math.pow(1 + tasa / 100, 12) - 1) * 10000) / 100 : tasa) : null,
-      cuota: numero(c.cuota) || null, seguro_mensual: numero(c.seguro_mensual) || null, dia_pago: Number(c.dia_pago) || null, notas: (c.notas || '').trim() || null,
+      cuota: numero(c.cuota) || null, seguro_mensual: conBanco ? numero(c.seguro_mensual) || null : null, dia_pago: Number(c.dia_pago) || null, notas: (c.notas || '').trim() || null,
     };
     try { await C.guardarCredito(datos); close(); toast(credito ? 'Guardado' : c.sentido === 'me_deben' ? 'Préstamo guardado' : 'Crédito guardado'); alGuardar?.(); }
     catch (e) { console.error(e); toast(/creditos|relation|schema cache/i.test(e.message || '') ? 'Falta un paso en Supabase para los créditos' : 'No se pudo guardar'); }
   };
   function enlazar() {
     cerrarCon(sheet, close, guardar);
-    sheet.querySelectorAll('[data-sentido]').forEach(b => b.onclick = () => { leer(sheet); c.sentido = b.dataset.sentido; repintar(); });
-    ['tipo', 'tasa_tipo'].forEach(n => { const s = sheet.querySelector(`[name=${n}]`); if (s) s.onchange = repintar; });
+    sheet.querySelectorAll('[data-sentido]').forEach(b => b.onclick = () => { leer(sheet); c.sentido = b.dataset.sentido; delete c.libre; delete c.conInteres; repintar(); });
+    sheet.querySelectorAll('[data-libre]').forEach(b => b.onclick = () => { leer(sheet); c.libre = b.dataset.libre === '1'; repintar(); });
+    sheet.querySelectorAll('[data-interes]').forEach(b => b.onclick = () => { leer(sheet); c.conInteres = b.dataset.interes === '1'; repintar(); });
+    const tipo = sheet.querySelector('[name=tipo]'); if (tipo) tipo.onchange = () => { if (!credito) { delete c.libre; delete c.conInteres; } repintar(); };
+    const tt = sheet.querySelector('[name=tasa_tipo]'); if (tt) tt.onchange = repintar;
     ['monto', 'plazo_meses', 'interes_ea', 'seguro_mensual'].forEach(n => { const s = sheet.querySelector(`[name=${n}]`); if (s) s.onchange = repintar; });
     sheet.querySelector('[data-borrar]')?.addEventListener('click', async () => {
       if (await confirmar('¿Eliminar este crédito y sus pagos? Los movimientos de tus cuentas se conservan.', 'Eliminar')) { await C.borrarCredito(credito.id); close(); toast('Eliminado'); location.hash = '#/finanzas/creditos'; }
@@ -229,7 +244,7 @@ export async function abrirPagoCredito({ credito: c, saldoHoy, modo = 'cuota', a
   const meDeben = c.sentido === 'me_deben';
   const cuota = Math.min(C.cuota(c), saldoHoy + Math.round(saldoHoy * C.tasaMensual(c)) + (Number(c.seguro_mensual) || 0));
   const todo = saldoHoy + Math.round(saldoHoy * C.tasaMensual(c)) + (Number(c.seguro_mensual) || 0);
-  const opciones = meDeben ? [['cuota', 'Abono'], ['total', 'Todo']] : [['cuota', 'Cuota'], ['extra', 'Abono a capital'], ['total', 'Pagar todo']];
+  const opciones = meDeben || (['persona', 'otro'].includes(c.tipo) && !(C.cuota(c) > 0) && !c.dia_pago) ? [['cuota', 'Abono'], ['total', 'Todo']] : [['cuota', 'Cuota'], ['extra', 'Abono a capital'], ['total', 'Pagar todo']];
   const m = { modo, monto: '', cuenta_id: ctas.find(x => x.tipo === 'ahorros')?.id || '', fecha: hoy() };
   const montoDe = k => k === 'total' ? todo : k === 'cuota' && cuota ? cuota : 0;
   m.monto = fmtInput(Math.round(montoDe(modo)));

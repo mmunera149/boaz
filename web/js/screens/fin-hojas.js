@@ -12,9 +12,23 @@ export const sel = (name, opts, val) => `<select name="${name}">${opts.map(([v, 
 const pillsMoneda = (actual) => `<div class="row" style="justify-content:center;gap:6px" data-monedas>${F.MONEDAS.map(m => `<button type="button" data-moneda="${m}" style="height:30px;padding:0 14px;border-radius:15px;font-size:12px;font-family:'Geist Mono',monospace;${m === actual ? 'background:rgba(201,162,74,0.22);border:1px solid #C9A24A' : 'color:rgba(255,255,255,0.7);background:rgba(255,255,255,0.05);border:1px solid transparent'}">${m}</button>`).join('')}</div>`;
 const prefijo = m => m === 'USD' ? 'US$' : m === 'EUR' ? '€' : '$';
 
+// Si al salir de un campo la hoja se vuelve a pintar justo cuando tocas Guardar o Cancelar,
+// el botón que presionaste ya no existe y el clic se pierde: aquí se recupera.
 export function cerrarCon(el, close, fn) {
-  el.querySelector('[data-cancel]')?.addEventListener('click', () => close());
-  el.querySelector('[data-ok]')?.addEventListener('click', fn);
+  el._cc = { ok: fn, cancel: () => close() };
+  const una = k => () => { if (Date.now() - (el._ccHecho || 0) < 600) return; el._ccHecho = Date.now(); el._cc[k](); };
+  el.querySelector('[data-cancel]')?.addEventListener('click', una('cancel'));
+  el.querySelector('[data-ok]')?.addEventListener('click', una('ok'));
+  if (el._ccOn) return; el._ccOn = true;
+  let abajo = null;
+  el.addEventListener('pointerdown', e => { abajo = e.target.closest?.('[data-ok], [data-cancel]') || null; }, true);
+  el.addEventListener('pointerup', e => {
+    const b = abajo; abajo = null;
+    if (!b || b.isConnected) return;
+    const k = b.matches('[data-ok]') ? 'ok' : 'cancel';
+    if (!e.target.closest?.(k === 'ok' ? '[data-ok]' : '[data-cancel]')) return;
+    setTimeout(una(k), 0);
+  }, true);
 }
 
 // ===================== Movimiento =====================

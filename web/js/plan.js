@@ -409,7 +409,7 @@ export function porPago({ recs, movs, creds, pagosCred, ctas = [], t, ahorroPago
 // Créditos y tarjetas a los que les falta un dato para poder contarlos en el plan (se avisan, no se ignoran en silencio)
 export function faltanDatos({ creds, pagosCred, ctas, movs }) {
   const out = [];
-  for (const c of creds.filter(c => !c.cerrado && c.sentido !== 'me_deben' && C.saldo(c, pagosCred) > 0 && !(C.cuota(c) > 0 && c.dia_pago) && !(c.tipo === 'persona' && !(C.cuota(c) > 0) && !c.dia_pago)))
+  for (const c of creds.filter(c => !c.cerrado && c.sentido !== 'me_deben' && C.saldo(c, pagosCred) > 0 && !(C.cuota(c) > 0 && c.dia_pago) && !(['persona', 'otro'].includes(c.tipo) && !(C.cuota(c) > 0) && !c.dia_pago)))
     out.push({ tipo: 'credito', id: c.id, nombre: c.nombre, falta: [!(C.cuota(c) > 0) && 'la cuota mensual', !c.dia_pago && 'el día de pago'].filter(Boolean) });
   for (const c of ctas.filter(c => c.tipo === 'tarjeta')) {
     const falta = [!c.dia_corte && 'el día de corte', !c.dia_pago && 'el día de pago'].filter(Boolean);
