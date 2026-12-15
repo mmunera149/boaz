@@ -3,7 +3,8 @@ import * as F from '../finanzas.js';
 import { openOverlay, esc, icon, hoy, toast, confirmar, fechaCorta, cuando } from '../util.js';
 import { ACC, MONO } from './estilo.js';
 
-export const numero = s => { const t = String(s ?? '').trim().replace(/\s|\$|€|US/g, ''); if (!t) return 0; return Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : /^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t) || 0; };
+// Lee un número escrito a la colombiana (1.234.567,5), también negativo (-2.283.000 o −2.283.000)
+export const numero = s => { let t = String(s ?? '').trim().replace(/\s|\$|€|US/g, ''); if (!t) return 0; const neg = /^[-−]/.test(t); t = t.replace(/^[-−]/, ''); const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : /^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t) || 0; return neg ? -n : n; };
 export const fmtInput = v => { const n = typeof v === 'number' ? v : numero(v); return n ? n.toLocaleString('es-CO', { maximumFractionDigits: 2 }) : ''; };
 export const encabezado = (titulo, guardar = 'Guardar') => `<div class="between mt12"><button class="muted" data-cancel style="font-size:15px">Cancelar</button><span style="${MONO}; font-size: 11px">${titulo}</span><button class="link" data-ok style="font-size:15px;font-weight:600">${guardar}</button></div>`;
 export const campo = (ic, label, control) => `<div class="field">${icon(ic)}<label class="lbl">${label}</label>${control}</div>`;

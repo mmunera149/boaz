@@ -7,6 +7,7 @@ import { renderLogin, renderNuevaClave, renderDosPasos } from './screens/login.j
 import * as Cd from './candado.js';
 import { animarContenido } from './animar.js';
 import { renderBuscar } from './screens/buscar.js';
+import { renderRevisar } from './screens/revisar.js';
 import { renderMas, renderPapelera, renderAjustes, renderConfiguracion, cerrarSesion, MODULOS } from './screens/mas.js';
 import * as VD from './screens/vida.js';
 import * as VD2 from './screens/vida2.js';
@@ -99,7 +100,7 @@ function animarEntrada() {
 const PANTALLAS = {
   notas: VD.renderNotas, versiculos: VD.renderVersiculos, lecturas: VD.renderLecturas, estudios: VD.renderEstudios, logros: VD.renderLogros,
   personas: VD2.renderPersonas, documentos: VD2.renderDocumentos, hogar: VD2.renderHogar, salud: VD2.renderSalud, sueno: VD2.renderSueno, nutricion: VD2.renderNutricion,
-  buscar: renderBuscar, papelera: renderPapelera, ajustes: renderAjustes, configuracion: renderConfiguracion,
+  buscar: renderBuscar, papelera: renderPapelera, ajustes: renderAjustes, configuracion: renderConfiguracion, revisar: renderRevisar,
 };
 window.addEventListener('boaz-accesos', () => shell((location.hash.split('/')[1]) || 'inicio'));
 

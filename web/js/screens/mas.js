@@ -5,6 +5,7 @@ import { esc, icon, hoy, toast, confirmar, addDays, weekStart, diffDays } from '
 import { ACC, CARD, MONO, LINEA, h1, h2, nota } from './estilo.js';
 import { cabeza, vacio, errorV, conScroll, abrirForm } from './vida-form.js';
 import { abrirSeguridad, resumenBloqueo, salirDeTodos, estadoDosPasos, abrirDosPasos } from './seguridad.js';
+import { pendientes as pendientesRevision } from './revisar.js';
 
 // Todas las secciones de la app: [clave, nombre, ruta, ícono]
 export const MODULOS = [
@@ -91,13 +92,14 @@ export async function cerrarSesion(refrescar) {
 
 // ===================== Configuración (apartado propio) =====================
 export async function renderConfiguracion(el, resto, refrescar) {
-  const dos = db.DEMO ? { activa: false } : await estadoDosPasos();
+  const [dos, faltanRev] = await Promise.all([db.DEMO ? { activa: false } : estadoDosPasos(), pendientesRevision()]);
   const fila = (attr, ic, t, sub, i) => `<${attr.startsWith('href') ? 'a' : 'button'} ${attr} style="width: 100%; text-align: left; display: flex; align-items: center; gap: 12px; padding: 13px 0; color: #F2F2EE; ${i ? LINEA : ''}"><span style="width: 36px; height: 36px; flex: none; border-radius: 12px; background: rgba(255,255,255,0.07); display: grid; place-items: center">${icon(ic, 17)}</span><span style="flex: 1; font-size: 15px">${t}</span>${sub ? `<span style="font-size: 12px; color: rgba(255,255,255,0.5); text-align: right">${sub}</span>` : ''}<span style="opacity: .4">${icon('next', 14)}</span></${attr.startsWith('href') ? 'a' : 'button'}>`;
   el.innerHTML = `<div class="screen vd mas-cfg">
     ${cabeza('Configuración', { nuevo: '' })}
     <div style="margin-top: 22px; ${MONO}">PREFERENCIAS</div>
     <section style="margin-top: 10px; padding: 2px 18px; ${CARD}">
-      ${fila('href="#/ajustes"', 'engrane', 'Ajustes', 'Monedas, metas, menú, Inicio', 0)}
+      ${fila('href="#/revisar"', 'check', 'Revisar mis datos', faltanRev ? `${faltanRev} ${faltanRev === 1 ? 'punto pendiente' : 'puntos pendientes'}` : 'Todo en orden', 0)}
+      ${fila('href="#/ajustes"', 'engrane', 'Ajustes', 'Monedas, metas, menú, Inicio', 1)}
     </section>
     <div style="margin-top: 22px; ${MONO}">TUS DATOS</div>
     <section style="margin-top: 10px; padding: 2px 18px; ${CARD}">

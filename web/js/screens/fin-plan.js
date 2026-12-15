@@ -250,6 +250,7 @@ export async function renderPlan(el, mesTxt, refrescar) {
 const avisoFaltan = faltan => faltan.length ? `<div role="alert" style="margin-top: 14px; padding: 14px 16px; border-radius: 20px; background: rgba(201,162,74,0.12); border: 1px solid rgba(201,162,74,0.45)">
   <div style="font-size: 14px; line-height: 1.45">${faltan.length === 1 ? 'Esto no se está contando' : 'Estos no se están contando'} porque les falta un dato:</div>
   ${faltan.map(x => `<div style="margin-top: 10px; display: flex; align-items: center; gap: 10px"><div style="flex: 1; min-width: 0; font-size: 13px; line-height: 1.4"><b style="font-weight: 500">${x.tipo === 'tarjeta' ? 'Tarjeta ' : ''}${esc(x.nombre)}</b><span style="color: rgba(255,255,255,0.65)"> · falta ${x.falta.join(' y ')}</span></div><button type="button" data-completar="${x.tipo}|${x.id}" style="flex: none; height: 32px; padding: 0 14px; border-radius: 16px; background: ${ACC}; color: #10110C; font-size: 12px; font-weight: 600">Completar</button></div>`).join('')}
+  <a href="#/revisar" style="display: inline-block; margin-top: 12px; font-size: 13px; color: #D3B36A">Revisar todos mis datos →</a>
 </div>` : '';
 function enlazarFaltan(root, { creds, ctas, refrescar }) {
   root.querySelectorAll('[data-completar]').forEach(b => b.addEventListener('click', async () => {
