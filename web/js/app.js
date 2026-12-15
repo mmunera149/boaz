@@ -174,22 +174,24 @@ async function start(recienEntro = false) {
   if (await db.currentUser()) {
     // Bloqueo con código / Face ID en este dispositivo (si lo activaste en Configuración)
     Cd.vigilar({ sesion: true, salir: () => db.signOut(), bloquearYa: !recienEntro });
-    try {
-      const n = await pasarPendientes();
-      if (n) toast(n === 1 ? '1 tarea pendiente pasó a hoy' : `${n} tareas pendientes pasaron a hoy`);
-    } catch (e) { console.error(e); }
     // Trae los ajustes de tu cuenta (accesos del menú, metas diarias) y redibuja el menú si cambiaron
     const antes = JSON.stringify(ajustesLocal());
     ajustes().then(a => { const { _id, ...x } = a; if (JSON.stringify({ ...ajustesLocal(), ...x }) !== antes) window.dispatchEvent(new Event('boaz-accesos')); }).catch(() => {});
   }
   await route();
+  // Lo que quedó pendiente de días anteriores pasa a hoy, sin hacer esperar la pantalla
+  if (await db.currentUser()) pasarPendientes().then(n => {
+    if (!n) return;
+    toast(n === 1 ? '1 tarea pendiente pasó a hoy' : `${n} tareas pendientes pasaron a hoy`);
+    window.dispatchEvent(new Event('boaz-datos'));
+  }).catch(console.error);
 }
 
 window.addEventListener('hashchange', () => { if (!location.hash.includes('access_token')) route(); });
 // Llegaron datos más nuevos que los que se mostraron (otro dispositivo, o cambios recientes):
 // se actualiza la pantalla en su sitio, pero nunca mientras escribes o tienes una hoja abierta.
 let pendienteDatos = false;
-const puedeRefrescar = () => !document.querySelector('.overlay, .candado') && !document.activeElement?.matches?.('input, textarea, select, [contenteditable]') && document.visibilityState === 'visible';
+const puedeRefrescar = () => !document.body.classList.contains('entrando') && !document.querySelector('.overlay, .candado, #splash') && !document.activeElement?.matches?.('input, textarea, select, [contenteditable]') && document.visibilityState === 'visible';
 window.addEventListener('boaz-datos', () => { if (puedeRefrescar()) route(); else pendienteDatos = true; });
 setInterval(() => { if (pendienteDatos && puedeRefrescar()) { pendienteDatos = false; route(); } }, 1200);
 // Al volver a la app después de un rato, se muestra lo guardado y se trae lo nuevo por detrás
@@ -220,16 +222,23 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 
 // Pantalla de apertura: el logo se arma y se desvanece cuando la primera pantalla ya está lista.
 const t0 = performance.now();
+// La app aparece por partes (al abrir, y también al desbloquear con el código o Face ID)
+function entrada() {
+  if (document.querySelector('.lg') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  document.body.classList.remove('entrando'); void document.body.offsetWidth;
+  document.body.classList.add('entrando');
+  clearTimeout(entrada.t); entrada.t = setTimeout(() => document.body.classList.remove('entrando'), 2200);
+}
+Cd.cuandoDesbloquee(entrada);
 function quitarSplash() {
   const sp = document.getElementById('splash');
   if (!sp || sp.classList.contains('fuera')) return;
+  // Si está bloqueada, la pantalla del código ya tiene el logo: el de carga se quita de una
+  if (Cd.estaBloqueado()) return sp.remove();
   setTimeout(() => {
-    sp.classList.add('fuera'); setTimeout(() => sp.remove(), 700);
-    // Si ya hay sesión, la app aparece por partes (igual que al entrar)
-    if (!document.querySelector('.lg') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      document.body.classList.add('entrando'); setTimeout(() => document.body.classList.remove('entrando'), 2600);
-    }
-  }, Math.max(0, 750 - (performance.now() - t0)));
+    sp.classList.add('fuera'); setTimeout(() => sp.remove(), 420);
+    entrada();
+  }, Math.max(0, 600 - (performance.now() - t0)));
 }
 start().catch(console.error).finally(quitarSplash);
-setTimeout(quitarSplash, 4000);
+setTimeout(quitarSplash, 3000);

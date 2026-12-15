@@ -493,17 +493,17 @@ a.ind:hover, .panel a:hover { filter: brightness(1.08); }
 @media (min-width: 900px) { .side nav a.on { background: transparent; border-color: transparent; } }
 
 /* ---------- Pantalla de apertura ---------- */
-#splash { position: fixed; inset: 0; z-index: 200; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; transition: opacity .6s ease, filter .6s ease, transform .6s ease; }
-#splash.fuera { opacity: 0; transform: scale(1.06); filter: blur(8px); pointer-events: none; }
+#splash { position: fixed; inset: 0; z-index: 200; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; transition: opacity .4s ease, transform .4s ease; }
+#splash.fuera { opacity: 0; transform: scale(1.04); pointer-events: none; }
 .sp-luz { position: absolute; width: 520px; height: 520px; border-radius: 50%; background: radial-gradient(closest-side, rgba(140,154,85,.35), rgba(201,162,74,.12) 55%, transparent); filter: blur(30px); animation: sp-luz 1.2s ease both; }
 .sp-logo { position: relative; overflow: visible; }
-.sp-a { animation: sp-a .9s cubic-bezier(.2,.9,.25,1) both; }
-.sp-b { animation: sp-b .9s cubic-bezier(.2,.9,.25,1) .08s both; }
-.sp-nombre { position: relative; margin-top: 10px; font-size: 30px; font-weight: 300; letter-spacing: -.04em; color: #F2E8C8; animation: sp-txt .7s ease .45s both; }
-.sp-lema { position: relative; font-family: var(--mono); font-size: 9px; letter-spacing: .22em; color: rgba(242,232,200,.55); animation: sp-txt .7s ease .6s both; }
+.sp-a { animation: sp-a .55s cubic-bezier(.2,.9,.25,1) both; }
+.sp-b { animation: sp-b .55s cubic-bezier(.2,.9,.25,1) .05s both; }
+.sp-nombre { position: relative; margin-top: 10px; font-size: 30px; font-weight: 300; letter-spacing: -.04em; color: #F2E8C8; animation: sp-txt .45s ease .2s both; }
+.sp-lema { position: relative; font-family: var(--mono); font-size: 9px; letter-spacing: .22em; color: rgba(242,232,200,.55); animation: sp-txt .45s ease .28s both; }
 @keyframes sp-a { from { transform: translateX(-38px); opacity: 0 } }
 @keyframes sp-b { from { transform: translateX(38px); opacity: 0 } }
-@keyframes sp-txt { from { opacity: 0; transform: translateY(8px); filter: blur(4px) } }
+@keyframes sp-txt { from { opacity: 0; transform: translateY(8px) } }
 @keyframes sp-luz { from { opacity: 0; transform: scale(.6) } }
 
 /* ---------- Entrada de la pantalla de inicio de sesión ---------- */

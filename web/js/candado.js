@@ -121,7 +121,9 @@ export function pedirCodigo(titulo, sub = '') {
 }
 
 // ---------- la pantalla de bloqueo ----------
-let bloqueado = false, ocultoEn = 0, ultimoToque = Date.now(), conSesion = false, alSalir = null;
+let bloqueado = false, ocultoEn = 0, ultimoToque = Date.now(), conSesion = false, alSalir = null, alDesbloquear = null;
+// Lo que pasa al desbloquear (por ejemplo, que la app entre con su animación)
+export function cuandoDesbloquee(fn) { alDesbloquear = fn; }
 export const estaBloqueado = () => bloqueado;
 
 export function bloquear() {
@@ -141,6 +143,7 @@ export function bloquear() {
     bloqueado = false; ultimoToque = Date.now();
     document.body.classList.remove('bloqueado');
     capa.classList.add('cd-fuera'); setTimeout(() => capa.remove(), 260);
+    alDesbloquear?.();
   };
   const t = teclado(capa, {
     titulo: 'Boaz está bloqueado', sub: espera() ? textoEspera() : conBiometria() ? 'Usa Face ID o escribe tu código' : 'Escribe tu código',
